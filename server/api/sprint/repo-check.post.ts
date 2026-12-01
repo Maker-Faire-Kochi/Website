@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const session = await requireSprintSession(event)
 
   const ip = clientIp(event)
-  if (rateLimited(`sprint:repocheck:ip:${ip}`, 20, 10 * 60 * 1000) || rateLimited(`sprint:repocheck:user:${session.githubId}`, 15, 10 * 60 * 1000)) {
+  if (rateLimited(`sprint:repocheck:ip:${ip}`, 20, 10 * 60 * 1000) || rateLimited(`sprint:repocheck:user:${session.authUserId}`, 15, 10 * 60 * 1000)) {
     throw createError({ statusCode: 429, statusMessage: 'Too many repository checks. Wait a few minutes and try again.' })
   }
 

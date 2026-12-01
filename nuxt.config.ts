@@ -50,10 +50,7 @@ export default defineNuxtConfig({
      * under `public` is serialized into the HTML of every page, homepage included.
      */
     adminOwnerEmail: process.env.NUXT_ADMIN_OWNER_EMAIL || '',
-    /** Make with Makey GitHub OAuth & sealed session cookie (server-only). */
-    githubClientId: process.env.NUXT_GITHUB_CLIENT_ID || '',
-    githubClientSecret: process.env.NUXT_GITHUB_CLIENT_SECRET || '',
-    sprintSessionSecret: process.env.NUXT_SPRINT_SESSION_SECRET || '',
+    /** Make with Makey reviewer allowlist (server-only). */
     sprintReviewerGithubUsers: process.env.NUXT_SPRINT_REVIEWER_GITHUB_USERS || '',
     /**
      * Confirmation mail via Brevo HTTP API (not SMTP — Workers cannot open
