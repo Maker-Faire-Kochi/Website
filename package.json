@@ -10,6 +10,7 @@
     "postinstall": "nuxt prepare",
     "test:interest": "npx --yes tsx scripts/test-interest-validate.ts",
     "test:volunteer": "npx --yes tsx scripts/test-volunteer-validate.ts",
+    "test:sprint": "npx --yes tsx scripts/test-sprint.ts",
     "test:balance": "npx --yes tsx scripts/test-balance.ts",
     "test:gait": "npx --yes tsx scripts/test-gait.ts",
     "test:scenes": "npx --yes tsx scripts/test-backwater.ts && npx --yes tsx scripts/test-workshop.ts && npx --yes tsx scripts/test-electronics.ts && npx --yes tsx scripts/test-noise.ts && npx --yes tsx scripts/test-machines.ts && npx --yes tsx scripts/test-people.ts && npm run test:facepalm",

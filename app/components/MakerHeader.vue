@@ -40,25 +40,40 @@ import { usePanelSound } from '~/composables/usePanelSound'
  * the countdown moving to the bottom of the page would leave "Domains"
  * highlighted while the reader was actually in the countdown.
  */
-const links = [
-  { id: 'top', href: '#top', label: 'The event', n: '00' },
-  { id: 'about', href: '#about', label: 'What is Maker Faire?', n: '01' },
-  { id: 'kochi', href: '#kochi', label: 'Why Kochi, why now', n: '02' },
-  { id: 'categories', href: '#categories', label: 'Where are the makers?', n: '03' },
-  { id: 'workshop', href: '#workshop', label: 'Woodwork & joinery', n: '04' },
-  { id: 'bench', href: '#bench', label: 'Electronics & IoT', n: '05' },
-  { id: 'noise', href: '#noise', label: 'Make some noise', n: '06' },
-  { id: 'take-part', href: '#take-part', label: 'Three ways in', n: '07' },
-  { id: 'countdown', href: '#countdown', label: 'When', n: '08' },
-  { id: 'beyond', href: '#beyond', label: '2027 and beyond', n: '09' },
-]
+export interface RailStation {
+  id: string
+  href: string
+  label: string
+  n: string
+}
 
-const activeId = ref<string>('top')
-const activeIndex = computed(() => Math.max(0, links.findIndex(l => l.id === activeId.value)))
-const current = computed(() => links[activeIndex.value]!)
-const lastN = links[links.length - 1]!.n
+const props = withDefaults(defineProps<{
+  links?: readonly RailStation[]
+  secondaryCta?: { href: string, label: string, widePrefix?: string }
+  primaryCta?: { href: string, label: string }
+}>(), {
+  links: () => [
+    { id: 'top', href: '#top', label: 'The event', n: '00' },
+    { id: 'about', href: '#about', label: 'What is Maker Faire?', n: '01' },
+    { id: 'kochi', href: '#kochi', label: 'Why Kochi, why now', n: '02' },
+    { id: 'categories', href: '#categories', label: 'Where are the makers?', n: '03' },
+    { id: 'workshop', href: '#workshop', label: 'Woodwork & joinery', n: '04' },
+    { id: 'bench', href: '#bench', label: 'Electronics & IoT', n: '05' },
+    { id: 'noise', href: '#noise', label: 'Make some noise', n: '06' },
+    { id: 'take-part', href: '#take-part', label: 'Three ways in', n: '07' },
+    { id: 'countdown', href: '#countdown', label: 'When', n: '08' },
+    { id: 'beyond', href: '#beyond', label: '2027 and beyond', n: '09' },
+  ],
+  secondaryCta: () => ({ href: '/media-pack', label: 'badge', widePrefix: 'Make your\u00A0' }),
+  primaryCta: () => ({ href: '/interestform', label: 'Get Involved' }),
+})
+
+const activeId = ref<string>(props.links[0]?.id ?? 'top')
+const activeIndex = computed(() => Math.max(0, props.links.findIndex(l => l.id === activeId.value)))
+const current = computed(() => props.links[activeIndex.value] ?? props.links[0]!)
+const lastN = computed(() => props.links[props.links.length - 1]?.n ?? '00')
 /** How far along the route the reader is, 0..1, for the progress line. */
-const progress = computed(() => activeIndex.value / (links.length - 1))
+const progress = computed(() => (props.links.length > 1 ? activeIndex.value / (props.links.length - 1) : 1))
 
 /**
  * The stations used to be ten numbered balloons in the rail itself. They are
@@ -97,12 +112,12 @@ const paused = computed(() => motion.value === 'paused')
  */
 function recompute() {
   const line = window.innerHeight * 0.4
-  let current = 'top'
-  for (const l of links) {
+  let cur = props.links[0]?.id ?? 'top'
+  for (const l of props.links) {
     const el = document.getElementById(l.id)
-    if (el && el.getBoundingClientRect().top <= line) current = l.id
+    if (el && el.getBoundingClientRect().top <= line) cur = l.id
   }
-  activeId.value = current
+  activeId.value = cur
 }
 
 let ticking = false
@@ -150,7 +165,7 @@ onUnmounted(() => {
       <!-- The route: the same stations as the page, in the same order. -->
       <ol id="rail-sections" ref="sections" class="rail-sections" popover aria-label="Sections">
         <li
-          v-for="(l, i) in links"
+          v-for="(l, i) in props.links"
           :key="l.id"
           :class="{ 'is-past': i < activeIndex, 'is-lit': i === activeIndex }"
         >
@@ -167,9 +182,9 @@ onUnmounted(() => {
         </li>
       </ol>
 
-      <a href="/media-pack" class="key rail-key"><span class="rail-wide">Make your&nbsp;</span>badge</a>
+      <a :href="props.secondaryCta.href" class="key rail-key"><span v-if="props.secondaryCta.widePrefix" class="rail-wide">{{ props.secondaryCta.widePrefix }}</span>{{ props.secondaryCta.label }}</a>
 
-      <a href="/interestform" class="key key-red rail-key">Get Involved</a>
+      <a :href="props.primaryCta.href" class="key key-red rail-key">{{ props.primaryCta.label }}</a>
 
       <button
         v-if="motion !== 'reduced'"

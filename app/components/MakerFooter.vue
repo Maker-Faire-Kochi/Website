@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { Mail } from '@lucide/vue'
 import { CONTACT_EMAIL, INSTAGRAM_URL } from '~/composables/useCountdown'
 
@@ -11,18 +11,28 @@ import { CONTACT_EMAIL, INSTAGRAM_URL } from '~/composables/useCountdown'
  * was the honest outcome. If a form ever returns here, RESTORE THE NAV RAIL'S
  * KEYBOARD AVOIDANCE with it (see MakerHeader.vue).
  */
-const sections = [
-  { label: 'The event', href: '#top' },
-  { label: 'What is Maker Faire?', href: '#about' },
-  { label: 'Why Kochi, why now', href: '#kochi' },
-  { label: 'Where are the makers?', href: '#categories' },
-  { label: 'Woodwork & joinery', href: '#workshop' },
-  { label: 'Electronics & IoT', href: '#bench' },
-  { label: 'Make some noise', href: '#noise' },
-  { label: 'Three ways in', href: '#take-part' },
-  { label: 'When', href: '#countdown' },
-  { label: '2027 and beyond', href: '#beyond' },
-]
+const props = withDefaults(defineProps<{
+  sections?: readonly { label: string, href: string }[]
+  extraLink?: { title: string, label: string, href: string }
+}>(), {
+  sections: () => [
+    { label: 'The event', href: '#top' },
+    { label: 'What is Maker Faire?', href: '#about' },
+    { label: 'Why Kochi, why now', href: '#kochi' },
+    { label: 'Where are the makers?', href: '#categories' },
+    { label: 'Woodwork & joinery', href: '#workshop' },
+    { label: 'Electronics & IoT', href: '#bench' },
+    { label: 'Make some noise', href: '#noise' },
+    { label: 'Three ways in', href: '#take-part' },
+    { label: 'When', href: '#countdown' },
+    { label: '2027 and beyond', href: '#beyond' },
+  ],
+  extraLink: () => ({
+    title: 'Online build sprint',
+    label: 'Make with Makey: 4-week build sprint',
+    href: '/makewithmakey',
+  }),
+})
 
 const builders = [
   'TinkerHub Foundation',
@@ -85,7 +95,7 @@ const builders = [
         <nav class="footer-col" aria-labelledby="footer-sections">
           <h2 id="footer-sections" class="label col-title">On this page</h2>
           <ul class="link-list">
-            <li v-for="s in sections" :key="s.href">
+            <li v-for="s in props.sections" :key="s.href">
               <a :href="s.href" class="footer-link">{{ s.label }}</a>
             </li>
           </ul>
@@ -94,6 +104,9 @@ const builders = [
         <div class="footer-col">
           <h2 class="label col-title">Contact</h2>
           <a :href="`mailto:${CONTACT_EMAIL}`" class="contact-email">{{ CONTACT_EMAIL }}</a>
+
+          <h2 class="label col-title builders-title">{{ props.extraLink.title }}</h2>
+          <NuxtLink :to="props.extraLink.href" class="contact-email">{{ props.extraLink.label }}</NuxtLink>
 
           <h2 class="label col-title builders-title">Spread the word</h2>
           <NuxtLink to="/media-pack" class="contact-email">Media pack: share card &amp; logos</NuxtLink>
