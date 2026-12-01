@@ -39,6 +39,8 @@ export default defineNuxtConfig({
   routeRules: {
     '/admin': { ssr: false },
     '/admin/**': { ssr: false },
+    '/makewithmakey/review': { headers: { 'Cache-Control': 'no-store' } },
+    '/makewithmakey/submit': { headers: { 'Cache-Control': 'no-store' } },
   },
 
   runtimeConfig: {
@@ -48,6 +50,11 @@ export default defineNuxtConfig({
      * under `public` is serialized into the HTML of every page, homepage included.
      */
     adminOwnerEmail: process.env.NUXT_ADMIN_OWNER_EMAIL || '',
+    /** Make with Makey GitHub OAuth & sealed session cookie (server-only). */
+    githubClientId: process.env.NUXT_GITHUB_CLIENT_ID || '',
+    githubClientSecret: process.env.NUXT_GITHUB_CLIENT_SECRET || '',
+    sprintSessionSecret: process.env.NUXT_SPRINT_SESSION_SECRET || '',
+    sprintReviewerGithubUsers: process.env.NUXT_SPRINT_REVIEWER_GITHUB_USERS || '',
     /**
      * Confirmation mail via Brevo HTTP API (not SMTP — Workers cannot open
      * SMTP sockets). Leave the key empty to skip sending.

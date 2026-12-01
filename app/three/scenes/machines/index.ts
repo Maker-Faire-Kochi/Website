@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { EVENT_END, EVENT_START } from '../../../composables/useCountdown'
+import { machinesTarget } from '../../core/signal'
 import { addLights, contactShadow, disposeGeometries } from '../../core/kit'
 import { nextTask, type SceneContext, type SceneInstance, type SlotPointer } from '../../core/stage'
 import { buildFrame, buildTrain, type Target } from './build'
@@ -43,8 +44,11 @@ export default async function create(ctx: SceneContext): Promise<SceneInstance> 
   const scene = new THREE.Scene()
   addLights(scene)
 
+  const targetStartMs = machinesTarget.startMs ?? EVENT_START.getTime()
+  const targetEndMs = machinesTarget.endMs ?? EVENT_END.getTime()
+
   // Days left decide whether the counter needs a hundreds-of-days unit.
-  const daysLeft = Math.floor((EVENT_START.getTime() - Date.now()) / 86400000)
+  const daysLeft = Math.floor((targetStartMs - Date.now()) / 86400000)
   const list = wheels(daysLeft >= 100 ? 3 : 2)
 
   // The figures are set in the page's display face. Wait a moment for it;
@@ -197,7 +201,7 @@ export default async function create(ctx: SceneContext): Promise<SceneInstance> 
   fit(W, H)
 
   // ── State ─────────────────────────────────────────────────────────────
-  const sim = new MachineSim({ startMs: EVENT_START.getTime(), endMs: EVENT_END.getTime(), now: () => Date.now() })
+  const sim = new MachineSim({ startMs: targetStartMs, endMs: targetEndMs, now: () => Date.now() })
   let prev = sim.snapshot(new Float64Array(SNAP.size))
   let cur = sim.snapshot(new Float64Array(SNAP.size))
   const v = new Float64Array(SNAP.size)

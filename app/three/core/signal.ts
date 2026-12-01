@@ -28,3 +28,12 @@ export const heroAnchors: Anchor[] = []
  */
 export interface ScreenRect { x0: number, x1: number, y0: number, y1: number }
 export const heroKeepOut = { version: 0, rects: [] as ScreenRect[] }
+
+/**
+ * Optional target override for the `machines` split-flap countdown scene.
+ * Null falls back to the main Faire EVENT_START / EVENT_END.
+ */
+export const machinesTarget = {
+  startMs: null as number | null,
+  endMs: null as number | null,
+}
