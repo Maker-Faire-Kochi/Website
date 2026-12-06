@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { useSprintSupabase } from '~/composables/useSprintAuth'
-
 definePageMeta({ layout: 'sprint-sheet' })
 
 useHead({
@@ -9,6 +7,7 @@ useHead({
 })
 
 const route = useRoute()
+const clerk = useClerk()
 const errorMsg = ref('')
 
 function safeNext(raw: unknown): string {
@@ -28,18 +27,15 @@ onMounted(async () => {
   }
 
   try {
-    const sb = useSprintSupabase()
-    const code = typeof route.query.code === 'string' ? route.query.code : ''
-    if (code) {
-      const { error } = await sb.auth.exchangeCodeForSession(code)
-      if (error) {
-        errorMsg.value = error.message
-        return
-      }
+    const c = clerk.value
+    if (c) {
+      await c.handleRedirectCallback({
+        afterSignInUrl: safeNext(route.query.next),
+        afterSignUpUrl: safeNext(route.query.next),
+      })
     } else {
-      await sb.auth.getSession()
+      await navigateTo(safeNext(route.query.next), { replace: true })
     }
-    await navigateTo(safeNext(route.query.next), { replace: true })
   } catch (err: unknown) {
     errorMsg.value = err instanceof Error ? err.message : 'Authentication callback failed.'
   }
@@ -56,7 +52,7 @@ onMounted(async () => {
       </template>
       <template v-else>
         <h1 class="display-2">Completing sign-in…</h1>
-        <p class="copy">Verifying your Supabase Auth session and redirecting.</p>
+        <p class="copy">Verifying your Clerk session and redirecting.</p>
       </template>
     </div>
   </section>

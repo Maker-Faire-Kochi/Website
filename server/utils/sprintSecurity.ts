@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
-import { useSupabaseAnon, useSupabaseService } from './supabase'
+import { clerkClient } from '@clerk/nuxt/server'
+import { useSupabaseService } from './supabase'
 
 export interface SprintAuthContext {
   authUserId: string
@@ -12,8 +13,10 @@ export interface SprintAuthContext {
 }
 
 export function isSprintAuthConfigured(): boolean {
-  const cfg = useRuntimeConfig()
-  return Boolean(cfg.public.supabaseUrl && cfg.public.supabaseAnonKey)
+  return Boolean(
+    (process.env.NUXT_PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.CLERK_PUBLISHABLE_KEY) &&
+    (process.env.NUXT_CLERK_SECRET_KEY || process.env.CLERK_SECRET_KEY),
+  )
 }
 
 export function isSprintDbConfigured(): boolean {
@@ -21,43 +24,32 @@ export function isSprintDbConfigured(): boolean {
   return Boolean(cfg.public.supabaseUrl && cfg.supabaseServiceRoleKey)
 }
 
-function extractBearerToken(event: H3Event): string | null {
-  const authHeader = getRequestHeader(event, 'authorization') || ''
-  if (!authHeader.toLowerCase().startsWith('bearer ')) return null
-  const token = authHeader.slice(7).trim()
-  return token || null
-}
-
 /**
- * Validate the participant's Supabase Auth JWT server-side.
- * Extracts canonical `auth.users.id` and verified GitHub identity if linked.
+ * Validate the participant's Clerk session server-side.
+ * Extracts canonical Clerk `userId` and verified GitHub identity if linked.
  */
 export async function getSprintSession(event: H3Event): Promise<SprintAuthContext | null> {
   if (!isSprintAuthConfigured()) return null
-  const token = extractBearerToken(event)
-  if (!token) return null
 
   try {
-    const supabase = useSupabaseAnon()
-    const { data, error } = await supabase.auth.getUser(token)
-    if (error || !data.user) return null
+    const auth = event.context.auth?.()
+    if (!auth?.userId) return null
 
-    const user = data.user
-    const identities = user.identities ?? []
-    const providers = Array.from(new Set(identities.map(i => i.provider).filter(Boolean)))
+    const user = await clerkClient(event).users.getUser(auth.userId)
+    const primaryEmail = user.emailAddresses.find(e => e.id === user.primaryEmailAddressId)?.emailAddress
+      ?? user.emailAddresses[0]?.emailAddress
+      ?? null
 
-    const gh = identities.find(i => i.provider === 'github')
-    const ghData = (gh?.identity_data ?? {}) as Record<string, unknown>
-    const rawGhId = ghData.provider_id ?? ghData.sub ?? gh?.id ?? null
-    const rawGhUser = ghData.user_name ?? ghData.preferred_username ?? null
-
-    const githubId = rawGhId != null ? String(rawGhId) : null
-    const githubUsername = typeof rawGhUser === 'string' && rawGhUser.trim() ? rawGhUser.trim() : null
+    const externalAccounts = user.externalAccounts ?? []
+    const providers = Array.from(new Set(externalAccounts.map(a => a.provider).filter(Boolean)))
+    const gh = externalAccounts.find(a => a.provider === 'oauth_github' || a.provider === 'github')
+    const githubId = gh?.providerUserId ? String(gh.providerUserId) : null
+    const githubUsername = gh?.username?.trim() || null
     const githubProfileUrl = githubUsername ? `https://github.com/${githubUsername}` : null
 
     return {
       authUserId: user.id,
-      email: user.email ?? null,
+      email: primaryEmail,
       providers,
       githubLinked: Boolean(gh && githubId && githubUsername),
       githubId,

@@ -2,6 +2,7 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
+  modules: ['@clerk/nuxt'],
   css: ['~/assets/css/main.css'],
 
   // The hero scene is a server component: ~400KB of SVG path data that must be
