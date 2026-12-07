@@ -44,6 +44,10 @@ const invitations = [
           <p class="copy call-text">
             Tell us what you are building and how you would like to take part.
           </p>
+          <p class="copy call-text">
+            Or start now: <a href="/makewithmakey" class="sprint-link">Make with Makey</a>, a free online
+            build sprint, one challenge a week through December.
+          </p>
         </div>
         <a href="/interestform" class="key key-red call-key">Get Involved</a>
       </div>
@@ -97,6 +101,12 @@ const invitations = [
 .call-text {
   margin-top: 0.75rem;
   color: var(--on-blue-label);
+}
+
+.sprint-link {
+  color: var(--on-blue);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .call-key {

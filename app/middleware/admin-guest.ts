@@ -1,15 +1,12 @@
-/** Login page: an owner session skips straight to the dashboard. */
-export default defineNuxtRouteMiddleware(async () => {
+/** Login page: the signed-in owner skips straight to the dashboard (or `?next`). */
+export default defineNuxtRouteMiddleware(async (to) => {
   if (import.meta.server) return
 
-  const config = useRuntimeConfig()
-  if (!config.public.supabaseUrl || !config.public.supabaseAnonKey) return
+  const { useAdminAuth } = await import('~/modules/admin/composables/useAdminAuth')
+  const auth = useAdminAuth()
+  await auth.refresh()
+  if (!auth.isOwner.value) return
 
-  try {
-    const { getAdminSession } = await import('~/modules/admin/composables/useAdminSession')
-    const { owner } = await getAdminSession()
-    if (owner) return navigateTo('/admin')
-  } catch {
-    // Missing config / client — stay on login
-  }
+  const next = to.query.next
+  return navigateTo(typeof next === 'string' && next.startsWith('/admin') && !next.startsWith('/admin/login') ? next : '/admin')
 })

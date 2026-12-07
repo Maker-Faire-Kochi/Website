@@ -1,4 +1,5 @@
 import { computed, type Ref } from 'vue'
+import type { NitroFetchOptions } from 'nitropack'
 import type { InterestResponseRow } from '~~/shared/interest/types'
 import {
   HAS_PROJECT,
@@ -11,6 +12,51 @@ import {
   VOLUNTEER_TIME,
 } from '~~/shared/interest/constants'
 
+/** A failed admin call: `status` 401 = signed out, 403 = not (or no longer) an organizer. */
+export class AdminFetchError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
+/** Same-origin organizer-only API call; the server checks the session (requireConfiguredOwner). */
+export async function adminFetch<T>(url: string, opts: NitroFetchOptions<string> = {}): Promise<T> {
+  try {
+    // A plain-string signature: $fetch's typed-route inference blows the type checker's stack here.
+    return (await ($fetch as (u: string, o: NitroFetchOptions<string>) => Promise<unknown>)(url, { cache: 'no-store', ...opts })) as T
+  } catch (e: unknown) {
+    const err = e as { statusCode?: number, status?: number, data?: { statusMessage?: string }, message?: string }
+    throw new AdminFetchError(err?.data?.statusMessage || err?.message || 'Request failed', err?.statusCode || err?.status || 0)
+  }
+}
+
+/**
+ * The server is the lock: on 401 (signed out) go to the login; on 403 (not an
+ * organizer, e.g. just removed) to the login's "waiting for approval" state,
+ * still signed in so the user can see which account it is.
+ */
+export async function leaveIfLocked(e: unknown, next: string): Promise<boolean> {
+  const status = e instanceof AdminFetchError ? e.status : 0
+  if (status === 401) {
+    await navigateTo({ path: '/admin/login', query: { next } })
+    return true
+  }
+  if (status === 403) {
+    await navigateTo({ path: '/admin/login', query: { reason: 'pending' } })
+    return true
+  }
+  return false
+}
+
+/** Every response, newest first, from D1 (one request: there is no 1000-row page cap). */
+export function fetchInterestResponses() {
+  return adminFetch<InterestResponseRow[]>('/api/admin/interest/data')
+}
+
+export function updateInterestStatus(id: string, status: string) {
+  return adminFetch<{ ok: true }>('/api/admin/interest/status', { method: 'POST', body: { id, status } })
+}
+
 export interface CountRow {
   value: string
   label: string
@@ -18,9 +64,9 @@ export interface CountRow {
   pct: number
 }
 
-function tally(
-  rows: InterestResponseRow[],
-  pick: (r: InterestResponseRow) => string | string[] | null | undefined,
+export function tally<R>(
+  rows: R[],
+  pick: (r: R) => string | string[] | null | undefined,
   labelOf: (value: string) => string,
 ): CountRow[] {
   const map = new Map<string, number>()
@@ -44,13 +90,13 @@ function tally(
 }
 
 /** Viewer-local calendar day. `toISOString()` is UTC, which in IST files a 00:00–05:29 entry under yesterday. */
-function localDayKey(d: Date): string {
+export function localDayKey(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
   return `${d.getFullYear()}-${m}-${day}`
 }
 
-function labelMap(opts: readonly { value: string; label: string }[]) {
+export function labelMap(opts: readonly { value: string; label: string }[]) {
   const m = new Map(opts.map((o) => [o.value, o.label]))
   return (v: string) => m.get(v) || v
 }
@@ -65,7 +111,7 @@ export interface DayPoint {
 const DAY = 24 * 60 * 60 * 1000
 
 /** One point per calendar day for the last `n` days, oldest first. */
-function daySeries(rows: InterestResponseRow[], n: number): DayPoint[] {
+export function daySeries(rows: { created_at: string }[], n: number): DayPoint[] {
   const days: DayPoint[] = []
   const now = new Date()
   for (let i = n - 1; i >= 0; i--) {
@@ -253,7 +299,7 @@ export function useInterestAnalytics(rows: Ref<InterestResponseRow[]>) {
     const index = new Map(days.map((d, i) => [d.key, i]))
     for (const r of rows.value) {
       const i = index.get(localDayKey(new Date(r.created_at)))
-      if (i !== undefined) days[i].count += 1
+      if (i !== undefined) days[i]!.count += 1
     }
     return days
   })
@@ -317,7 +363,7 @@ export function responsesToCsv(rows: InterestResponseRow[]): string {
   for (const r of rows) {
     lines.push(
       headers
-        .map((h) => esc((r as Record<string, unknown>)[h]))
+        .map((h) => esc((r as unknown as Record<string, unknown>)[h]))
         .join(','),
     )
   }

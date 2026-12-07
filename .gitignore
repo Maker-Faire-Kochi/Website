@@ -28,3 +28,5 @@ supabase/.temp
 .env
 .env.*
 !.env.example
+
+.wrangler/
