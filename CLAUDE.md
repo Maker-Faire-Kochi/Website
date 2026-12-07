@@ -365,6 +365,25 @@ in `app/composables/useCountdown.ts`.
   `server/middleware/csp.ts`. Check production-build `[csp-report]` logs from `/api/csp-report` and
   exercise sign-in, R2 and normal site pages before switching the header to `Content-Security-Policy`
   there. A document keeps its CSP through client navigation.
+- **Landing vs guide (2026-12).** `/makewithmakey` is a focused landing (`MwmPage.vue`): Hero, How (the 4
+  step tiles only), Challenges (summary + always-visible "Full brief" link; only the long brief folds in
+  `ReadMore`), Timeline, Rewards (the ladder only), Passport + Map side by side, Build days, Join, Closing
+  (which carries the Interest/Volunteer links). Reference material lives on `/makewithmakey/guide`, all
+  visible and searchable: `MwmDocument` (#document), `MwmGuideJudging` (#judging: awards, rubric, claim
+  note, `mwm-rewards` scene), `MwmRules`, `MwmGuidelines`, `MwmGuideWeek` (#week, #hacktoberfest). Old
+  `/makewithmakey#document|#rules|#guidelines|#judging` links are redirected on mount. Keep requirements
+  out of folds. ~13 screens at 390x844 (was 27.8), 9.7 at 1440x900.
+- **Sprint chrome on phones.** At <= 640px, or a short touch screen (`(max-height: 520px) and (pointer:
+  coarse)`), the account `SheetBar` is ONE 56px row (logo + account actions; program name and
+  Interest/Volunteer hidden). `SheetBar` measures itself (ResizeObserver) into `--sheet-bar-h` on the
+  form layout; `mwm-form.css` (loaded unscoped by `form.vue`) uses it as `scroll-margin-top` for every
+  sprint anchor. On TOUCH phones `MwmSprintNav` becomes a single-row local scroller (edge fade, proximity
+  snap, no scrollbar, scrolls itself to the current link, also after a rotation); a narrow mouse window and
+  large text sizes keep it wrapped, so nothing hides behind a missing scrollbar. Old landing anchors
+  (`#rubric-title`, `#hf-title` too) map to their guide sections in `MOVED` (`MwmPage.vue`). The phone
+  overrides in `mwm-form.css` carry an extra class (`.form-layout …`) so they beat `form-sheet.css`'s
+  scoped rules whatever order the stylesheets load in. Clerk inputs are 16px (no iOS zoom),
+  its buttons 44px (`clerkAppearance`).
 - **Makey scenes.** `app/three/scenes/index.ts` lazy-loads `mwm-hero` for the landing playground and
   `mwm-timeline`, `mwm-rules`, `mwm-rewards`, `mwm-builddays`, `mwm-guidelines` for those sections
   (one `app/three/scenes/mwm/vignette.ts` factory), plus `mwm-stamp` (Makey presses a rubber stamp onto an open

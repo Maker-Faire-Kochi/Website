@@ -21,6 +21,8 @@ const mwm = useMwmConfig()
           Join the community chat<span class="visually-hidden"> (opens in a new tab)</span>
         </a>
         <a href="/" class="key">Maker Faire Kochi home</a>
+        <a href="/interestform" class="key">Interest</a>
+        <a href="/volunteer" class="key">Volunteer</a>
       </div>
     </div>
   </section>

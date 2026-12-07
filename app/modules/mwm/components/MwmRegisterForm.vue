@@ -222,14 +222,7 @@ watch([accountErrors, authErrors], ([accountError, authError]) => {
 /* Unscoped: a scoped :global() would drop the descendant half (see CLAUDE.md). */
 html:is([data-motion='paused'], [data-motion='reduced']) .mwm-issued-stamp { animation: none; }
 </style>
-<style scoped src="./mwm-form.css"></style>
 <style scoped>
-.mwm-page-hero .wrap { display: grid; gap: clamp(1.5rem, 4vw, 2.5rem); }
-/* Makey stands beside the lede at a fixed size, so the title keeps the first screen. */
-.mwm-hero-side { display: flex; align-items: flex-end; gap: clamp(1rem, 3vw, 2rem); }
-.mwm-hero-side .at-lede { flex: 1 1 18rem; min-width: 0; }
-.mwm-hero-makey { flex: 0 0 auto; width: clamp(8rem, 13vw, 12.5rem) !important; }
-
 /* The issued passport: the blue card, and Makey stamping it beside. */
 .mwm-issued {
   display: grid;
@@ -281,8 +274,6 @@ html:is([data-motion='paused'], [data-motion='reduced']) .mwm-issued-stamp { ani
 }
 
 @media (max-width: 900px) {
-  .mwm-hero-side { flex-wrap: wrap; }
-  .mwm-hero-makey { width: min(11rem, 40vw) !important; margin-inline: auto; }
   .mwm-issued { grid-template-columns: minmax(0, 1fr); }
   .mwm-issued-makey { justify-self: center; order: -1; width: min(16rem, 60vw) !important; }
 }
