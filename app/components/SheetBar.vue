@@ -9,11 +9,14 @@
 defineProps<{
   sheet: string
   links: { href: string, label: string }[]
+  wrapNav?: boolean
+  actionLabel?: string
 }>()
+defineEmits<{ action: [] }>()
 </script>
 
 <template>
-  <header class="sheet-bar">
+  <header class="sheet-bar" :class="{ 'has-account': $slots.account, 'wrap-nav': wrapNav }">
     <a href="/" class="sheet-brand">
       <picture>
         <source srcset="/img/logo/mf-kochi-long@2x.webp 2x, /img/logo/mf-kochi-long.webp 1x" type="image/webp" />
@@ -36,7 +39,11 @@ defineProps<{
         class="sheet-link"
         :class="{ 'is-home': l.href === '/' }"
       >{{ l.label }}</NuxtLink>
+      <button v-if="actionLabel" type="button" class="sheet-link sheet-action" @click="$emit('action')">
+        {{ actionLabel }}
+      </button>
     </nav>
+    <slot name="account" />
   </header>
 </template>
 
@@ -108,6 +115,12 @@ defineProps<{
   color: var(--pn-ink);
 }
 
+.sheet-action {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
 /* The bar under a link sits on the header's own hairline. */
 .sheet-link::after {
   content: '';
@@ -172,12 +185,51 @@ defineProps<{
   }
 }
 
+/* The admin bar carries five links: below 900px they take their own row under the logo. */
+@media (max-width: 900px) {
+  .sheet-bar.wrap-nav {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    padding-block: 0.625rem 0.25rem;
+    row-gap: 0.25rem;
+  }
+
+  .wrap-nav .sheet-brand { justify-self: start; }
+  .wrap-nav .sheet-nav { justify-self: stretch; flex-wrap: wrap; }
+  .wrap-nav .sheet-link { min-height: 2.25rem; }
+}
+
 /* A phone has no room for the logo and three links: the logo is already the
    way home. */
 @media (max-width: 430px) {
   .sheet-link.is-home {
     display: none;
   }
+}
+
+.sheet-bar.has-account {
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(9rem, 16rem);
+}
+
+@media (max-width: 68rem) {
+  .sheet-bar.has-account {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) 2.75rem;
+  }
+
+  .has-account :slotted(.account-strip) { grid-column: 1 / -1; }
+}
+
+@media (max-width: 48rem) {
+  .sheet-bar.has-account { grid-template-columns: auto minmax(0, 1fr); }
+  .has-account .sheet-name { display: none; }
+  .has-account .sheet-nav { justify-self: end; }
+}
+
+@media (max-width: 40rem) {
+  .sheet-bar.has-account { --sheet-bar-h: 6.25rem; }
+  .has-account .sheet-link.is-home { display: none; }
+  .has-account .sheet-logo { height: 1.5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

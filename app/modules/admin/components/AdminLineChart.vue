@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { DayPoint } from '../composables/useInterestAnalytics'
 
-const props = defineProps<{ fig: string, title: string, days: DayPoint[] }>()
+const props = withDefaults(defineProps<{ fig: string, title: string, days: DayPoint[], unit?: string }>(), { unit: 'responses' })
 
 const W = 760
 const H = 260
@@ -61,7 +61,7 @@ const total = computed(() => props.days.reduce((a, d) => a + d.count, 0))
         class="line-svg"
         :viewBox="`0 0 ${W} ${H}`"
         role="img"
-        :aria-label="`${title}: ${total} responses in ${days.length} days`"
+        :aria-label="`${title}: ${total} ${unit} in ${days.length} days`"
         @pointermove="onMove"
         @pointerleave="hover = null"
       >
@@ -110,7 +110,7 @@ const total = computed(() => props.days.reduce((a, d) => a + d.count, 0))
 .line-wrap { position: relative; }
 .line-svg { display: block; width: 100%; height: auto; font-family: var(--font-readout); }
 .grid line { stroke: rgba(34, 34, 34, 0.1); stroke-dasharray: 2 4; }
-.axis text { font-size: 11px; fill: var(--pn-label); }
+.axis text { font-size: 0.6875rem; fill: var(--pn-label); }
 .cum-label { fill: var(--color-cyan-text) !important; font-weight: 500; }
 .bar { fill: var(--pn-ink); transition: fill 100ms linear; }
 .bar.on { fill: var(--color-red-cta); }

@@ -19,6 +19,7 @@
  */
 import { EVENT } from '~/composables/useCountdown'
 import { useMotion } from '~/composables/useMotion'
+import { track } from '~/composables/useAnalytics'
 import { drawCard, photoFit, photoFrame, PIVOT_Y, ROLES, SIZE, type CardState, type Design, type Role } from '../draw'
 
 const DESIGNS: { value: Design, label: string, note: string }[] = [
@@ -438,6 +439,7 @@ async function download() {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 4000)
   status.value = 'Card downloaded.'
+  track('media_pack_download', { style: design.value })
 }
 
 async function share() {

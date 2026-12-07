@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useAdminSupabase } from '../composables/useAdminSupabase'
-import { getAdminSession, hasOwnerAccess } from '../composables/useAdminSession'
+import { computed, ref } from 'vue'
+import { useAdminAuth } from '../composables/useAdminAuth'
+import { useAdminPage } from '../composables/useAdminPage'
 import {
+  fetchInterestResponses,
+  leaveIfLocked,
+  localDayKey,
   responsesToCsv,
+  updateInterestStatus,
   useInterestAnalytics,
 } from '../composables/useInterestAnalytics'
 import type { InterestResponseRow } from '~~/shared/interest/types'
@@ -17,15 +21,24 @@ import AdminSparkline from './AdminSparkline.vue'
 
 const tab = ref<'summary' | 'responses'>('summary')
 const rows = ref<InterestResponseRow[]>([])
-const loading = ref(true)
+const loading = ref(false)
 const error = ref('')
 const filterStatus = ref('')
 const filterPart = ref('')
 const search = ref('')
 const openId = ref<string | null>(null)
 const ownerOk = ref(false)
-const email = ref('')
+const auth = useAdminAuth()
+const email = computed(() => auth.email.value || '')
 const copied = ref(false)
+const request = useAdminPage(auth, '/admin', () => {
+  rows.value = []
+  openId.value = null
+  search.value = ''
+  ownerOk.value = false
+  loading.value = false
+  error.value = ''
+}, load)
 
 const {
   summary,
@@ -106,67 +119,36 @@ const formUrl = computed(() => {
 })
 
 async function load() {
+  const signal = request()
+  if (!signal || loading.value) return
   loading.value = true
   error.value = ''
   try {
-    const supabase = useAdminSupabase()
-    const { session, owner } = await getAdminSession()
-    if (!session) {
-      await navigateTo({ path: '/admin/login', query: { next: '/admin' } })
-      return
-    }
-    email.value = session.user.email || ''
-    ownerOk.value = owner
-    if (!ownerOk.value) {
-      await supabase.auth.signOut()
-      await navigateTo({ path: '/admin/login', query: { reason: 'forbidden' } })
-      return
-    }
-    rows.value = await fetchAllResponses(supabase)
+    const responses = await fetchInterestResponses()
+    if (signal.aborted) return
+    rows.value = responses
+    ownerOk.value = true
   } catch (e: unknown) {
-    error.value = e instanceof Error ? e.message : 'Failed to load'
+    if (signal.aborted || await leaveIfLocked(e, '/admin')) return
+    if (!signal.aborted) error.value = e instanceof Error ? e.message : 'Failed to load'
   } finally {
-    loading.value = false
-  }
-}
-
-/** PostgREST caps one response at 1000 rows; page until a short page. */
-async function fetchAllResponses(
-  supabase: ReturnType<typeof useAdminSupabase>,
-): Promise<InterestResponseRow[]> {
-  const PAGE = 1000
-  const all: InterestResponseRow[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error: qErr } = await supabase
-      .from('interest_responses')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: true })
-      .range(from, from + PAGE - 1)
-    if (qErr) throw qErr
-    all.push(...((data || []) as InterestResponseRow[]))
-    if (!data || data.length < PAGE) return all
+    if (!signal.aborted) loading.value = false
   }
 }
 
 async function setStatus(id: string, status: string) {
-  const supabase = useAdminSupabase()
-  const { error: uErr } = await supabase
-    .from('interest_responses')
-    .update({ status })
-    .eq('id', id)
-  if (uErr) {
-    error.value = uErr.message
+  const signal = request()
+  if (!signal) return
+  try {
+    await updateInterestStatus(id, status)
+  } catch (e: unknown) {
+    if (signal.aborted || await leaveIfLocked(e, '/admin')) return
+    if (!signal.aborted) error.value = e instanceof Error ? e.message : 'Could not update status'
     return
   }
+  if (signal.aborted) return
   const row = rows.value.find((r) => r.id === id)
   if (row) row.status = status as InterestResponseRow['status']
-}
-
-async function signOut() {
-  const supabase = useAdminSupabase()
-  await supabase.auth.signOut()
-  await navigateTo({ path: '/admin/login', query: { reason: 'signedout' } })
 }
 
 async function copyFormLink() {
@@ -182,12 +164,13 @@ async function copyFormLink() {
 }
 
 function downloadCsv() {
+  if (!request() || !ownerOk.value) return
   const csv = responsesToCsv(filtered.value)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `interest-responses-${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = `interest-responses-${localDayKey(new Date())}.csv`
   a.click()
   URL.revokeObjectURL(url)
 }
@@ -197,27 +180,6 @@ function partLabel(values: string[]) {
     .map((v) => PARTICIPATION.find((p) => p.value === v)?.label || v)
     .join(', ')
 }
-
-onMounted(() => {
-  load()
-  const supabase = useAdminSupabase()
-  const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_OUT' || !session) {
-      navigateTo({ path: '/admin/login', query: { reason: 'signedout' } })
-      return
-    }
-    void hasOwnerAccess(session.access_token).then((owner) => {
-      if (!owner) {
-        return supabase.auth.signOut().then(() =>
-          navigateTo({ path: '/admin/login', query: { reason: 'forbidden' } }),
-        )
-      }
-    })
-  })
-  onUnmounted(() => {
-    sub.subscription.unsubscribe()
-  })
-})
 </script>
 
 <template>
@@ -235,8 +197,8 @@ onMounted(() => {
         <button type="button" class="key" @click="copyFormLink">
           {{ copied ? 'Copied' : 'Copy link' }}
         </button>
-        <button type="button" class="key" @click="load">Refresh</button>
-        <button type="button" class="key" @click="signOut">Sign out</button>
+        <button type="button" class="key" :disabled="loading" @click="load">Refresh</button>
+        <button type="button" class="key" @click="auth.signOut">Sign out</button>
       </div>
     </header>
 
@@ -603,7 +565,7 @@ onMounted(() => {
   box-shadow: -1px 0 0 var(--pn-ink), 0 -1px 0 var(--pn-ink);
 }
 .kpi-big { background: var(--pn-ink); color: #fff; }
-.kpi-big .kpi-l { color: #A3A3A3; }
+.kpi-big .kpi-l { color: var(--pn-label-deep); }
 .kpi-big .kpi-n { color: #fff; }
 .kpi-alert { box-shadow: -1px 0 0 var(--pn-ink), 0 -1px 0 var(--pn-ink), inset 0 3px 0 var(--color-red-cta); }
 .kpi-l {
@@ -638,7 +600,7 @@ onMounted(() => {
 .gauge-l { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.68rem; }
 .gauge-v { font-family: var(--font-panel); font-weight: 400; font-size: 1.2rem; line-height: 1; }
 .gauge-track { position: relative; grid-column: 1 / -1; height: 10px; border: 1px solid var(--pn-ink); }
-.gauge-fill { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(-45deg, var(--color-cyan) 0 3px, #7FD6F7 3px 6px); transition: width 800ms var(--ease-out); }
+.gauge-fill { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(-45deg, var(--color-cyan) 0 3px, color-mix(in srgb, var(--color-cyan), var(--color-white)) 3px 6px); transition: width 800ms var(--ease-out); }
 .gauge-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(34, 34, 34, 0.25); }
 .charts {
   display: grid;
@@ -722,4 +684,7 @@ dd { margin: 0; white-space: pre-wrap; }
 .kpi-grid dl > div { display: flex; }
 .empty { padding: 1rem; color: var(--pn-label); margin: 0; }
 a { color: var(--color-red-cta); }
+@media (prefers-reduced-motion: reduce) {
+  .live-dot, .state-bar { animation: none; }
+}
 </style>

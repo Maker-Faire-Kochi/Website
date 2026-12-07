@@ -1,0 +1,75 @@
+/* What the sprint's two forms add to form-sheet.css: fieldsets for the
+   choice groups, a one-column tile list, the thanks heading at h3. */
+.mwm-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mwm-fieldset + .mwm-fieldset,
+.mwm-fieldset + .at-field,
+.at-field + .mwm-fieldset {
+  margin-top: 2rem;
+}
+
+.at-legend {
+  display: block;
+  max-width: var(--field-w);
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--pn-ink);
+}
+
+.at-legend-hint {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--pn-label);
+}
+
+.at-req {
+  margin-left: 0.2rem;
+  color: var(--color-red-cta);
+}
+
+.one-col {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.thanks-title {
+  margin: 0;
+  max-width: 22ch;
+  font-family: var(--font-panel);
+  font-size: min(var(--pn-d2), 9cqi);
+  font-weight: 400;
+  line-height: var(--lh-display);
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: var(--on-blue-display);
+}
+
+.at-thanks .key {
+  color: var(--on-blue);
+}
+
+.mwm-notice {
+  max-width: 48ch;
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.mwm-sign-in { max-width: 27rem; }
+
+.mwm-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.at-thanks ul { margin-bottom: 1.5rem; }
+.at-errors .key { margin-top: 0.75rem; }

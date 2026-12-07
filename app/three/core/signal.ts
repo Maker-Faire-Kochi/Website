@@ -28,3 +28,9 @@ export const heroAnchors: Anchor[] = []
  */
 export interface ScreenRect { x0: number, x1: number, y0: number, y1: number }
 export const heroKeepOut = { version: 0, rects: [] as ScreenRect[] }
+
+/** Make with Makey hero, using the same slot-relative contract as heroKeepOut. */
+export const mwmKeepOut = { version: 0, rects: [] as ScreenRect[] }
+
+/** Written by the Make with Makey forms for the form buddy. */
+export const mwmSignal = { mood: 'idle' as 'idle' | 'wave' | 'typing' | 'celebrate' | 'oops', version: 0 }
