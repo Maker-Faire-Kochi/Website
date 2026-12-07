@@ -239,6 +239,170 @@ notes below about it, and everything under "The hero is a live vector scene", ar
 `usePanelSound.ts` stays: the rail's key sounds use it and `playMachine('servo')` voices the
 robots.
 
+## Make with Makey (`/makewithmakey`, 2026-11)
+
+The December online build sprint before the Faire. **Faire dates still come from `EVENT` (5–6 Feb)**
+in `app/composables/useCountdown.ts`.
+
+- **Public schedule, server clock.** `shared/mwm/schedule.ts` owns the weeks, IST instants (`+05:30`),
+  rules, rewards, rubric and build days. A week accepts builds from its drop through the final deadline.
+  The server decides what is open and freezes `on_time` at first submission. The landing clock in
+  `app/modules/mwm/composables/useSprintClock.ts` starts after mount so SSR and hydration agree.
+  In `app/modules/mwm/components/MwmChallenges.vue`, build the IST label with `formatToParts()` on
+  `Intl.DateTimeFormat` and lowercase `dayPeriod`. Workerd and browsers can disagree on `AM` vs `am`.
+- **Sealed briefs stay server-only.** Never import brief text into `app/` or `shared/`.
+  `server/utils/mwmBriefs.ts` feeds `server/utils/mwmChallenge.ts` and the challenge list/detail routes
+  in `server/api/mwm/challenges.get.ts` and `server/api/mwm/challenges/[week].get.ts`. Before the server
+  reaches the drop, they return only `id`, `label` and `dropsAt`, so neither SSR nor shipped JS leaks the brief.
+- **Clerk accounts, shared instance with admin.** Google + email code. `app/composables/useClerkLazy.ts`
+  loads Clerk on demand. `app/modules/mwm/composables/useMwmAccount.ts` starts from a neutral SSR shell
+  and reads `/api/mwm/me` after mount. `__client_uat` is only a load hint. Sign in, register once with a
+  prefilled name and locked, Clerk-verified email, then submit under that participant account. Participant
+  routes never enrol organizers. **Register and submit are their own pages** (2026-12):
+  `app/pages/makewithmakey/register.vue` (`MwmRegisterForm`: steps Sign in → Your details → Passport issued,
+  the issued passport card with an "Issued" rubber-stamp press and `mwm-stamp` beside it) and
+  `app/pages/makewithmakey/submit.vue` (`MwmSubmitForm`: steps Sign in → Register → Your build → In review,
+  an "In review" panel with `mwm-stamp` after saving). The submit page loads the open weeks itself through
+  `useChallengeFeed()` (shared key `mwm-challenges`, the `X-Mwm-Open-Weeks` header). The landing keeps only the
+  "Join the sprint" cards (`MwmJoin.vue`, ids `#register` / `#submit` so old anchors still land). Links use
+  `REGISTER_LINK` / `SUBMIT_LINK` from `useMwmAccount.ts`. **Clerk redirects late:** after sign-in it pushes its
+  fallback URL (the register page) after a delay; `follow()` in `useClerkLazy.ts` drops a Clerk push to
+  `/makewithmakey/register` once the visitor has moved on, or it drags them back from `/submit` (admin pages are
+  exempt: their login card links to `/admin/sign-up`). **A Makey never goes inside an opaque panel** (the blue
+  passport card, the join cards): the shared canvas draws behind the page, so it stands beside the panel. The same route directory has
+  the private passport, public passport, entry, district map, challenge and host pages.
+- **Two-step launch.** Deploy A ships additive migration `0004` and the new code with
+  `NUXT_PUBLIC_MWM_ACCOUNTS` unset/false. Public content stays up, participant sign-in UI stays hidden,
+  and writes return 503 `Registration opens soon`. Use live Clerk keys (`pk_live_` / `sk_live_`), Clerk
+  DNS, Google OAuth and email code on `makerfaire.in`. Dev keys are for localhost only. Verify both sign-ins
+  via `/admin/login`, owner session 200 with `organizer: true`, and a second signed-in account getting 403
+  on a protected admin route with no `admin_users` row. Deploy B sets `NUXT_PUBLIC_MWM_ACCOUNTS=true`
+  and redeploys. Smoke-test one real registration and submission, then remove the test records.
+- **Clerk key and origin gotchas.** Use `NUXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `NUXT_CLERK_SECRET_KEY`
+  (`NEXT_` names are ignored). `server/utils/clerkAuth.ts` checks the token's authorized party (`azp`)
+  against `NUXT_PUBLIC_SITE_URL` and, in dev, `localhost:3000` and `127.0.0.1:3000` over HTTP. A sign-in
+  via an unlisted proxy/preview origin gives 401 on protected routes. Writes also check `Origin` (403).
+  Clerk Backend API session tokens lack `azp`. `scripts/test-mwm-api.ts` exchanges one-time tickets via
+  the Clerk Frontend API (FAPI) for browser-equivalent session tokens.
+- **D1 is the record.** `DB` in `wrangler.jsonc`, setup in `server/database/README.md`. The additive
+  `server/database/migrations/0004_mwm_accounts.sql` defines `mwm_participants` (Clerk user, passport,
+  age and consent), `mwm_entries` (one build and review state), and `mwm_entry_members` (per-entry roster).
+  Keep `shared/mwm/validate.ts` caps, `shared/mwm/types.ts` and D1 checks aligned. Registration in
+  `server/utils/mwmAccount.ts` is idempotent by `clerk_user_id`. `server/api/mwm/register.post.ts` sends
+  welcome mail only on insert. `mwm_registrations` and `mwm_submissions` are empty legacy tables.
+  Check both counts before deployment and keep the tables until a later migration.
+- **Profile fields and build types.** Apply additive migration `0007` before deploying. Registration
+  requires a designation (student, professional, educator, hobbyist or other). Other requires a
+  short description, and student, professional and educator require an organisation. WhatsApp
+  phone is optional and visible to the participant and organizers. Existing registrations with the
+  default designation and no description can complete their profile once via `POST /api/mwm/profile`.
+  The route updates the new fields plus city, district and build-a-thon.
+  New builds and content edits require a GitHub repository URL and a build type (software, hardware
+  or both). Older entries show “Not set” until classified. Roster-only edits can still be saved.
+  Hardware and mixed builds must confirm a BOM and photos in the repo and either include design files
+  and a schematic or explain why each does not apply. Team names and city are optional in the README.
+  A project alias is fine. Keep reviewer-only proof video out of the public repository.
+- **Teams follow the published rules.** One entry per team per week, up to four makers including the lead.
+  The lead invites up to three registered passport handles. Each invitee accepts or declines through
+  `server/api/mwm/invite/[entryId].post.ts`. The partial unique index on `(week, participant_id)` covers
+  `confirmed` rows only, so pending invites can overlap. D1 batches the entry and lead insert.
+  Triggers cap invited + confirmed at four and lock roster writes while the entry is accepted.
+- **Revision guard and review history.** `server/api/mwm/entry/[id].post.ts` lets the lead edit the roster
+  or resubmit a non-accepted build until the final deadline. Resubmission resets to `pending_review`.
+  Roster edits, invite replies, resubmissions and organizer decisions check and bump the entry revision
+  so concurrent edits cannot silently overwrite each other. A stale revision returns 409. The `AFTER
+  UPDATE OF status` trigger writes `mwm_review_log` as part of the same write, including resubmissions.
+- **Findings persist across resubmits.** A `copied` or `spam` rejection creates a `mwm_findings` row for
+  each confirmed member via trigger. `mwm_disqualified` counts distinct entries with active findings.
+  Two disqualify a maker, blocking submissions and invite acceptance and withholding rewards and public
+  listing. Only organizer superseding clears a finding, so reversing a review decision alone leaves it active.
+- **Proof videos go browser → private R2.** `server/api/mwm/upload-url.post.ts` issues a 15-minute PUT
+  for up to 500 MB only when `NUXT_PUBLIC_MWM_UPLOADS` is enabled. It records a single-use 24-hour
+  attachment intent scoped to participant, week and exactly one draft or existing entry.
+  `server/utils/r2.ts` signs type, size and `If-None-Match: *` to prevent overwrites.
+  `app/modules/mwm/composables/useProofUpload.ts` sets the type and precondition. The browser sets the
+  length. Bucket CORS must allow PUT/HEAD and `Content-Type` / `If-None-Match`. Test a browser upload
+  with the flag enabled locally before enabling it for participants.
+  `server/utils/mwmEntry.ts` HEADs the object to match size/type and the entry write rechecks the intent.
+  SQLite consumes it only when the attachment write succeeds, so a stale edit leaves the intent usable.
+- **Rewards use confirmed membership.** `shared/mwm/rewards.ts` follows `REWARDS` in the schedule.
+  Register for the starter badge. Submit Week 0 for Hello Maker at any review status. Weeks 1–4 each
+  earn a sticker for an on-time accepted build. Distinct accepted weeks 1–4 count even if late:
+  1 levels up the badge, 2 earns the sticker pack, 4 earns Finisher. `mwm_stamps` derives accepted
+  weeks from confirmed members. Week 0 can get a stamp and does not count toward these milestones.
+  The owner passport also shows decision states and withheld rewards. The stamp press runs once per
+  page load for stamps from the past seven days and follows reduced motion and Pause.
+- **One publication rule.** `isEntryPublic()` in `shared/mwm/publish.ts` gates entry pages, passport
+  stamps/milestones and map build counts. An accepted entry and all confirmed members must opt in.
+  Makers can update their listing and feature choices from their private passport via `POST /api/mwm/consent`.
+  The lead must be confirmed and every confirmed member must be 18+ and eligible. Public passports
+  require the same participant eligibility. Consenting under-18s can appear only in anonymous district
+  totals (`shared/mwm/places.ts`). Public DTOs allowlist fields and feed SSR metadata. Private entry and
+  passport URLs return 404. Public API results and successful entry/passport SSR use `public, max-age=60`
+  to bound cache staleness. `/api/mwm/me` and the personal passport use `private, no-store`.
+  `/me` returns full entries only to confirmed members and a limited summary for each pending invitation.
+- **Isolate the whole route tree.** No Clarity (`app/plugins/clarity.client.ts`), Firebase Analytics or
+  Performance (`app/plugins/analytics.client.ts`), Cloudflare beacon or consent banner (`app/app.vue`)
+  on `/makewithmakey/**`, landing included. Keep automatic Cloudflare beacon injection off. A full
+  document navigation in both directions (`app/plugins/mwm-isolation.client.ts`) keeps trackers from
+  surviving into a participant page. `strict-origin` referrer metadata on the landing and in
+  `app/modules/mwm/components/MwmSprintNav.vue` keeps the outbound URL path out of referrers.
+- **Organizer review lives in `/admin/makewithmakey`.** `GET /api/admin/session` reads access state
+  for ordinary users. Only explicit `POST /api/admin/enroll` requests access, with the verified bootstrap
+  owner as the automatic enrolment exception. `server/utils/adminOwner.ts` gates the review routes in
+  `server/api/admin/mwm/`: `data.get.ts` supplies the queue, `decide.post.ts` records a revision-guarded
+  decision, `finding/[id]/supersede.post.ts` records who cleared a finding and when, and `video.get.ts`
+  grants a 10-minute signed GET for the entry's attached proof. `export.get.ts` quotes participant and
+  entry CSV cells and prefixes formula starters (`=`, `+`, `-`, `@`, tab, CR) with `'`.
+  The admin Participants download builds the expanded, formula-safe CSV from a fresh authorized
+  `GET /api/admin/mwm/data` response in `app/modules/admin/composables/useMwmAdmin.ts`.
+  On acceptance, `server/utils/mwmGithub.ts` checks that the submitted GitHub repo is public and
+  has a README. `NUXT_GITHUB_TOKEN` is optional and server-only. Reviewers may override a GitHub
+  outage or rate limit, which is recorded in the review note. Organizers select the Community choice award.
+- **Rate limits and CSP.** `server/utils/edgeLimit.ts` uses `MWM_LIMITER` (60/min per Clerk user)
+  for signed-in `/me` and writes, and `MWM_PUBLIC_LIMITER` (120/min per IP) for public reads and
+  guest `/me`. The isolate-local fallback uses the same limits. Site-wide HTML CSP is report-only in
+  `server/middleware/csp.ts`. Check production-build `[csp-report]` logs from `/api/csp-report` and
+  exercise sign-in, R2 and normal site pages before switching the header to `Content-Security-Policy`
+  there. A document keeps its CSP through client navigation.
+- **Makey scenes.** `app/three/scenes/index.ts` lazy-loads `mwm-hero` for the landing playground and
+  `mwm-timeline`, `mwm-rules`, `mwm-rewards`, `mwm-builddays`, `mwm-guidelines` for those sections
+  (one `app/three/scenes/mwm/vignette.ts` factory), plus `mwm-stamp` (Makey presses a rubber stamp onto an open
+  passport; the build measures where the pad lands at the strike and puts the book there, on a stack of forms
+  that makes up the height, and the red mark shows from the press to the loop end; tested in test-mwm-scenes). `mwm-buddy` sits by sign-in, registration and
+  submission. `mwm-drop` sits on the latest dropped challenge card that's still open for entries and
+  offers replay. `mwm-drop-locked` sits on the first sealed card. `app/three/robots/makey/acts.ts`
+  layers timed, blended gestures over the gait while preserving foot placement.
+- **Signals and posters.** `app/three/core/signal.ts` carries versioned `mwmSignal` moods (`idle`, `wave`,
+  `typing`, `celebrate`, `oops`) from forms to `app/three/scenes/mwm/buddy.ts`. `mwmKeepOut` carries
+  normalized rectangles from `[data-mwm-keep-out]` in `app/modules/mwm/components/MwmHero.vue` so
+  `app/three/scenes/mwm/hero.ts` keeps Makey clear of the copy. Run `npm run posters -- mwm-hero` (or
+  the changed `mwm-*` scenes). The poster equals the first live frame so loading does not jump.
+  `scripts/render-poster.mjs` captures hero keep-out and renders both drop variants for weeks 0–4.
+  Week 1 uses the base filename. The others use `-w0`, `-w2`, `-w3`, `-w4`.
+- **Checks.** `npm run test:mwm` covers schedule edges, validation, rewards and publication.
+  Run `npm run test:mwm-api` against `NUXT_PUBLIC_MWM_ACCOUNTS=true npm run dev` with local D1 and
+  Clerk dev keys. `npm run test:mwm-scenes` checks grounding, joint limits, keep-out and poster parity.
+  `node --env-file=.env scripts/check-mwm-e2e.mjs` drives sign-in, registration, submission, organizer review,
+  passport stamping and sign-out in Chromium. Start the dev server with `NUXT_MWM_REPO_CHECK=off`
+  for this fixture. The API test stubs GitHub for its review checks. Failed steps produce a nonzero exit status.
+
+## Analytics (2026-11)
+
+- **Firebase Analytics (GA4) + Performance load only after Accept** on `ConsentBanner.vue` (`mfk-consent` in
+  localStorage; "Cookie settings" in the footer reopens it). `useAnalytics.ts` + `plugins/analytics.client.ts`;
+  firebase is a dynamic import and is excluded from prefetch in the `build:manifest` hook: keep it there, or every
+  visitor downloads ~75 KB before consenting. Startup rechecks consent after imports and the support check.
+  The route isolation middleware starts a fresh document at the `/admin` and `/lab` boundary before
+  page-specific middleware runs. No config (`NUXT_PUBLIC_FIREBASE_*`) = no banner, `track()` no-op.
+- **`track(name, params)` never carries personal data**: event names, counts and enum kinds only. page_view is
+  sent manually after `page:finish` (turn off GA4's history-based page changes or it double-counts).
+- Ad storage / personalisation / Google signals are denied. Performance is skipped under Save-Data.
+- **Clarity still loads as before** but receives the consent choice (`consentv2`); turn on its cookie-consent mode.
+- **Cloudflare Web Analytics** beacon only when `NUXT_PUBLIC_CF_BEACON_TOKEN` is set (or use the dashboard's
+  automatic injection, never both).
+- Exact counts (registrations per day, city, build day, submissions per week) live in `/admin/makewithmakey`.
+
 ## History: "control panel / drawing sheet" (2026-09, superseded by the 3D revamp)
 
 **The hero is now `app/components/hero/MakerSchematic.vue`, NOT `HeroScene.server.vue`.**
@@ -1132,34 +1296,52 @@ plausible-looking invention.
 
 ### Interest form and admin
 
-`/interestform` (public, SSR) and `/admin` (owner-only, `ssr: false`). Code lives in
-`app/modules/interest`, `app/modules/admin`, `shared/interest` and `server/`. Setup is in
-`supabase/README.md`. Validation smoke test: `npm run test:interest`.
+`/interestform` (public, SSR) and `/admin` (organizers only, `ssr: false`). Code lives in
+`app/modules/interest`, `app/modules/admin`, `shared/interest`, `shared/admin` and `server/`. Data and
+access setup: `server/database/README.md`. Validation smoke test: `npm run test:interest`.
 
-- **`/admin` is ONE account, on purpose.** There was an organizer sign-up + owner-approval flow;
-  it was deleted on the owner's instruction. The owner is created manually in Supabase Auth with
-  email + password; public sign-ups stay OFF. The app never stores or receives the password
-  outside `supabase.auth.signInWithPassword`.
+- **Sign-in is Clerk and access is a D1 allowlist.** Clerk sign-ups are OPEN (`/admin/login` has `<SignIn>`,
+  `/admin/sign-up` has `<SignUp>`, both `routing="hash"`). `GET /api/admin/session` is read-only for ordinary
+  users and returns `{ organizer, email, isOwner, requested }` (200 signed in, 401 signed out, 403 for
+  an expired bootstrap grant). The current bootstrap owner can be upserted on session check.
+  Only the "Request organizer access" button on the shared
+  `app/modules/admin/components/AdminAuthCard.vue` calls `POST /api/admin/enroll`. The handler in
+  `server/api/admin/enroll.post.ts` checks `Origin` and asks `server/utils/adminOwner.ts` to insert a pending
+  `admin_users` row (`organizer = 0`) by Clerk user ID, with verified email and name, once. This keeps
+  ordinary Clerk sign-ins and session checks from creating organizer requests.
+- **`requireConfiguredOwner(event)` on protected `/api/admin/**` routes requires an organizer grant.**
+  An explicit grant (`organizer = 1, via_bootstrap = 0`) needs one D1 lookup after session authentication.
+  A bootstrap-derived grant requires a current Clerk verified-email match on each access check.
+- **The bootstrap owner is `NUXT_ADMIN_OWNER_EMAIL`** (server-only): any Clerk user with that VERIFIED
+  email can access the admin and is the only one who can approve or remove
+  organizers (`requireBootstrapOwner`, checked against Clerk, not D1; `/admin/organizers` +
+  `POST /api/admin/organizers/decide`). Apply additive migration `0005_admin_bootstrap.sql` before deploying
+  the updated admin code. It marks historical bootstrap grants. Explicit approval clears `via_bootstrap`.
+  Approval can also be done with Wrangler (README). Client: `useAdminAuth()` -> `isOwner` = "may use the admin" (organizer, the name is
+  kept so components did not change), `isBootstrapOwner` = the owner.
+- **Clerk costs the public pages nothing:** `clerk.skipServerMiddleware: true` (only `/api/admin/**`
+  authenticates, in `server/utils/adminOwner.ts`) and the module's global client plugin is dropped in
+  `nuxt.config` (`app:resolve`); `useAdminAuth` installs `@clerk/vue` on demand, so clerk-js loads on
+  `/admin*` only. Browser admin calls are plain same-origin `$fetch` (`__session` cookie, SameSite=Lax).
+  Keys: `NUXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `NUXT_CLERK_SECRET_KEY`; without them `/admin` shows "locked"
+  and `/api/admin/**` answers 503.
 - **Never put the owner email in `runtimeConfig.public`.** Public config is serialized into the
   HTML of every page, homepage included. It was there once; verify with
   `curl -s localhost:3000/ | grep -c <owner email>` → 0.
-- **One owner means one UUID, not everyone with a role string.** `GET /api/admin/session`
-  validates the authenticated email against server-only config, then binds that Auth UUID. RLS calls
-  `private.is_admin_owner()`, which compares `auth.uid()` to the singleton `admin_owner` row.
-  On owner rotation, the server rejects the old email immediately; the new owner's first login
-  moves the binding and invalidates the old live JWT's direct database access.
-- **Updates may change `status` and nothing else** — enforced by a trigger comparing
-  `to_jsonb(new) - 'status'` with `old`, so new columns are covered automatically.
+- **Interest data is in D1** (`0002_interest_responses.sql`), read and changed only through
+  `/api/admin/interest/data` and `/status`. One request returns every row: D1 has no PostgREST
+  1000-row cap, so there is no paging any more.
+- **Updates may change `status` and nothing else** — a `BEFORE UPDATE` trigger on
+  `interest_responses` (and `mwm_submissions`) LISTS EVERY OTHER COLUMN, so a NEW COLUMN MUST BE
+  ADDED TO THE TRIGGER or it becomes editable.
 - **Text caps live in TWO places that must agree:** `MAX_LEN` in `shared/interest/validate.ts`
-  and the `interest_responses_len_caps` CHECK in `20260924160000_single_owner.sql`.
+  and the CHECKs in `server/database/migrations/0002_interest_responses.sql`.
 - **Answers from hidden sections are dropped server-side.** Tick "exhibit", type a project,
   untick it: the browser still holds the text. `validateInterestInput` nulls it.
 - **CSV export prefixes `= + - @` with `'`.** The cells are public input; unescaped they run as
   formulas when the owner opens the file.
 - **Dashboard days are the VIEWER's local calendar day.** `toISOString().slice(0, 10)` is UTC and
   files anything 00:00–05:29 IST under yesterday.
-- **The dashboard pages through results.** PostgREST returns at most 1000 rows per request, so a
-  single `select('*')` would silently truncate every chart past 1000 responses.
 - **Rate limits do not read `x-forwarded-for`** — its first entry is client-supplied. They use the
   host-set `x-nf-client-connection-ip` / `cf-connecting-ip` / `x-real-ip`. They are in-memory
   per instance, so serverless cold starts reset them; good enough for a v1 interest form.

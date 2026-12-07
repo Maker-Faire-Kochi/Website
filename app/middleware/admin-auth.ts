@@ -1,22 +1,18 @@
-/** /admin is owner-only. Any other session is signed out. */
+/** /admin is for organizers: a Clerk session the server finds approved in admin_users. */
 export default defineNuxtRouteMiddleware(async (to) => {
   if (import.meta.server) return
 
-  const config = useRuntimeConfig()
-  if (!config.public.supabaseUrl || !config.public.supabaseAnonKey) {
+  const { useAdminAuth } = await import('~/modules/admin/composables/useAdminAuth')
+  const auth = useAdminAuth()
+  await auth.refresh()
+
+  if (!auth.configured.value) {
     return navigateTo({ path: '/admin/login', query: { reason: 'config' } })
   }
-
-  const { getAdminSession, lockAdminSession } = await import(
-    '~/modules/admin/composables/useAdminSession'
-  )
-  const { session, owner } = await getAdminSession()
-
-  if (!session) {
+  if (!auth.signedIn.value) {
     return navigateTo({ path: '/admin/login', query: { next: to.fullPath } })
   }
-  if (!owner) {
-    await lockAdminSession()
-    return navigateTo({ path: '/admin/login', query: { reason: 'forbidden' } })
+  if (!auth.isOwner.value) {
+    return navigateTo({ path: '/admin/login', query: { reason: 'pending' } })
   }
 })

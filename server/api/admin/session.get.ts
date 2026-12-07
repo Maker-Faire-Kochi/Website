@@ -1,5 +1,5 @@
-/** Canonical UI gate: role plus the server-only configured owner email. */
-export default defineEventHandler(async (event) => {
-  const user = await requireConfiguredOwner(event)
-  return { owner: true, email: user.email || '' }
-})
+/**
+ * Reads organizer access and request state. Only the current bootstrap owner
+ * is enrolled here. A former bootstrap owner without explicit approval gets 403.
+ */
+export default defineEventHandler((event) => syncAdminUser(event))

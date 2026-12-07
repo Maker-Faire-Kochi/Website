@@ -31,11 +31,13 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const supabase = useSupabaseService()
-  const { error } = await supabase.from('interest_responses').insert(result.data)
-
-  if (error) {
-    console.error('[interest] insert failed', error.message)
+  // D1 stores arrays as JSON text; insertRow turns booleans into 0/1.
+  const row: Record<string, unknown> = { id: crypto.randomUUID() }
+  for (const [k, v] of Object.entries(result.data)) row[k] = Array.isArray(v) ? JSON.stringify(v) : v
+  try {
+    await insertRow(useD1(event), 'interest_responses', row)
+  } catch (err) {
+    console.error('[interest] insert failed', err instanceof Error ? err.message : err)
     throw createError({ statusCode: 500, statusMessage: 'Could not save your response' })
   }
 

@@ -1,6 +1,9 @@
 <script setup>
 import { Mail } from '@lucide/vue'
 import { CONTACT_EMAIL, INSTAGRAM_URL } from '~/composables/useCountdown'
+import { useConsent } from '~/composables/useAnalytics'
+
+const consent = useConsent()
 
 /**
  * The close of the poster: an ink field with the mark, the two real contact
@@ -98,6 +101,9 @@ const builders = [
           <h2 class="label col-title builders-title">Spread the word</h2>
           <NuxtLink to="/media-pack" class="contact-email">Media pack: share card &amp; logos</NuxtLink>
 
+          <h2 class="label col-title builders-title">Build before the Faire</h2>
+          <NuxtLink to="/makewithmakey" class="contact-email">Make with Makey: the December build sprint</NuxtLink>
+
           <h2 class="label col-title builders-title">Collectively building</h2>
           <ul class="builder-list">
             <li v-for="name in builders" :key="name">{{ name }}</li>
@@ -106,7 +112,10 @@ const builders = [
       </div>
 
       <div class="footer-bottom">
-        <p class="credits">© 2027 Maker Faire Kochi. All rights reserved.</p>
+        <p class="credits">
+          © 2027 Maker Faire Kochi. All rights reserved.
+          <button v-if="consent.enabled" type="button" class="cookie-settings" @click="consent.reopen()">Cookie settings</button>
+        </p>
         <p class="legal-text">
           Maker Faire is a registered trademark of Make Community LLC. Maker Faire Kochi is independently organized and operated under license from Make Community LLC.
         </p>
@@ -219,6 +228,23 @@ const builders = [
 
 .footer-bottom p {
   margin: 0;
+}
+
+.cookie-settings {
+  display: inline-block;
+  min-height: 24px;
+  margin-left: 0.5rem;
+  font: inherit;
+  color: var(--on-blue);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.cookie-settings:hover {
+  color: var(--field-yellow);
 }
 
 @media (max-width: 900px) {

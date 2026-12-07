@@ -46,6 +46,8 @@ export interface SceneContext {
   posterMode: boolean
   /** Touch-first device: no hover, so look/shy reactions must not depend on it. */
   coarse: boolean
+  /** Slot-local presentation data (e.g. a challenge week). Absent headless. */
+  element?: HTMLElement
   width: number
   height: number
 }
@@ -251,9 +253,10 @@ class Stage {
     try {
       inst = await factory({
         materials,
-      palette: this.palette,
-      posterMode: hooks.posterMode,
-      coarse: this.coarse,
+        palette: this.palette,
+        posterMode: hooks.posterMode,
+        coarse: this.coarse,
+        element: el,
         width: Math.max(1, rect.width),
         height: Math.max(1, rect.height),
       })

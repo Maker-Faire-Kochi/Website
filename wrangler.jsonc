@@ -1,0 +1,23 @@
+// Merged by Nitro into the generated deploy config (Workers Builds). Holds the
+// bindings and observability; name, main, assets and compatibility come from Nitro.
+{
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "makerfaire-kochi",
+      // Created 2026-11-26 on the Maker Faire account (makerfairekochi@gmail.com), region APAC.
+      "database_id": "d9cdd65f-5c94-488c-8bfa-3be8718d4486",
+      "migrations_dir": "server/database/migrations"
+    }
+  ],
+  "ratelimits": [
+    { "name": "MWM_LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
+    { "name": "MWM_PUBLIC_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
+  ]
+}
