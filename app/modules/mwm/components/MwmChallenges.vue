@@ -82,6 +82,7 @@ onUnmounted(() => window.removeEventListener('focus', update))
               </div>
             </dl>
             <p v-if="brief" class="ch-summary">{{ brief.summary }}</p>
+            <NuxtLink v-if="brief" :to="`/makewithmakey/challenges/${w.id}`" class="key ch-brief">Full brief</NuxtLink>
 
             <ReadMore v-if="brief" class="ch-more">
               <div class="ch-lists">
@@ -264,6 +265,8 @@ onUnmounted(() => window.removeEventListener('focus', update))
   font-size: 1.0625rem;
   line-height: 1.6;
 }
+
+.ch-brief { align-self: flex-start; }
 
 .ch-lists,
 .ch-notes {
