@@ -38,9 +38,9 @@ const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1]
         <nav class="account-strip" aria-label="Make with Makey account">
           <template v-if="mwm.account.value">
             <span class="account-name">{{ firstName }}</span>
-            <span aria-hidden="true">·</span>
+            <span class="account-greeting-divider" aria-hidden="true">·</span>
             <NuxtLink :to="PASSPORT_LINK">Passport</NuxtLink>
-            <span aria-hidden="true">·</span>
+            <span class="account-action-divider" aria-hidden="true">·</span>
             <button type="button" :disabled="mwm.authBusy.value" @click="mwm.signOut">Sign out</button>
           </template>
           <NuxtLink v-else :to="REGISTER_LINK" @click="mwm.signIn">Sign in</NuxtLink>
@@ -53,6 +53,7 @@ const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1]
   </div>
 </template>
 
+<style src="~/modules/mwm/components/mwm-form.css"></style>
 <style scoped>
 .form-layout {
   min-height: 100svh;
@@ -94,8 +95,20 @@ const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1]
   .has-mwm-account { --sheet-bar-h: 6.75rem; }
 }
 
-@media (max-width: 40rem) {
-  .has-mwm-account { --sheet-bar-h: 6.25rem; }
+@media (max-width: 640px), (max-height: 520px) and (pointer: coarse) {
+  .has-mwm-account { --sheet-bar-h: 3.5rem; }
+  .account-name { max-width: 8ch; }
+  .account-action-divider { display: none; }
+  .account-strip :is(a, button) {
+    justify-content: center;
+    min-width: max(44px, 2.75rem);
+    min-height: max(44px, 2.75rem);
+    padding-inline: 0.25rem;
+  }
+}
+
+@media (max-width: 640px) and (max-width: 26rem) {
+  .account-strip :is(.account-name, .account-greeting-divider) { display: none; }
 }
 
 #form-main:focus {

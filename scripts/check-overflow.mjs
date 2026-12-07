@@ -16,7 +16,7 @@ const args = process.argv.slice(2)
 const baseAt = args.indexOf('--base')
 const base = baseAt === -1 ? 'http://localhost:3000' : args[baseAt + 1]
 const SIZES = [[320, 640], [375, 667], [390, 844], [414, 896], [768, 1024], [900, 700], [1024, 768], [1280, 800], [1366, 768], [1440, 900], [1920, 1080], [2560, 1080], [3840, 2160]]
-const PAGES = ['/', '/interestform', '/volunteer', '/media-pack', '/makewithmakey', '/makewithmakey/register', '/makewithmakey/submit', '/makewithmakey/map', '/makewithmakey/host', '/makewithmakey/challenges/0', '/admin/login', '/some-missing-page']
+const PAGES = ['/', '/interestform', '/volunteer', '/media-pack', '/makewithmakey', '/makewithmakey/register', '/makewithmakey/submit', '/makewithmakey/map', '/makewithmakey/host', '/makewithmakey/challenges/0', '/makewithmakey/guide', '/admin/login', '/some-missing-page']
 const BOXES = '.chapter-panel, .stall-board, .hero-copy, .chapter-dock, .hero-under, .footer-container, .wrap'
 
 const CHROME = chromePath()
@@ -49,24 +49,27 @@ for (const path of PAGES) for (const [w, h] of SIZES) {
       range.selectNodeContents(n)
       const r = range.getBoundingClientRect()
       if (r.width < 1) continue
+      // Only check boxes inside a local scroll area, such as the aisle's boards.
+      // Both scroll sideways by design (the aisle's row can scroll inside a parent). The sprint
+      // nav only counts while it actually scrolls; wrapped, its links are checked like any text.
+      const scroller = el.closest('.aisle-track, .mwm-sprint-nav')
+      const inScroller = !!scroller && (scroller.classList.contains('aisle-track') || scroller.scrollWidth > scroller.clientWidth)
       // Its own block: the nearest non-inline ancestor (a grid cell's heading is one).
       let own = el
       // (display: contents has no box of its own: the phone hero's words block is one.)
       const boxless = e => /^(inline|contents)/.test(getComputedStyle(e).display)
       while (own && boxless(own)) own = own.parentElement
-      if (own) {
+      if (own && (!inScroller || (own !== scroller && scroller.contains(own)))) {
         const b = own.getBoundingClientRect()
         if (r.right > b.right + 2 || r.left < b.left - 2) out.push(`"${n.textContent.trim().slice(0, 40)}" runs ${Math.round(Math.max(r.right - b.right, b.left - r.left))}px outside its own <${own.tagName.toLowerCase()}>`)
       }
       let box = el.closest(BOXES)
       if (box && getComputedStyle(box).display === 'contents') box = null
-      // The aisle scrolls sideways by design: only its boards are boxes.
-      const inAisle = el.closest('.aisle-track')
-      if (box) {
+      if (box && (!inScroller || (box !== scroller && scroller.contains(box)))) {
         const b = box.getBoundingClientRect()
         if (r.right > b.right + 1 || r.left < b.left - 1) out.push(`"${n.textContent.trim().slice(0, 40)}" runs ${Math.round(Math.max(r.right - b.right, b.left - r.left))}px outside .${[...box.classList][0]}`)
       }
-      if (!inAisle && (r.right > vw + 1 || r.left < -1)) out.push(`"${n.textContent.trim().slice(0, 40)}" runs off the page (${Math.round(r.left)}..${Math.round(r.right)} of ${vw})`)
+      if (!inScroller && (r.right > vw + 1 || r.left < -1)) out.push(`"${n.textContent.trim().slice(0, 40)}" runs off the page (${Math.round(r.left)}..${Math.round(r.right)} of ${vw})`)
     }
     return [...new Set(out)]
   }, BOXES)
