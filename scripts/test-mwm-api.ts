@@ -1,0 +1,826 @@
+import { throws } from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { mock } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual, parseEnv } from 'node:util'
+import * as h3 from 'h3'
+import type { D1Database, D1Statement } from '../server/utils/d1'
+import { KERALA_DISTRICTS } from '../shared/mwm/places'
+import type { ownPassport, publicPassport } from '../shared/mwm/publish'
+import type { rewardsFor } from '../shared/mwm/rewards'
+import { FINAL_DEADLINE, HARDWARE_CHECKLIST, REGISTRATION_OPENS, WEEKS, weekIsOpen, type WeekId } from '../shared/mwm/schedule'
+import type { EntryCreateInput, EntryMemberRow, EntryRow, HardwareCheck, MwmInvitation, OwnParticipant, ParticipantInput } from '../shared/mwm/types'
+import { HANDLE_RE } from '../shared/mwm/validate'
+
+type Route = readonly [path: string, body?: object]
+type Revision = { ok: true, id: string, revision: number, repoCheck?: string }
+type Registration = { ok: true, participant: OwnParticipant }
+type Me = { enabled: boolean, signedIn?: boolean, registered?: boolean, disqualified?: boolean, participant?: OwnParticipant,
+  entries?: Pick<EntryRow, 'id' | 'summary'>[], invites?: MwmInvitation[], passport?: ReturnType<typeof ownPassport>,
+  rewards?: ReturnType<typeof rewardsFor> }
+type Counts = { district: string, participants: number, entries: number }
+type Passport = NonNullable<ReturnType<typeof publicPassport>>
+const run = randomBytes(8).toString('hex')
+const prefix = `mwm-api-${run}-`
+const root = fileURLToPath(new URL('..', import.meta.url))
+const district = 'Ernakulam'
+const me: Route = ['/api/mwm/me']
+const register = '/api/mwm/register'
+const profile = '/api/mwm/profile'
+const consent = '/api/mwm/consent'
+const uploadUrl = '/api/mwm/upload-url'
+const create = '/api/mwm/entry'
+const entry = (id: string) => `${create}/${id}`
+const invite = (id: string) => `/api/mwm/invite/${id}`
+const passport = (handle: string): Route => [`/api/mwm/passport/${handle}`]
+const writes = [[register, {}], [create, {}], [entry('test'), {}], [invite('test'), {}],
+  [profile, {}], [consent, {}], [uploadUrl, {}]] as const satisfies Route[]
+const admin = [
+  ['/api/admin/mwm/data'], ['/api/admin/mwm/export?kind=entries'], ['/api/admin/mwm/video?id=test'],
+  ['/api/admin/mwm/decide', {}], ['/api/admin/mwm/finding/test/supersede', {}],
+] as const satisfies Route[]
+const clerkIds: string[] = []
+let base: string
+let cleanD1 = false
+let failed = 0
+class CheckError extends Error {}
+function requireThat(value: unknown, message: string): asserts value {
+  if (!value) throw new CheckError(message)
+}
+
+async function check<T>(name: string, fn: () => T | Promise<T>): Promise<T | undefined> {
+  try {
+    const result = await fn()
+    console.log(`PASS: ${name}`)
+    return result
+  } catch (error) {
+    failed++
+    console.error(`FAIL: ${name} (${error instanceof CheckError ? error.message : 'unexpected error'})`)
+  }
+}
+
+function sameKeys(value: object, keys: string[]) {
+  requireThat(isDeepStrictEqual(Object.keys(value).sort(), keys.sort()), 'unexpected response fields')
+}
+async function clerk(path: string, body?: object): Promise<Response> {
+  const response = await fetch(`https://api.clerk.com/v1${path}`, {
+    method: body === undefined ? 'DELETE' : 'POST',
+    headers: { Authorization: `Bearer ${process.env.NUXT_CLERK_SECRET_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(20_000),
+  }).catch(() => { throw new CheckError('Clerk request failed') })
+  requireThat(response.ok || (body === undefined && response.status === 404), `Clerk returned HTTP ${response.status}`)
+  return response
+}
+
+async function clerkField(path: string, body: object, field: 'id' | 'jwt') {
+  const data = await (await clerk(path, body)).json() as Partial<Record<'id' | 'jwt', string>>
+  requireThat(typeof data[field] === 'string' && data[field], `Clerk response is missing ${field}`)
+  return data[field]
+}
+
+// Tokens come from Clerk's Frontend API, as in a browser, so they carry azp = base.
+const devBrowsers = new Map<string, string>()
+function frontendApi(): string {
+  const pk = process.env.NUXT_PUBLIC_CLERK_PUBLISHABLE_KEY || ''
+  requireThat(pk.startsWith('pk_test_'), 'configure NUXT_PUBLIC_CLERK_PUBLISHABLE_KEY with a Clerk development key')
+  return `https://${Buffer.from(pk.slice(8), 'base64').toString().replace(/\$/, '')}`
+}
+
+async function fapi<T>(path: string, dbJwt: string, body?: URLSearchParams): Promise<T> {
+  const sep = path.includes('?') ? '&' : '?'
+  const response = await fetch(`${frontendApi()}/v1${path}${dbJwt ? `${sep}__clerk_db_jwt=${dbJwt}` : ''}`, {
+    method: 'POST', headers: { Origin: base, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+    body, redirect: 'error', signal: AbortSignal.timeout(20_000),
+  }).catch(() => { throw new CheckError('Clerk Frontend API request failed') })
+  requireThat(response.ok, `Clerk Frontend API returned HTTP ${response.status}`)
+  return response.json() as Promise<T>
+}
+
+/** Signs the user in with a one-time ticket; returns the session id. */
+async function signIn(userId: string): Promise<string> {
+  const dbJwt = (await fapi<{ token?: string }>('/dev_browser', '')).token || ''
+  requireThat(dbJwt, 'Clerk dev browser token missing')
+  const ticket = await (await clerk('/sign_in_tokens', { user_id: userId, expires_in_seconds: 300 })).json() as { token?: string }
+  const res = await fapi<{ client?: { sessions?: { id: string }[] } }>('/client/sign_ins', dbJwt,
+    new URLSearchParams({ strategy: 'ticket', ticket: ticket.token || '' }))
+  const session = res.client?.sessions?.[0]?.id
+  requireThat(session, 'ticket sign-in did not create a session')
+  devBrowsers.set(session, dbJwt)
+  return session
+}
+
+async function freshToken(session: string): Promise<string> {
+  const { jwt } = await fapi<{ jwt?: string }>(`/client/sessions/${encodeURIComponent(session)}/tokens`, devBrowsers.get(session) || '')
+  requireThat(jwt, 'Clerk did not mint a session token')
+  return jwt
+}
+type RequestOptions = { session?: string, origin?: string | null, status?: number, message?: string }
+async function api<T = unknown>([path, body]: Route, options: RequestOptions = {}) {
+  const { session, origin = base, status = 200, message } = options
+  const headers = new Headers({ Accept: 'application/json' })
+  if (body !== undefined) {
+    headers.set('Content-Type', 'application/json')
+    if (origin !== null) headers.set('Origin', origin)
+  }
+  if (session) headers.set('Authorization', `Bearer ${await freshToken(session)}`)
+  const response = await fetch(new URL(path, base), {
+    method: body === undefined ? 'GET' : 'POST', body: JSON.stringify(body), headers,
+    cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(25_000),
+  }).catch(() => { throw new CheckError('dev server request failed') })
+  requireThat(response.status === status, `expected HTTP ${status}, got ${response.status}`)
+  const data = await response.json().catch(() => { throw new CheckError('expected a JSON response') }) as T
+  if (message) requireThat((data as { statusMessage?: string }).statusMessage === message, `expected "${message}"`)
+  return { data, headers: response.headers }
+}
+
+function d1(command: string, json = false): string {
+  const args = ['wrangler', 'd1', 'execute', 'makerfaire-kochi', '--local', '--config', 'wrangler.jsonc', '--command', command]
+  try {
+    return execFileSync('npx', json ? [...args, '--json'] : args, {
+      cwd: root, timeout: 30_000, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
+      encoding: 'utf8', stdio: json ? ['ignore', 'pipe', 'ignore'] : 'ignore',
+    }) ?? ''
+  } catch {
+    throw new CheckError('local D1 command failed. Check the Wrangler dev database and migrations')
+  }
+}
+function dbNumber(sql: string, column = 'count') {
+  const [result] = JSON.parse(d1(sql, true)) as { success: boolean, results: Record<string, number>[] }[]
+  const number = result?.results[0]?.[column]
+  requireThat(result?.success && typeof number === 'number', 'expected a numeric local D1 result')
+  return number
+}
+const quote = (value: string) => `'${value.replaceAll("'", "''")}'`
+const emailScope = `email LIKE ${quote(prefix + '%')}`
+const participantIds = `SELECT id FROM mwm_participants WHERE ${emailScope}`
+const entryIds = `SELECT id FROM mwm_entries WHERE lead_id IN (${participantIds})`
+const adminScope = () => clerkIds.length
+  ? `(${emailScope} OR clerk_user_id IN (${clerkIds.map(quote).join(', ')}))` : emailScope
+const cleanupTargets = [
+  ['mwm_upload_intents', `participant_id IN (${participantIds}) OR entry_id IN (${entryIds})`],
+  ['mwm_findings', `participant_id IN (${participantIds}) OR entry_id IN (${entryIds})`],
+  ['mwm_review_log', `entry_id IN (${entryIds})`],
+  ['mwm_entry_members', `participant_id IN (${participantIds}) OR entry_id IN (${entryIds})`],
+  ['mwm_entries', `id IN (${entryIds})`],
+  ['mwm_participants', emailScope],
+] as const
+function cleanupLocalD1() {
+  const targets = [...cleanupTargets, ['admin_users', adminScope()] as const]
+  // Accepted rosters are locked. Reopen the fixture entries, then delete their
+  // review logs (including the reopen), roster and other children before parents.
+  d1(`
+    UPDATE mwm_entries SET status='requires_action', revision=revision+1
+      WHERE status='accepted' AND id IN (${entryIds});
+    ${targets.map(([table, where]) => `DELETE FROM ${table} WHERE ${where};`).join('\n')}
+  `)
+  const counts = targets.map(([table, where]) => `(SELECT count(*) FROM ${table} WHERE ${where})`)
+  requireThat(dbNumber(`SELECT ${counts.join(' + ')} AS count`) === 0, 'local D1 fixture rows remain')
+}
+
+const registration = (label: string, consent = true): ParticipantInput => ({
+  name: `API test ${label}`, city: 'Kochi', district, buildathon: 'online', under18: false,
+  designation: 'student', organisation: 'Test College', phone: '+91 1234567890',
+  public_listing_consent: consent, feature_consent: false,
+})
+const consents = (listing: boolean, feature = false) => ({ public_listing_consent: listing, feature_consent: feature })
+const submission = (week: WeekId, invite_handles: string[] = []): EntryCreateInput => ({
+  week, invite_handles, team_name: 'API test team', project_title: 'API test project',
+  summary: 'Synthetic project for the API smoke test.', repo_url: 'https://github.com/example/test-build', build_type: 'software',
+  bom_cost_inr: 0, ai_used: false, checklist: ['header'], feature_consent: false, public_listing_consent: true,
+})
+
+async function makeEntry(session: string, week: WeekId, handles: string[] = []) {
+  const { data } = await api<Revision & { onTime: boolean }>([create, submission(week, handles)], { session })
+  requireThat(data.ok && typeof data.id === 'string' && data.id && data.revision === 0 &&
+    typeof data.onTime === 'boolean', 'unexpected entry creation response')
+  return data
+}
+
+function review(id: string, revision: number, status: 'accepted' | 'rejected') {
+  return `UPDATE mwm_entries SET status=${quote(status)}, reject_reason=${status === 'rejected' ? "'spam'" : 'NULL'},
+    reviewed_by='test', reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), revision=revision+1
+    WHERE id=${quote(id)} AND revision=${revision}`
+}
+
+async function districtCounts() {
+  const { data } = await api<{ districts: Counts[] }>(['/api/mwm/map'])
+  sameKeys(data, ['districts'])
+  requireThat(data.districts?.length === KERALA_DISTRICTS.length, 'unexpected number of map districts')
+  for (const row of data.districts) {
+    sameKeys(row, ['district', 'participants', 'entries'])
+    requireThat(KERALA_DISTRICTS.some((name) => name === row.district) &&
+      Number.isSafeInteger(row.participants) && Number.isSafeInteger(row.entries), 'invalid district or counts')
+  }
+  const counts = data.districts.find((row) => row.district === district)
+  requireThat(counts, 'fixture district missing from map')
+  return counts
+}
+
+async function validation(route: Route, session: string, error: string) {
+  const { data } = await api<{ data?: { errors?: string[] } }>(route, { session, status: 400, message: 'Validation failed' })
+  requireThat(data.data?.errors?.includes(error), `expected validation error "${error}"`)
+}
+
+// Exercise the actual handlers and migration triggers at fixed times without a Clerk account.
+async function checkReviewRoutes() {
+  using sqlite = new DatabaseSync(':memory:')
+  const ownerEmail = 'owner@example.com'
+  let github: 'public' | 'private' | 'missing-repo' | 'missing-readme' | 'limited' | 'offline' = 'public'
+  let afterReadme = () => {}
+  const githubCalls: string[] = []
+  // Only the in-process review fixture calls the GitHub check. The external
+  // smoke suite uses local D1 to seed accepted entries.
+  const githubFetch = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    const url = String(input)
+    const repoUrl = 'https://api.github.com/repos/example/test-build'
+    if (url !== repoUrl && url !== `${repoUrl}/readme`) {
+      throw new Error('Unexpected upstream request in the review tests')
+    }
+    githubCalls.push(url)
+    if (github === 'offline') throw new TypeError('Network unavailable')
+    if (github === 'limited') return new Response(null, { status: 429 })
+    if (github === 'missing-repo' || (github === 'missing-readme' && url.endsWith('/readme'))) return new Response(null, { status: 404 })
+    if (url.endsWith('/readme')) afterReadme()
+    return Response.json({ private: github === 'private' })
+  })
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier !== '@clerk/nuxt/server') return next(specifier, context)
+      return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(`
+        export const clerkClient = () => ({
+          authenticateRequest(request) {
+            const userId = request.headers.get('authorization')
+            return { isAuthenticated: !!userId, toAuth: () => ({ userId }) }
+          },
+          users: { getUser: async (id) => ({
+            emailAddresses: [{ emailAddress: id + '@example.com', verification: { status: 'verified' } }],
+          }) },
+        })
+      `) }
+    },
+  })
+  const prepare = (sql: string, args: SQLInputValue[] = []): D1Statement => ({
+    bind: (...values) => prepare(sql, values as SQLInputValue[]),
+    async run() { return { meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } } },
+    async first<T>() { return (sqlite.prepare(sql).get(...args) as T | undefined) ?? null },
+    async all<T>() { return { results: sqlite.prepare(sql).all(...args) as T[] } },
+  })
+  let beforePrepare: (sql: string) => void = () => {}
+  const db: D1Database = {
+    prepare(sql) { beforePrepare(sql); return prepare(sql) },
+    async batch(statements) {
+      sqlite.exec('BEGIN')
+      try {
+        const results = []
+        for (const statement of statements) results.push(await statement.run())
+        sqlite.exec('COMMIT')
+        return results
+      } catch (error) {
+        sqlite.exec('ROLLBACK')
+        throw error
+      }
+    },
+  }
+  try {
+    const migrate = (name: string) => sqlite.exec(readFileSync(new URL(`../server/database/migrations/${name}.sql`, import.meta.url), 'utf8'))
+    for (const name of ['0003_admin_users', '0004_mwm_accounts', '0005_admin_bootstrap']) migrate(name)
+    sqlite.exec(`INSERT INTO mwm_participants (id, clerk_user_id, email, name, handle, passport_number, city, district,
+      buildathon, under18, guardian_consent, public_listing_consent, feature_consent)
+      VALUES ('existing', 'existing', 'existing@example.com', 'Existing', 'existing', 'MWM-27-AAAAA',
+        'Kochi', 'Ernakulam', 'online', 0, 0, 1, 0)`)
+    migrate('0006_mwm_map_count_consent')
+    await check('Migration 0006 defaults existing rows to no map opt-in and enforces binary consent', () => {
+      const row = sqlite.prepare('SELECT public_listing_consent, map_count_consent FROM mwm_participants').get()
+      requireThat(row?.public_listing_consent === 1 && row.map_count_consent === 0, 'migration changed prior consent')
+      throws(() => sqlite.exec('UPDATE mwm_participants SET map_count_consent = 2'), /CHECK constraint failed/)
+    })
+    sqlite.exec(`INSERT INTO mwm_entries
+      (id, lead_id, week, team_name, project_title, summary, repo_url, bom_cost_inr, ai_used, feature_consent, public_listing_consent, checklist, on_time)
+      VALUES ('legacy', 'existing', 1, 'Old team', 'Old build', 'Submitted before migration 0007', 'https://example.com/project', 0, 0, 0, 1, '[]', 0);
+      INSERT INTO mwm_entry_members (entry_id, week, participant_id, role, state) VALUES ('legacy', 1, 'existing', 'lead', 'confirmed');`)
+    migrate('0007_mwm_profiles_and_build_types')
+    await check('Migration 0007 preserves old registrations and leaves old entries unclassified', () => {
+      const maker = sqlite.prepare('SELECT designation, designation_other, organisation, phone FROM mwm_participants').get()
+      const build = sqlite.prepare('SELECT repo_url, build_type FROM mwm_entries').get()
+      requireThat(maker?.designation === 'other' && maker.designation_other === null && maker.organisation === null && maker.phone === null
+        && build?.repo_url === 'https://example.com/project' && build.build_type === null, 'unexpected migration defaults')
+      throws(() => sqlite.exec("UPDATE mwm_participants SET designation = 'unknown'"), /CHECK constraint failed/)
+      throws(() => sqlite.exec("UPDATE mwm_entries SET build_type = 'unknown'"), /CHECK constraint failed/)
+    })
+    const siteUrl = 'http://review.test'
+    Object.assign(globalThis, h3, {
+      useRuntimeConfig: () => ({
+        adminOwnerEmail: ownerEmail, clerk: { secretKey: 'test' }, githubToken: '',
+        public: { siteUrl, clerk: { publishableKey: 'test' }, mwm: { accounts: true } },
+      }),
+    },
+    await import('../server/utils/adminOwner'), await import('../server/utils/clerkAuth'),
+    await import('../server/utils/d1'), await import('../server/utils/mwmAccount'), await import('../server/utils/mwmEntry'),
+    await import('../server/utils/readJsonBody'), await import('../server/utils/rateLimit'))
+    const organizers = '/api/admin/organizers'
+    const decide = '/api/admin/mwm/decide'
+    const map = '/api/mwm/map'
+    const csp = '/api/csp-report'
+    const router = h3.createRouter()
+      .get(organizers, (await import('../server/api/admin/organizers/index.get')).default)
+      .post(`${organizers}/decide`, (await import('../server/api/admin/organizers/decide.post')).default)
+      .post(decide, (await import('../server/api/admin/mwm/decide.post')).default)
+      .post(register, (await import('../server/api/mwm/register.post')).default)
+      .post(profile, (await import('../server/api/mwm/profile.post')).default)
+      .post(create, (await import('../server/api/mwm/entry.post')).default)
+      .post(`${create}/:id`, (await import('../server/api/mwm/entry/[id].post')).default)
+      .get(me[0], (await import('../server/api/mwm/me.get')).default)
+      .post(consent, (await import('../server/api/mwm/consent.post')).default)
+      .get(map, (await import('../server/api/mwm/map.get')).default)
+      .get('/api/mwm/passport/:handle', (await import('../server/api/mwm/passport/[handle].get')).default)
+      .post(csp, (await import('../server/api/csp-report.post')).default)
+    const app = h3.createApp()
+    app.use(h3.defineEventHandler((event) => { event.context.cloudflare = { env: { DB: db } } }))
+    app.use(router)
+    const handler = h3.toWebHandler(app)
+    async function request<T = unknown>([path, body]: Route, id = 'lead', status = 200, message?: string, headers?: HeadersInit) {
+      const response = await handler(new Request(siteUrl + path, {
+        method: body === undefined ? 'GET' : 'POST', body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json', Origin: siteUrl, Authorization: id, ...headers },
+      }))
+      requireThat(response.status === status, `${path}: expected HTTP ${status}, got ${response.status}`)
+      const data = await response.json() as T
+      if (message) requireThat((data as { statusMessage?: string }).statusMessage === message, `expected "${message}"`)
+      return data
+    }
+
+    mock.timers.enable({ apis: ['Date'], now: REGISTRATION_OPENS.getTime() - 1 })
+    await check('An existing participant completes their own profile once without changing identity or consent', async () => {
+      const body = { ...registration('New name', false), handle: 'new-handle', email: 'spoof@example.com', under18: true }
+      await request([profile, body], 'existing', 403, 'Origin not allowed', { Origin: 'https://invalid.example' })
+      await request([profile, body], 'existing')
+      await request([profile, body], 'existing', 409, 'Your profile is already complete')
+      const { participant } = await request<Me>(me, 'existing')
+      requireThat(participant?.designation === 'student' && participant.organisation === body.organisation && participant.phone === body.phone &&
+        participant.name === 'Existing' && participant.handle === 'existing' && participant.email === 'existing@example.com'
+        && participant.under18 === 0 && participant.public_listing_consent === 1, 'profile patch changed forbidden fields or lost new data')
+      const published = await request<Passport>(passport('existing'), '')
+      requireThat(!('phone' in published) && !('organisation' in published) && !('designation' in published), 'profile fields leaked publicly')
+      sqlite.exec("UPDATE mwm_participants SET public_listing_consent = 0 WHERE id = 'existing'")
+    })
+    const lead = await check('Registration uses the server clock and keeps existing accounts available', async () => {
+      await request([register, registration('Lead')], 'lead', 400, 'Registration is closed')
+      mock.timers.setTime(+REGISTRATION_OPENS)
+      await request([register, { ...registration('Lead'), organisation: '' }], 'lead', 400, 'Validation failed')
+      const registered = await request<Registration>([register, registration('Lead')])
+      mock.timers.setTime(+FINAL_DEADLINE)
+      await request([register, registration('Late')], 'late', 400, 'Registration is closed')
+      const repeat = await request<Registration>([register, registration('Repeat')])
+      const profile = await request<Me>(me)
+      requireThat(isDeepStrictEqual(repeat, registered) && profile.participant?.id === registered.participant.id
+        && sqlite.prepare("SELECT count(*) AS n FROM mwm_participants WHERE clerk_user_id != 'existing'").get()?.n === 1,
+      'closed registration changed an existing account or created another')
+      return registered.participant
+    })
+    const minor = await check('A minor can grant and withdraw map consent with a private passport', async () => {
+      mock.timers.setTime(+FINAL_DEADLINE - 500)
+      const { participant } = await request<Registration>([register, {
+        ...registration('Minor'), under18: true, guardian_consent: true, map_count_consent: true,
+      }], 'minor')
+      const count = async () => (await request<{ districts: Counts[] }>([map])).districts.find((row) => row.district === district)?.participants
+      requireThat(participant.public_listing_consent === 0 && participant.map_count_consent === 1 && await count() === 2,
+        'map-only consent should count alongside the adult’s listing consent')
+      await request(passport(participant.handle), '', 404, 'Not found')
+      mock.timers.setTime(+FINAL_DEADLINE)
+      await request([consent, { ...consents(true), map_count_consent: false }], 'minor', 400, 'Public listing is unavailable to under-18s')
+      await request([consent, { ...consents(false), map_count_consent: 1 }], 'minor', 400, 'Invalid map count consent')
+      await request([consent, consents(false, true)], 'minor')
+      requireThat(await count() === 2, 'omitting map consent changed the saved choice')
+      await request([consent, { ...consents(false), map_count_consent: false }], 'minor')
+      requireThat(await count() === 1, 'withdrawal should remove the minor from the map count')
+      await request([consent, { ...consents(false), map_count_consent: true }], 'minor')
+      requireThat(await count() === 2, 'passport did not restore the map opt-in')
+      await request(passport(participant.handle), '', 404, 'Not found')
+      return participant
+    })
+    await check('Roster edits still work on a legacy entry; content edits require new fields', async () => {
+      requireThat(minor, 'fixture registration failed')
+      mock.timers.setTime(+FINAL_DEADLINE - 500)
+      const path = entry('legacy')
+      await request([path, { revision: 0, invite_handles: [minor.handle] }], 'existing')
+      await request([path, { revision: 1, revoke_handles: [minor.handle] }], 'existing')
+      await request([path, { revision: 2, project_title: 'A new title' }], 'existing', 400, 'Validation failed')
+      await request([path, { revision: 2, repo_url: submission(1).repo_url, build_type: 'software' }], 'existing')
+      const row = sqlite.prepare("SELECT build_type, revision FROM mwm_entries WHERE id = 'legacy'").get()
+      requireThat(row?.build_type === 'software' && row.revision === 3, 'legacy content was not upgraded')
+    })
+    await check('Hardware checklist decisions survive submission and content edits', async () => {
+      mock.timers.setTime(+WEEKS.at(-1)!.opens)
+      const body = { ...submission(2), build_type: 'both' }
+      const checklist: HardwareCheck[] = HARDWARE_CHECKLIST.map(({ id, allowNA }) =>
+        allowNA ? { id, state: 'not_applicable', reason: 'No electronics' } : { id, state: 'included' })
+      await request([create, body], 'existing', 400, 'Validation failed')
+      const created = await request<Revision>([create, { ...body, checklist }], 'existing')
+      const path = entry(created.id)
+      await request([path, { revision: created.revision, checklist: checklist.slice(0, -1) }], 'existing', 400, 'Validation failed')
+      await request([path, { revision: created.revision, project_title: 'Updated hardware build' }], 'existing')
+      const row = sqlite.prepare('SELECT build_type, checklist FROM mwm_entries WHERE id = ?').get(created.id)
+      requireThat(row?.build_type === 'both' && row.checklist === JSON.stringify(checklist), 'hardware checklist JSON did not persist')
+    })
+    await check('Acceptance closes pending invites before the roster lock, guarded by revision', async () => {
+      requireThat(lead && minor, 'fixture registration failed')
+      mock.timers.setTime(+WEEKS.at(-1)!.opens)
+      const team = await request<Revision>([create, { ...submission(4, [minor.handle]), public_listing_consent: false }])
+      const review = { id: team.id, decision: 'accepted' }
+      const accept = { ...review, revision: team.revision }
+      const invites = async () => (await request<Me>(me, 'minor')).invites
+      await request([decide, { ...review, revision: team.revision + 1 }], 'owner', 409, 'The entry changed. Refresh and try again.')
+      requireThat(githubCalls.length === 0 && (await invites())?.some((item) => item.entryId === team.id),
+        'stale decision called GitHub or closed the invitation')
+      for (const response of ['private', 'missing-repo', 'missing-readme'] as const) {
+        github = response
+        await request([decide, { ...accept, override_repo_check: true }], 'owner', 409, 'Repository is not public or has no README')
+      }
+      for (const response of ['limited', 'offline'] as const) {
+        github = response
+        await request([decide, accept], 'owner', 503, 'GitHub repository check unavailable')
+      }
+      requireThat((await invites())?.some((item) => item.entryId === team.id), 'failed repo check closed the invitation')
+      github = 'public'
+      afterReadme = () => sqlite.prepare('UPDATE mwm_entries SET revision = revision + 1 WHERE id = ?').run(team.id)
+      try {
+        await request([decide, accept], 'owner', 409, 'The entry changed. Refresh and try again.')
+      } finally {
+        afterReadme = () => {}
+      }
+      requireThat((await invites())?.some((item) => item.entryId === team.id), 'revision changed during repo check and invitation was closed')
+      const accepted = await request<Revision>([decide, { ...accept, revision: team.revision + 1 }], 'owner')
+      const roster = sqlite.prepare('SELECT state FROM mwm_entry_members WHERE entry_id = ? ORDER BY role').all(team.id)
+      requireThat(accepted.revision === team.revision + 2 && accepted.repoCheck === 'verified'
+        && roster.map((row) => row.state).join(',') === 'confirmed,revoked'
+        && (await invites())?.length === 0, 'acceptance left an invitation open or changed confirmed membership')
+      requireThat(sqlite.prepare('SELECT count(*) AS n FROM mwm_stamps WHERE entry_id = ?').get(team.id)?.n === 1,
+        'acceptance should award a stamp only to the confirmed lead')
+      const own = await request<Me>(me)
+      const published = await request<Passport>(passport(lead.handle), '')
+      requireThat(own.rewards?.acceptedBuilds === 1 && own.rewards.stickerWeeks.join(',') === '4'
+        && own.passport?.stamps.some(stamp => stamp.entry_id === team.id && stamp.stamped_at && stamp.on_time)
+        && published.stamps.length === 0 && published.milestone === 0 && published.stickerWeeks.length === 0,
+      'private on-time acceptance should change only the owner’s stamp, sticker and milestone')
+
+      const warmup = await request<Revision>([create, submission(0)])
+      github = 'offline'
+      const overridden = await request<Revision>([decide, {
+        id: warmup.id, decision: 'accepted', revision: warmup.revision, override_repo_check: true, note: 'Reviewed manually',
+      }], 'owner')
+      const note = sqlite.prepare('SELECT note FROM mwm_review_log WHERE entry_id = ?').get(warmup.id)?.note
+      requireThat(overridden.repoCheck === 'overridden' && note === 'Reviewed manually\nrepo check overridden',
+        'override should be saved in the review history')
+    })
+    await check('An entry that crosses midnight before its final write is rejected', async () => {
+      requireThat(lead && minor, 'fixture registration failed')
+      mock.timers.setTime(+FINAL_DEADLINE - 500)
+      beforePrepare = (sql) => {
+        if (sql.includes('WHERE p.handle IN')) mock.timers.setTime(+FINAL_DEADLINE)
+      }
+      try {
+        await request([create, submission(4, [lead.handle])], 'minor', 400, 'The final deadline has passed')
+        requireThat(!sqlite.prepare('SELECT 1 FROM mwm_entries WHERE lead_id = ?').get(minor.id), 'a late entry was written')
+      } finally {
+        beforePrepare = () => {}
+      }
+    })
+    await check('Only the authenticated bootstrap owner is protected from revocation', async () => {
+      sqlite.prepare('INSERT INTO admin_users (clerk_user_id, email, organizer) VALUES (?, ?, 1)').run('former', ownerEmail)
+      sqlite.prepare('UPDATE admin_users SET email = ?, via_bootstrap = 0 WHERE clerk_user_id = ?').run('old@example.com', 'owner')
+      const former = await request<{ canEdit: boolean }>([organizers], 'former')
+      requireThat(!former.canEdit, 'cached owner email gave the former owner edit access')
+      const current = await request<{ canEdit: boolean, users: { clerk_user_id: string, owner: boolean }[] }>([organizers], 'owner')
+      requireThat(current.canEdit && current.users.filter((user) => user.owner).map((user) => user.clerk_user_id).join() === 'owner',
+        'the organizer list marked the wrong owner')
+      const revoke = (id: string): Route => [`${organizers}/decide`, { clerk_user_id: id, organizer: false }]
+      await request(revoke('owner'), 'owner', 400, 'The owner cannot be changed')
+      await request(revoke('former'), 'owner')
+      await request([organizers], 'former', 403, 'Organizer access required')
+    })
+    await check('CSP reports share the Cloudflare client IP bucket across Netlify header values', async () => {
+      for (let i = 0; i <= 60; i++) {
+        await request([csp, {}], '', i < 60 ? 415 : 429, undefined,
+          { 'CF-Connecting-IP': '192.0.2.1', 'X-NF-Client-Connection-IP': `198.51.100.${i + 1}` })
+      }
+    })
+  } finally {
+    githubFetch.mock.restore()
+    mock.timers.reset()
+    hook.deregister()
+  }
+}
+
+async function main() {
+  base = new URL(process.argv[2] ?? 'http://localhost:3000').origin
+  const guest = await api<Me>(me)
+  await check('Guest /me is private and reports account state', () => {
+    requireThat(guest.headers.get('cache-control') === 'private, no-store', 'expected private, no-store')
+    sameKeys(guest.data, guest.data.enabled === false ? ['enabled'] : ['enabled', 'signedIn'])
+    requireThat(guest.data.enabled === false || (guest.data.enabled === true && guest.data.signedIn === false),
+      'unexpected signed-out response')
+  })
+  if (guest.data.enabled === false) {
+    for (const route of writes) await check(`Accounts disabled: POST ${route[0]} returns 503`, () =>
+      api(route, { status: 503, message: 'Registration opens soon' }))
+    return
+  }
+  console.log('SKIP: Accounts disabled (requires NUXT_PUBLIC_MWM_ACCOUNTS=false)')
+  for (const route of [...writes, ...admin]) await check(
+    `Signed out: ${route[1] ? 'POST' : 'GET'} ${route[0]} returns 401`, () =>
+      api(route, { status: 401, message: 'Sign in required' }))
+  await check('Local D1 enforces foreign keys', () =>
+    requireThat(dbNumber('PRAGMA foreign_keys', 'foreign_keys') === 1, 'foreign keys are disabled'))
+  const key = 'NUXT_CLERK_SECRET_KEY'
+  for (const name of [key, 'NUXT_PUBLIC_CLERK_PUBLISHABLE_KEY']) {
+    if (process.env[name] !== undefined) continue
+    try { process.env[name] = parseEnv(readFileSync(new URL('../.env', import.meta.url), 'utf8'))[name] ?? '' }
+    catch { throw new CheckError('could not read .env for the Clerk development keys') }
+  }
+  requireThat(process.env[key]?.startsWith('sk_test_'), 'configure NUXT_CLERK_SECRET_KEY with a Clerk development key')
+  const sessions: string[] = []
+  for (const [i, label] of ['A', 'B', 'C', 'D', 'E', 'F'].entries()) {
+    const id = await clerkField('/users', {
+      email_address: [`${prefix}${i + 1}+clerk_test@example.com`],
+      first_name: 'API Test', last_name: label, skip_password_requirement: true,
+    }, 'id')
+    clerkIds.push(id)
+    const session = await signIn(id)
+    sessions.push(session)
+    if (i === 0 && !(await check('A fresh Clerk token signs in to /me', async () => {
+      const { data } = await api<Me>(me, { session })
+      requireThat(data.signedIn && data.registered === false, 'check the dev Clerk keys and token authorized-party claim (azp)')
+      return true
+    }))) return
+  }
+  cleanD1 = true
+  const [a, b, c, d, e, f] = sessions as [string, string, string, string, string, string]
+  for (const [label, origin] of [['Missing', null], ['Wrong', 'https://invalid.example']] as const) {
+    await check(`${label} Origin returns 403`, () =>
+      api([register, registration('A')], { session: a, origin, status: 403, message: 'Origin not allowed' }))
+  }
+
+  const replies = []
+  for (const [i, session] of sessions.slice(0, 5).entries()) {
+    const label = 'ABCDE'[i]!
+    replies.push(await check(`Register ${label}`, async () => {
+      const { data } = await api<Registration>([register, registration(label, i !== 1)], { session })
+      sameKeys(data, ['ok', 'participant'])
+      requireThat(data.ok && data.participant?.id && data.participant.public_listing_consent === Number(i !== 1) &&
+        HANDLE_RE.test(data.participant.handle), 'invalid registration response or consent')
+      return data.participant
+    }))
+  }
+  const [pa, pb, pc, pd, pe] = replies
+  await check('Repeat register returns the same participant and one D1 row', async () => {
+    requireThat(pa, 'A must be registered')
+    const { data } = await api<Registration>([register, registration('A repeat')], { session: a })
+    requireThat(isDeepStrictEqual(data, { ok: true, participant: pa }), 'repeat registration changed the response')
+    requireThat(dbNumber(`SELECT count(*) AS count FROM mwm_participants WHERE ${emailScope}
+      AND clerk_user_id=${quote(clerkIds[0]!)}`) === 1, 'expected exactly one registration in local D1')
+  })
+  await check('Registered /me shows the passport number and handle', async () => {
+    const { data } = await api<Me>(me, { session: a })
+    requireThat(data.enabled && data.signedIn && data.registered && data.participant &&
+      data.participant.id === pa?.id && /^MWM-27-[A-HJ-NP-Z2-9]{5}$/.test(data.participant.passport_number) &&
+      data.participant.handle === pa.handle, 'unexpected registered /me response')
+  })
+  const minor = { ...registration('F'), under18: true, map_count_consent: true }
+  await check('Under 18 without guardian consent returns 400', () =>
+    validation([register, minor], f, "Under-18s need a parent or guardian's consent"))
+  await check('Consenting minor can register and their public passport returns 404', async () => {
+    const { data } = await api<Registration>([register, { ...minor, guardian_consent: true }], { session: f })
+    requireThat(data.ok && data.participant?.under18 === 1 && data.participant.guardian_consent === 1 &&
+      data.participant.public_listing_consent === 0 && data.participant.map_count_consent === 1 &&
+      HANDLE_RE.test(data.participant.handle), 'invalid minor registration')
+    await api(passport(data.participant.handle), { status: 404, message: 'Not found' })
+    await api([consent, consents(true)], { session: f, status: 400, message: 'Public listing is unavailable to under-18s' })
+    await api([consent, consents(false, true)], { session: f })
+    const { data: profile } = await api<Me>(me, { session: f })
+    requireThat(profile.participant?.public_listing_consent === 0 && profile.participant.feature_consent === 1,
+      'under-18 consent update allowed listing or lost feature consent')
+  })
+
+  for (const [i, route] of admin.entries()) await check(
+    `Participant: ${route[1] ? 'POST' : 'GET'} ${route[0]} returns 403`, () =>
+      api(route, { session: sessions[i]!, status: 403, message: 'Organizer access required' }))
+  requireThat(pa && pb && pc && pd && pe, 'entry checks require five registered adults')
+  await check('Former bootstrap access is denied and explicit approval remains valid', async () => {
+    const id = quote(clerkIds[0]!)
+    const row = `FROM admin_users WHERE clerk_user_id=${id}`
+    d1(`INSERT INTO admin_users (clerk_user_id, email, organizer, via_bootstrap, decided_by)
+      VALUES (${id}, ${quote(pa.email)}, 1, 1, 'bootstrap')`)
+    try {
+      for (const route of [['/api/admin/session'], ['/api/admin/mwm/data']] as const) {
+        await api(route, { session: a, status: 403, message: 'Organizer access required' })
+      }
+      requireThat(dbNumber(`SELECT via_bootstrap AS count ${row}`) === 1, 'former bootstrap grant was changed')
+      d1(`UPDATE admin_users SET via_bootstrap = 0, decided_by = 'test' WHERE clerk_user_id=${id}`)
+      const { data } = await api<{ organizer: boolean, isOwner: boolean }>(['/api/admin/session'], { session: a })
+      requireThat(data.organizer && !data.isOwner, 'explicit approval did not grant organizer access')
+      await api(['/api/admin/mwm/data'], { session: a })
+    } finally {
+      d1(`DELETE ${row}`)
+    }
+  })
+  const now = new Date()
+  const open = WEEKS.filter((week) => weekIsOpen(week, now))
+  const week = open.at(-1)?.id
+  requireThat(week !== undefined, 'no challenge week is open on the current schedule')
+  await check('Upload rollout flag and attachment expiry', async () => {
+    const request: Route = [uploadUrl, { week, contentType: 'video/mp4', size: 1024 }]
+    if (process.env.NUXT_PUBLIC_MWM_UPLOADS !== 'true') {
+      await api(request, { session: a, status: 503, message: 'Video upload is not available' })
+      requireThat(dbNumber(`SELECT count(*) AS count FROM mwm_upload_intents WHERE participant_id=${quote(pa.id)}`) === 0,
+        'disabled uploads created an intent')
+      return
+    }
+    const issued = Date.now()
+    const { data } = await api<{ url: string, key: string }>(request, { session: a })
+    requireThat(new URL(data.url).searchParams.get('X-Amz-Expires') === '900', 'PUT window is not 15 minutes')
+    const expiry = dbNumber(`SELECT unixepoch(expires_at) AS count FROM mwm_upload_intents
+      WHERE key=${quote(data.key)} AND participant_id=${quote(pa.id)} AND consumed_at IS NULL`) * 1000
+    requireThat(expiry >= issued + 864e5 - 1000 && expiry <= Date.now() + 864e5, 'attach window is not 24 hours')
+  })
+  await check('Unknown handle returns 400', async () => {
+    const handle = `unknown-${run}`
+    const { data } = await api<{ data?: { unknown?: string[] } }>([create, submission(week, [handle])],
+      { session: a, status: 400, message: 'Invalid invite handles' })
+    requireThat(data.data?.unknown?.length === 1 && data.data.unknown[0] === handle, 'expected one unknown handle')
+  })
+  await check('Self-invite returns 400', () => api([create, submission(week, [pa.handle])],
+    { session: a, status: 400, message: 'You cannot invite yourself' }))
+  await check('Fifth team member returns 400', () => validation(
+    [create, submission(week, [pb.handle, pc.handle, pd.handle, pe.handle])], a, 'Invite up to three different passport handles'))
+  const team = await check('A creates an entry for the current open week with three invitations', () =>
+    makeEntry(a, week, [pb.handle, pc.handle, pd.handle]))
+  if (team) await checkTeam(team, week, { a, b, c, d }, pa, pb, pd.handle)
+  await check('Two spam findings disqualify E and a stale review writes no finding', () => checkFindings(e, pe.id, week, open[0]!.id))
+  await check('Public rate limiting leaves authenticated /me and writes available', async () => {
+    let blocked = false
+    for (let i = 0; i < 10 && !blocked; i++) {
+      const statuses = await Promise.all(Array.from({ length: 15 }, async () => {
+        const response = await fetch(new URL('/api/mwm/challenges', base), { cache: 'no-store', signal: AbortSignal.timeout(10_000) })
+        await response.body?.cancel()
+        return response.status
+      }))
+      requireThat(statuses.every((status) => status === 200 || status === 429), 'unexpected challenge feed response')
+      blocked = statuses.includes(429)
+    }
+    requireThat(blocked, 'the public bucket was not exhausted')
+    await api(me, { status: 429 })
+    const { data } = await api<Me>(me, { session: a })
+    requireThat(data.signedIn && data.registered, 'the public bucket blocked the signed-in account')
+    await api([consent, consents(true)], { session: a })
+  })
+}
+
+async function checkTeam(team: Revision, week: WeekId, { a, b, c, d }: Record<'a' | 'b' | 'c' | 'd', string>,
+  lead: OwnParticipant, member: OwnParticipant, revokedHandle: string) {
+  let revision = team.revision
+  await check('An invitee gets only the invitation summary', async () => {
+    const { data } = await api<Me>(me, { session: c })
+    const summary = data.invites?.[0]
+    requireThat(data.entries?.length === 0 && data.invites?.length === 1 && summary, 'unexpected entry or invite count')
+    sameKeys(summary, ['entryId', 'week', 'team_name', 'project_title', 'leadName'])
+    requireThat(summary.entryId === team.id && summary.leadName === lead.name, 'unexpected invitation summary')
+  })
+  for (const [session, action, state, label] of [
+    [b, 'accept', 'confirmed', 'B'], [c, 'decline', 'declined', 'C'],
+  ] as const) {
+    await check(`${label} can ${action} the invitation`, async () => {
+      const { data } = await api<{ ok: true, revision: number, state: EntryMemberRow['state'] }>([invite(team.id), { action }], { session })
+      requireThat(data.ok && data.state === state && data.revision === revision + 1, 'unexpected invitation response')
+      revision = data.revision
+    })
+  }
+  const route = entry(team.id)
+  await check('A revokes D’s pending invitation', async () => {
+    const { data } = await api<Revision>([route, { revision, revoke_handles: [revokedHandle] }], { session: a })
+    requireThat(data.revision === revision + 1, 'unexpected revision after revoking invite')
+    revision = data.revision
+  })
+  const conflict = { status: 409, message: 'You are already on a team for this week' }
+  await check('B cannot create a second team in the same week', () => api([create, submission(week)], { ...conflict, session: b }))
+  await check('B cannot accept a second team in the same week', async () => {
+    const other = await makeEntry(d, week, [member.handle])
+    await api([invite(other.id), { action: 'accept' }], { ...conflict, session: b })
+  })
+  const edit = { project_title: 'API test updated project' }
+  await check("B cannot update A's entry", () =>
+    api([route, { ...edit, revision }], { session: b, status: 404, message: 'Not found' }))
+  await check("D cannot read A's private entry", () => api([route], { session: d, status: 404, message: 'Not found' }))
+  await check('An old revision returns 409', () => api([route, { ...edit, revision: team.revision }], {
+    session: a, status: 409, message: 'The entry or upload changed. Refresh and try again.',
+  }))
+  await check('The current revision updates the entry and increments by one', async () => {
+    const { data } = await api<Revision>([route, { ...edit, revision }], { session: a })
+    requireThat(data.ok && data.id === team.id && data.revision === revision + 1, 'unexpected revision after update')
+    revision = data.revision
+  })
+  await check('Only confirmed members see entry details after a decline or revocation', async () => {
+    for (const session of [c, d]) {
+      const { data } = await api<Me>(me, { session })
+      // D leads its own team (with B invited), so only A's entry must be gone, along with its roster names.
+      requireThat(!data.entries?.some((item) => item.id === team.id) && !data.invites?.some((item) => item.entryId === team.id),
+        'former invitee can still see the build or another maker’s name')
+    }
+    const { data } = await api<Me>(me, { session: b })
+    requireThat(data.entries?.some((item) => item.id === team.id && item.summary === submission(week).summary),
+      'confirmed member lost access to the build')
+  })
+  await check('Pending entries and their passport stamps are private', async () => {
+    await api([route], { status: 404, message: 'Not found' })
+    const { data } = await api<Passport>(passport(lead.handle))
+    requireThat(Array.isArray(data.stamps) && data.stamps.length === 0, 'pending entry leaked into passport')
+  })
+  await check('An accepted entry stays private while B withholds consent', async () => {
+    requireThat(dbNumber(`${review(team.id, revision, 'accepted')} RETURNING revision`, 'revision') === revision + 1,
+      'local review did not apply')
+    await api([route], { status: 404, message: 'Not found' })
+    const { data } = await api<Passport>(passport(lead.handle))
+    requireThat(data.stamps?.length === 0, 'private accepted entry leaked into passport')
+  })
+  const before = await check('Map baseline contains only district counts', districtCounts)
+  await check('All confirmed members consenting publishes only allowlisted entry fields', async () => {
+    await api([consent, consents(true, true)], { session: b })
+    const { data } = await api<{ id: string, week: WeekId, project_title: string }>([route])
+    sameKeys(data, ['id', 'week', 'team_name', 'project_title', 'summary', 'repo_url', 'demo_url', 'video_url'])
+    requireThat(data.id === team.id && data.week === week && data.project_title === edit.project_title, 'unexpected public entry')
+    requireThat(!JSON.stringify(data).includes(prefix), 'public response contains a fixture email')
+  })
+  await check('Map counts the newly public entry and consenting participant without names', async () => {
+    const after = await districtCounts()
+    requireThat(before && after.participants === before.participants + 1 && after.entries === before.entries + 1,
+      'expected one additional participant and entry in the district')
+  })
+  await check('Withdrawing consent hides B’s passport and the previously public team entry', async () => {
+    await api(passport(member.handle))
+    await api([consent, consents(false)], { session: b })
+    await api(passport(member.handle), { status: 404, message: 'Not found' })
+    await api([route], { status: 404, message: 'Not found' })
+    const { data } = await api<Me>(me, { session: b })
+    requireThat(data.participant?.public_listing_consent === 0 && data.participant.feature_consent === 0,
+      'consent withdrawal did not persist')
+  })
+}
+
+async function checkFindings(session: string, participantId: string, week: WeekId, firstOpen: WeekId) {
+  const first = await makeEntry(session, week)
+  let second: Pick<Revision, 'id' | 'revision'>
+  if (firstOpen !== week) {
+    second = await makeEntry(session, firstOpen)
+  } else {
+    const closed = WEEKS.find((item) => item.id !== week && !weekIsOpen(item, new Date()))
+    requireThat(closed, 'no alternate challenge week exists')
+    second = { id: randomUUID(), revision: 0 }
+    d1(`INSERT INTO mwm_entries (id, lead_id, week, team_name, project_title, summary, repo_url, bom_cost_inr,
+      ai_used, feature_consent, public_listing_consent, checklist, on_time)
+      SELECT ${quote(second.id)}, lead_id, ${closed.id}, team_name, project_title, summary, repo_url, bom_cost_inr,
+        ai_used, feature_consent, public_listing_consent, checklist, 0
+      FROM mwm_entries WHERE id=${quote(first.id)};
+      INSERT INTO mwm_entry_members (entry_id, week, participant_id, role, state)
+        VALUES (${quote(second.id)}, ${closed.id}, ${quote(participantId)}, 'lead', 'confirmed');`)
+    console.log('NOTE: Only one week open. Seeded the second findings entry in a closed week using local D1.')
+  }
+  const findings = `FROM mwm_findings WHERE participant_id=${quote(participantId)}`
+  d1(`${review(first.id, first.revision, 'rejected')}; ${review(second.id, second.revision, 'rejected')}`)
+  requireThat(dbNumber(`SELECT count(DISTINCT entry_id) AS count ${findings}
+    AND entry_id IN (${quote(first.id)}, ${quote(second.id)}) AND reason='spam' AND superseded_at IS NULL`) === 2,
+  'expected two distinct findings')
+  requireThat(dbNumber(`SELECT count(*) AS count ${findings}`) === 2, 'expected exactly two findings')
+  d1(review(first.id, first.revision, 'rejected'))
+  requireThat(dbNumber(`SELECT count(*) AS count ${findings}`) === 2, 'stale review created a finding')
+  const { data } = await api<Me>(me, { session })
+  requireThat(data.registered && data.disqualified === true, 'expected E to be disqualified in /me')
+  await api([create, submission(week)], { session, status: 403, message: 'Participant is disqualified' })
+}
+
+try {
+  await checkReviewRoutes()
+  if (process.argv[2] !== '--review-only') await main()
+} catch (error) {
+  await check('API smoke test setup', () => { throw error })
+} finally {
+  if (cleanD1) {
+    await check('Participants have no admin_users rows', () =>
+      requireThat(dbNumber(`SELECT count(*) AS count FROM admin_users WHERE ${adminScope()}`) === 0, 'unexpected admin rows'))
+    await check('Local D1 cleanup (0 fixture rows remain)', cleanupLocalD1)
+  }
+  let deleted = 0
+  for (const id of clerkIds) {
+    try {
+      const response = await clerk(`/users/${encodeURIComponent(id)}`)
+      await response.body?.cancel()
+      deleted++
+    } catch { /* Attempt cleanup for every created user. */ }
+  }
+  if (clerkIds.length) await check(`Clerk cleanup (${deleted}/${clerkIds.length} users cleared)`, () =>
+    requireThat(deleted === clerkIds.length, 'one or more Clerk deletions failed'))
+}
+console.log(`\n${failed} failure(s)`)
+process.exitCode = failed ? 1 : 0

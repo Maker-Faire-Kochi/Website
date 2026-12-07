@@ -1,7 +1,19 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useAdminAuth } from '~/modules/admin/composables/useAdminAuth'
+
 useHead({
   meta: [{ name: 'robots', content: 'noindex' }],
 })
+
+const { signedIn, signOut } = useAdminAuth()
+const links = computed(() => [
+  { href: '/admin', label: 'Interest' },
+  { href: '/admin/makewithmakey', label: 'Make with Makey' },
+  { href: '/admin/organizers', label: 'Organizers' },
+  { href: '/interestform', label: 'Form' },
+  ...(!signedIn.value ? [{ href: '/admin/login', label: 'Login' }] : []),
+])
 </script>
 
 <template>
@@ -10,11 +22,10 @@ useHead({
     <BitsClickSpark selector=".key, .a-tab, .spark" />
     <SheetBar
       sheet="Control room"
-      :links="[
-        { href: '/admin', label: 'Dashboard' },
-        { href: '/interestform', label: 'Form' },
-        { href: '/admin/login', label: 'Login' },
-      ]"
+      :links="links"
+      wrap-nav
+      :action-label="signedIn ? 'Sign out' : undefined"
+      @action="signOut"
     />
     <main class="admin-main">
       <slot />

@@ -4,7 +4,7 @@ import type { CountRow } from '../composables/useInterestAnalytics'
 
 const props = defineProps<{ fig: string, title: string, rows: CountRow[] }>()
 
-const PALETTE = ['#222222', '#00AEEF', '#C4121A', '#8C8C8C', '#7FD6F7', '#555555', '#F2A5A8']
+const PALETTE = ['#222222', '#00AEEF', '#C4121A', '#8C8C8C', 'color-mix(in srgb, var(--color-cyan), var(--color-white))', '#555555', '#F2A5A8']
 const R = 52
 const C = 2 * Math.PI * R
 

@@ -1,4 +1,4 @@
-// Text overflow check: loads the homepage and both form pages at a range of
+// Text overflow check: loads public pages at a range of
 // widths (phone to 4K TV) and reports any text that runs outside the box it sits
 // in (a chapter panel, a stall, the hero words, a dock), outside its own block
 // (a heading wider than its grid cell, which the outer boxes cannot see), or past
@@ -16,7 +16,7 @@ const args = process.argv.slice(2)
 const baseAt = args.indexOf('--base')
 const base = baseAt === -1 ? 'http://localhost:3000' : args[baseAt + 1]
 const SIZES = [[320, 640], [375, 667], [390, 844], [414, 896], [768, 1024], [900, 700], [1024, 768], [1280, 800], [1366, 768], [1440, 900], [1920, 1080], [2560, 1080], [3840, 2160]]
-const PAGES = ['/', '/interestform', '/volunteer', '/media-pack', '/some-missing-page']
+const PAGES = ['/', '/interestform', '/volunteer', '/media-pack', '/makewithmakey', '/makewithmakey/register', '/makewithmakey/submit', '/makewithmakey/map', '/makewithmakey/host', '/makewithmakey/challenges/0', '/admin/login', '/some-missing-page']
 const BOXES = '.chapter-panel, .stall-board, .hero-copy, .chapter-dock, .hero-under, .footer-container, .wrap'
 
 const CHROME = chromePath()
@@ -25,17 +25,25 @@ let failures = 0
 for (const path of PAGES) for (const [w, h] of SIZES) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' })
   await page.goto(`${base}${path}`, { waitUntil: 'networkidle' })
+  if (path === '/admin/login') await page.locator('.admin-layout .sheet-nav').waitFor()
   await page.evaluate(() => document.fonts.ready)
   const found = await page.evaluate((BOXES) => {
     const out = []
     const vw = document.documentElement.clientWidth
     if (document.documentElement.scrollWidth > vw + 1) out.push(`page scrolls sideways: ${document.documentElement.scrollWidth} > ${vw}`)
+    if (location.pathname === '/admin/login') {
+      const brand = document.querySelector('.sheet-brand')?.getBoundingClientRect()
+      const nav = document.querySelector('.sheet-nav')
+      if (!brand || !nav || nav.children.length !== 5) out.push('admin header is missing navigation')
+      else if (vw <= 600 && nav.getBoundingClientRect().top < brand.bottom) out.push('admin navigation overlaps the logo')
+    }
     const walker = document.createTreeWalker(document.querySelector('#main, #form-main') ?? document.body, NodeFilter.SHOW_TEXT)
     const range = document.createRange()
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement
       if (!el || !n.textContent?.trim()) continue
-      if (el.closest('.visually-hidden, [aria-hidden="true"], .scene-slot')) continue
+      // .nuxt-route-announcer: Nuxt's screen-reader-only live region (hidden by its own inline styles).
+      if (el.closest('.visually-hidden, .nuxt-route-announcer, [aria-hidden="true"], .scene-slot')) continue
       const st = getComputedStyle(el)
       if (st.visibility === 'hidden' || st.display === 'none') continue
       range.selectNodeContents(n)

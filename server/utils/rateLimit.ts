@@ -25,8 +25,8 @@ export function rateLimited(key: string, max: number, windowMs: number): boolean
  */
 export function clientIp(event: H3Event): string {
   return (
-    getRequestHeader(event, 'x-nf-client-connection-ip') ||
     getRequestHeader(event, 'cf-connecting-ip') ||
+    getRequestHeader(event, 'x-nf-client-connection-ip') ||
     getRequestHeader(event, 'x-real-ip') ||
     getRequestIP(event) ||
     'unknown'

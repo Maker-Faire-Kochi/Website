@@ -60,7 +60,7 @@ A single scrolling page told in chapters, each with a **live, interactive three.
 Every drawing has a static poster fallback for reduced motion, Save-Data and browsers without WebGL,
 plus keyboard equivalents for every pointer interaction.
 
-Other routes: `/interestform` (interest form, stored in Supabase), `/volunteer` (media-team call),
+Other routes: `/interestform` (interest form, stored in Cloudflare D1), `/volunteer` (media-team call),
 `/media-pack` (make an “I’m going” share card from your own photo, drawn in the browser and never
 uploaded, plus the official logos as PNG and PDF) and `/admin` (owner-only dashboard for responses).
 
@@ -69,7 +69,8 @@ uploaded, plus the official logos as PNG and PDF) and `/admin` (owner-only dashb
 - [Nuxt 4](https://nuxt.com/) / Vue 3, server-rendered
 - [three.js](https://threejs.org/) 0.186: one shared WebGL renderer, scenes in `app/three/`
 - Tailwind CSS 4, Dela Gothic One + Inter + Noto Sans Malayalam
-- [Supabase](https://supabase.com/) for interest responses and admin auth
+- Cloudflare D1 for every form, R2 for proof videos, [Clerk](https://clerk.com/) for admin sign-in
+- Firebase Analytics + Performance (after consent), Cloudflare Web Analytics, Microsoft Clarity
 - Deployed on **Cloudflare Workers** (Workers Builds on every push to `main`)
 
 ## Getting started
@@ -79,7 +80,7 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-Copy the variables in [`supabase/README.md`](supabase/README.md) into a `.env` to enable the forms
+Copy the variables in [`.env.example`](.env.example) (setup in [`server/database/README.md`](server/database/README.md)) into a `.env` to enable the forms
 and admin. The homepage runs without them.
 
 ### Production build
@@ -113,7 +114,7 @@ app/
   modules/        interest form and admin dashboard
 server/api/       interest, volunteer and admin endpoints
 shared/           validation shared by client and server
-supabase/         migrations and setup notes
+supabase/         the retired Supabase schema (history; data copied to D1)
 scripts/          tests, screenshots, poster renderer
 ```
 

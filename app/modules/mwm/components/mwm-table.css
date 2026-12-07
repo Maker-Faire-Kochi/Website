@@ -1,0 +1,82 @@
+/* The sprint's tables: the spec-table language (ink rules top and bottom,
+   hairlines between rows, no side walls). Below 640px each row stacks into a
+   block, every cell led by its column's name (data-label), so nothing scrolls
+   sideways. Imported scoped by the components that carry a table. */
+.mwm-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  font-family: var(--font-readout);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.mwm-table caption {
+  text-align: left;
+}
+
+.mwm-table th,
+.mwm-table td {
+  padding: 0.9rem 1.25rem 0.9rem 0;
+  vertical-align: top;
+  border-top: 1px solid var(--mwm-rule, rgba(34, 34, 34, 0.25));
+}
+
+.mwm-table thead th {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-top: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mwm-table tbody th {
+  font-weight: 700;
+}
+
+.mwm-table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+@media (max-width: 640px) {
+  /* Every cell carries its column's name (data-label), so the head row goes. */
+  .mwm-table thead {
+    display: none;
+  }
+
+  .mwm-table tr {
+    display: block;
+    padding: 0.9rem 0;
+    border-top: 1px solid var(--mwm-rule, rgba(34, 34, 34, 0.25));
+  }
+
+  .mwm-table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .mwm-table th,
+  .mwm-table td {
+    display: block;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .mwm-table td + td,
+  .mwm-table th + td {
+    margin-top: 0.4rem;
+  }
+
+  .mwm-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+}

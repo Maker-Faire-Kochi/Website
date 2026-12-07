@@ -131,6 +131,15 @@ const PAIRS: [Kind, string, string, string, string][] = [
   ['text', 'label on ink (When facts, footer)', T.onBlueLabel, 'ink', T.ink],
   ['ui', 'focus ring on blue/ink (yellow)', T.yellow, 'blue', T.blue],
   ['ui', 'focus ring on yellow', T.focusRing, 'yellow', T.yellow],
+  // Consent banner (ConsentBanner.vue): a paper panel, 2px ink edge, fixed over any field.
+  ['text', 'banner copy (ink on paper panel)', T.ink, 'paper', T.paper],
+  ['text', 'banner Accept (white on red key)', T.white, 'red CTA', T.redCta],
+  ['ui', 'banner No thanks key border (ink)', T.ink, 'paper', T.paper],
+  ['ui', 'banner focus ring', T.focusRing, 'paper', T.paper],
+  ['ui', 'banner edge (ink) over yellow field', T.ink, 'yellow', T.yellow],
+  ['ui', 'banner edge (paper panel) over blue field', T.paper, 'blue', T.blue],
+  ['ui', 'banner edge (paper panel) over ink footer', T.paper, 'ink', T.ink],
+  ['text', 'footer Cookie settings (white on ink)', T.white, 'ink', T.ink],
 ]
 
 const MIN: Record<Kind, number> = { text: 4.5, large: 3, ui: 3 }

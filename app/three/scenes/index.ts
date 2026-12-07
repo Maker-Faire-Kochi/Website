@@ -18,6 +18,16 @@ export const SCENES = {
   'dog': () => import('../robots/dog/lab'),
   'makey': () => import('../robots/makey/lab'),
   'makey404': () => import('./makey404'),
+  'mwm-hero': () => import('./mwm/hero'),
+  'mwm-timeline': () => import('./mwm/timeline'),
+  'mwm-rules': () => import('./mwm/rules'),
+  'mwm-rewards': () => import('./mwm/rewards'),
+  'mwm-builddays': () => import('./mwm/builddays'),
+  'mwm-guidelines': () => import('./mwm/guidelines'),
+  'mwm-stamp': () => import('./mwm/stamp'),
+  'mwm-buddy': () => import('./mwm/buddy'),
+  'mwm-drop': () => import('./mwm/drop'),
+  'mwm-drop-locked': () => import('./mwm/drop-locked'),
 } satisfies Record<string, () => Promise<{ default: SceneFactory }>>
 
 export type SceneName = keyof typeof SCENES
