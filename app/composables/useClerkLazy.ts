@@ -92,6 +92,9 @@ export const clerkAppearance = {
     card: { boxShadow: 'none', border: 'none', padding: '0', background: 'transparent' },
     header: { display: 'none' },
     footer: { background: 'transparent' },
-    formFieldInput: { border: '1px solid #222222', minHeight: '44px' },
+    formFieldInput: { border: '1px solid #222222', minHeight: '44px', fontSize: 'max(16px, 1rem)' },
+    formButtonPrimary: { minHeight: '44px' },
+    socialButtonsBlockButton: { minHeight: '44px' },
+    formFieldInputShowPasswordButton: { minWidth: '44px', minHeight: '44px' },
   },
 }

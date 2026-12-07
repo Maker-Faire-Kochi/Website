@@ -13,7 +13,7 @@
   margin-top: 2rem;
 }
 
-.at-legend {
+.mwm .at-legend {
   display: block;
   max-width: var(--field-w);
   margin-bottom: 0.5rem;
@@ -24,22 +24,22 @@
   color: var(--pn-ink);
 }
 
-.at-legend-hint {
+.mwm .at-legend-hint {
   display: block;
   margin-top: 0.25rem;
   color: var(--pn-label);
 }
 
-.at-req {
+.mwm .at-req {
   margin-left: 0.2rem;
   color: var(--color-red-cta);
 }
 
-.one-col {
+.mwm .at-choices.one-col, .mwm .one-col {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.thanks-title {
+.mwm .thanks-title {
   margin: 0;
   max-width: 22ch;
   font-family: var(--font-panel);
@@ -51,7 +51,7 @@
   color: var(--on-blue-display);
 }
 
-.at-thanks .key {
+.mwm .at-thanks .key {
   color: var(--on-blue);
 }
 
@@ -71,5 +71,29 @@
   gap: 0.75rem;
 }
 
-.at-thanks ul { margin-bottom: 1.5rem; }
-.at-errors .key { margin-top: 0.75rem; }
+.mwm .at-thanks ul { margin-bottom: 1.5rem; }
+.mwm .at-errors .key { margin-top: 0.75rem; }
+
+/* Fragment targets land below the sticky sheet bar. */
+:is(.mwm, .mwm-sheet) :is(section[id], article[id], div#sign-up, .mwm-anchor[id]) {
+  scroll-margin-top: var(--sheet-bar-h, 4rem);
+}
+
+.mwm-page-hero .wrap { display: grid; gap: clamp(1.5rem, 4vw, 2.5rem); }
+/* Makey stands beside the lede at a fixed size, so the title keeps the first screen. */
+.mwm-hero-side { display: flex; align-items: flex-end; gap: clamp(1rem, 3vw, 2rem); }
+.mwm-hero-side .at-lede { flex: 1 1 18rem; min-width: 0; }
+.mwm-hero-makey { flex: 0 0 auto; width: clamp(8rem, 13vw, 12.5rem) !important; }
+
+@media (max-width: 900px) {
+  .mwm-hero-side { flex-wrap: wrap; }
+  .mwm-hero-makey { width: min(11rem, 40vw) !important; margin-inline: auto; }
+}
+
+@media (max-width: 740px), (max-height: 520px) {
+  .form-layout .mwm-page-hero.at-hero { padding-block: 1.25rem 1.5rem; }
+  .mwm-page-hero .wrap { gap: 0.75rem; }
+  .form-layout .mwm-page-hero.at-hero .at-hero-in { row-gap: 0.625rem; }
+  .mwm-hero-side { flex-wrap: nowrap; align-items: center; gap: 0.75rem; }
+  .mwm-hero-makey { width: min(6rem, 22vw, 18svh) !important; }
+}

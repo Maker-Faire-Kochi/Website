@@ -13,10 +13,27 @@ defineProps<{
   actionLabel?: string
 }>()
 defineEmits<{ action: [] }>()
+
+const accountHeader = useTemplateRef<HTMLElement>('accountHeader')
+watch(accountHeader, (header, _, onCleanup) => {
+  const layout = header?.closest<HTMLElement>('.form-layout')
+  if (!header || !layout || typeof ResizeObserver === 'undefined') return
+
+  const measure = () => {
+    layout.style.setProperty('--sheet-bar-h', `${header.getBoundingClientRect().height}px`)
+  }
+  measure()
+  const observer = new ResizeObserver(measure)
+  observer.observe(header, { box: 'border-box' })
+  onCleanup(() => {
+    observer.disconnect()
+    layout.style.removeProperty('--sheet-bar-h')
+  })
+}, { flush: 'post' })
 </script>
 
 <template>
-  <header class="sheet-bar" :class="{ 'has-account': $slots.account, 'wrap-nav': wrapNav }">
+  <header :ref="$slots.account ? 'accountHeader' : 'plainHeader'" class="sheet-bar" :class="{ 'has-account': $slots.account, 'wrap-nav': wrapNav }">
     <a href="/" class="sheet-brand">
       <picture>
         <source srcset="/img/logo/mf-kochi-long@2x.webp 2x, /img/logo/mf-kochi-long.webp 1x" type="image/webp" />
@@ -209,12 +226,15 @@ defineEmits<{ action: [] }>()
 
 .sheet-bar.has-account {
   grid-template-columns: auto minmax(0, 1fr) auto minmax(9rem, 16rem);
+  height: auto;
+  min-height: 4rem;
 }
 
 @media (max-width: 68rem) {
   .sheet-bar.has-account {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: minmax(0, 1fr) 2.75rem;
+    grid-template-rows: minmax(0, 1fr) minmax(2.75rem, auto);
+    min-height: 6.75rem;
   }
 
   .has-account :slotted(.account-strip) { grid-column: 1 / -1; }
@@ -226,10 +246,27 @@ defineEmits<{ action: [] }>()
   .has-account .sheet-nav { justify-self: end; }
 }
 
-@media (max-width: 40rem) {
-  .sheet-bar.has-account { --sheet-bar-h: 6.25rem; }
-  .has-account .sheet-link.is-home { display: none; }
-  .has-account .sheet-logo { height: 1.5rem; }
+@media (max-width: 640px), (max-height: 520px) and (pointer: coarse) {
+  .sheet-bar.has-account {
+    grid-template-columns: minmax(44px, 1fr) auto;
+    grid-template-rows: auto;
+    min-height: 3.5rem;
+    column-gap: 0.75rem;
+  }
+
+  .has-account :is(.sheet-name, .sheet-nav) { display: none; }
+  .has-account :slotted(.account-strip) { grid-column: auto; }
+  .has-account .sheet-brand {
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    max-width: 100%;
+    min-width: 44px;
+    min-height: max(44px, 2.75rem);
+  }
+
+  .has-account .sheet-brand picture { min-width: 0; }
+  .has-account .sheet-logo { width: auto; height: auto; max-width: 100%; max-height: 1.5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
