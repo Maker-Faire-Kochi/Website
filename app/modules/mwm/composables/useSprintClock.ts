@@ -27,12 +27,27 @@ export function provideSprintClock(): SprintClock {
     if (!now.value || Math.floor(d.getTime() / 60000) !== Math.floor(now.value.getTime() / 60000)) now.value = d
   }
 
-  onMounted(() => {
+  function start() {
     update()
-    timer = setInterval(update, 1000)
+    timer ??= setInterval(update, 1000)
+  }
+  function stop() {
+    if (timer) clearInterval(timer)
+    timer = null
+  }
+  // A hidden tab has nothing to show: stop ticking, and catch up the moment it is seen again.
+  function onVisibility() {
+    if (document.hidden) stop()
+    else start()
+  }
+
+  onMounted(() => {
+    onVisibility()
+    document.addEventListener('visibilitychange', onVisibility)
   })
   onUnmounted(() => {
-    if (timer) clearInterval(timer)
+    stop()
+    document.removeEventListener('visibilitychange', onVisibility)
   })
 
   const clock = { tick, now }

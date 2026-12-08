@@ -2,15 +2,17 @@
 import { EVENT } from '~/composables/useCountdown'
 import { SPRINT_DATES, WEEKS } from '~~/shared/mwm/schedule'
 import { BUILDATHON } from '~~/shared/mwm/types'
-import { challengeCountWord, CHALLENGES, countdownUnits, phaseLine } from '../composables/phase'
+import { challengeCountWord, CHALLENGES, phaseLine } from '../composables/phase'
 import { useSprintClock } from '../composables/useSprintClock'
+import MwmHeroCountdown from './MwmHeroCountdown.vue'
 
-const { tick } = useSprintClock()
+// The phase line moves on the minute clock (every deadline falls on a minute); only the
+// countdown figures tick each second, inside their own component.
+const { now } = useSprintClock()
 const cities = BUILDATHON.filter((b) => b.value !== 'online').map((b) => b.label).join(' and ')
 const firstDrop = WEEKS.find((w) => w.id === 1)!
 const neutral = `${challengeCountWord} challenges, one a week, from ${firstDrop.opensLabel}`
-const line = computed(() => (tick.value ? phaseLine(tick.value) : null))
-const units = computed(() => (tick.value && line.value?.target ? countdownUnits(line.value.target, tick.value) : null))
+const line = computed(() => (now.value ? phaseLine(now.value) : null))
 
 // The poster is part of the server-rendered page, including on Save-Data connections.
 useState('hero-save-data', () => useRequestHeaders(['save-data'])['save-data'] === 'on')
@@ -60,12 +62,16 @@ function setPlayable(value: boolean) {
         <div class="workbench-head">
           <p class="label">Makey’s workbench</p>
         </div>
+        <!-- sizes: the workbench's own width (full below 37rem, capped at 37rem when stacked,
+             about half the screen beside the copy (50vw: a raised text setting widens it past 46%), 40.5rem at the 82.5rem wrap, a rem per 1/120 from 1920px;
+             rem follows the visitor's default font size). -->
         <ThreeSceneSlot
           ref="slot"
           scene="mwm-hero"
           poster="/img/scenes/mwm-hero"
           poster-version="workbench"
           phone-media="(max-width: 46rem)"
+          sizes="(max-width: 37rem) 100vw, (max-width: 52rem) 37rem, (max-width: 88rem) 50vw, (max-width: 1919px) 40.5rem, max(34vw, 40.5rem)"
           class="hero-art"
           aria-hidden="true"
           priority
@@ -103,11 +109,7 @@ function setPlayable(value: boolean) {
           <p class="label phase-label"><span class="phase-lamp" aria-hidden="true" /> Sprint status</p>
           <p class="phase-text" aria-live="polite">{{ line ? line.text : neutral }}</p>
         </div>
-        <p v-if="units && line?.target" class="phase-count">
-          <span v-for="u in units" :key="u.key" class="count-unit" aria-hidden="true"><b>{{ u.value }}</b>{{ u.label }}</span>
-          <span class="count-label" aria-hidden="true">{{ line.targetLabel }}</span>
-          <span class="visually-hidden">{{ units[0]!.value }} days {{ units[1]!.value }} hours {{ units[2]!.value }} minutes {{ line.targetLabel }}</span>
-        </p>
+        <MwmHeroCountdown v-if="line?.target" :target="line.target" :label="line.targetLabel" />
       </div>
     </div>
   </section>
@@ -280,7 +282,7 @@ function setPlayable(value: boolean) {
 
 .phase-text { margin: 0; font-weight: 650; line-height: 1.4; }
 
-.phase-count {
+:deep(.phase-count) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -291,9 +293,9 @@ function setPlayable(value: boolean) {
   font-variant-numeric: tabular-nums;
 }
 
-.count-unit { white-space: nowrap; }
+:deep(.count-unit) { white-space: nowrap; }
 
-.count-unit b {
+:deep(.count-unit b) {
   margin-right: 0.2rem;
   font-family: var(--font-panel);
   font-weight: 400;
@@ -301,7 +303,7 @@ function setPlayable(value: boolean) {
   color: var(--field-yellow);
 }
 
-.count-label { flex-basis: 100%; }
+:deep(.count-label) { flex-basis: 100%; }
 
 @media (max-width: 52rem) {
   .hero-grid { grid-template-columns: minmax(0, 1fr); }
@@ -311,7 +313,7 @@ function setPlayable(value: boolean) {
 
 @media (max-width: 36rem) {
   .phase { grid-template-columns: minmax(0, 1fr); }
-  .phase-count { padding-top: 0.65rem; border-top: 1px solid var(--color-muted-on-dark); }
+  :deep(.phase-count) { padding-top: 0.65rem; border-top: 1px solid var(--color-muted-on-dark); }
   .facts { font-size: 0.875rem; }
   .hero-controls { gap: 0.25rem; }
   .hero-controls .key { padding-inline: 0.3rem; }
