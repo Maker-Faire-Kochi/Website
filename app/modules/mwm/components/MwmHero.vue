@@ -1,147 +1,108 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { mwmKeepOut, type ScreenRect } from '~/three/core/signal'
 import { EVENT } from '~/composables/useCountdown'
-import { WEEKS } from '~~/shared/mwm/schedule'
+import { SPRINT_DATES, WEEKS } from '~~/shared/mwm/schedule'
 import { BUILDATHON } from '~~/shared/mwm/types'
 import { challengeCountWord, CHALLENGES, countdownUnits, phaseLine } from '../composables/phase'
 import { useSprintClock } from '../composables/useSprintClock'
 
 const { tick } = useSprintClock()
-
 const cities = BUILDATHON.filter((b) => b.value !== 'online').map((b) => b.label).join(' and ')
 const firstDrop = WEEKS.find((w) => w.id === 1)!
-
-/** What the server renders: true at any moment, so the client's first render matches it. */
 const neutral = `${challengeCountWord} challenges, one a week, from ${firstDrop.opensLabel}`
-
 const line = computed(() => (tick.value ? phaseLine(tick.value) : null))
 const units = computed(() => (tick.value && line.value?.target ? countdownUnits(line.value.target, tick.value) : null))
 
-// Standalone document entry needs the same server-side Save-Data hint as /.
+// The poster is part of the server-rendered page, including on Save-Data connections.
 useState('hero-save-data', () => useRequestHeaders(['save-data'])['save-data'] === 'on')
-const { state: motion, view, toggle } = useMotion()
-const playfield = ref<HTMLElement | null>(null)
-const factsEntering = ref(false)
+const { mounted, view, toggle } = useMotion()
 const slot = ref<{ action: (name: string) => string | null } | null>(null)
+const playable = ref(false)
 const unavailable = ref(false)
+const preparing = ref(false)
 const status = ref('')
-let observer: ResizeObserver | undefined
-let measureRaf = 0
+let loadingTimer: ReturnType<typeof setTimeout>
 
-function measure() {
-  measureRaf = 0
-  const field = playfield.value
-  const stage = field?.querySelector<HTMLElement>('.mwm-hero-scene')?.getBoundingClientRect()
-  if (!field || !stage?.width || !stage.height) return
-  const rects: ScreenRect[] = []
-  for (const node of field.querySelectorAll('[data-mwm-keep-out]')) {
-    const r = node.getBoundingClientRect()
-    if (r.right <= stage.left || r.left >= stage.right || r.bottom <= stage.top || r.top >= stage.bottom) continue
-    rects.push({
-      x0: (r.left - stage.left) / stage.width, x1: (r.right - stage.left) / stage.width,
-      y0: (r.top - stage.top) / stage.height, y1: (r.bottom - stage.top) / stage.height,
-    })
-  }
-  if (JSON.stringify(rects) === JSON.stringify(mwmKeepOut.rects)) return
-  mwmKeepOut.rects = rects
-  mwmKeepOut.version++
-}
-
-function scheduleMeasure() {
-  if (!measureRaf) measureRaf = requestAnimationFrame(measure)
-}
+const workbenchMode = computed(() => {
+  if (playable.value) return view.value === 'paused' ? 'Paused' : 'Interactive'
+  return preparing.value && !unavailable.value && view.value === 'running' ? 'Loading 3D…' : 'Illustration'
+})
 
 onMounted(() => {
-  factsEntering.value = motion.value === 'running'
-  const field = playfield.value
-  if (!field) return
-  measure()
-  observer = new ResizeObserver(scheduleMeasure)
-  observer.observe(field)
-  for (const node of field.querySelectorAll('[data-mwm-keep-out]')) observer.observe(node)
-  window.addEventListener('resize', scheduleMeasure, { passive: true })
-  document.fonts.addEventListener('loadingdone', scheduleMeasure)
+  preparing.value = true
+  loadingTimer = setTimeout(() => { preparing.value = false }, 6000)
 })
+onBeforeUnmount(() => clearTimeout(loadingTimer))
 
-watch(motion, (value) => {
-  if (value !== 'running') factsEntering.value = false
-}, { flush: 'sync' })
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  cancelAnimationFrame(measureRaf)
-  window.removeEventListener('resize', scheduleMeasure)
-  document.fonts.removeEventListener('loadingdone', scheduleMeasure)
-  mwmKeepOut.rects = []
-  mwmKeepOut.version++
-})
+function setPlayable(value: boolean) {
+  playable.value = value
+  preparing.value = false
+}
 </script>
 
 <template>
   <section id="top" class="field field-yellow hero" aria-labelledby="mwm-title">
-    <div ref="playfield" class="mwm-playfield">
-      <ThreeSceneSlot
-        ref="slot"
-        scene="mwm-hero"
-        poster="/img/scenes/mwm-hero"
-        phone-media="(max-width: 56.25rem)"
-        input-host=".mwm-playfield"
-        class="mwm-hero-scene"
-        aria-hidden="true"
-        priority
-        @unavailable="unavailable = true"
-      />
-      <div class="wrap hero-in">
-        <div class="hero-title-box" data-mwm-keep-out>
-          <h1 id="mwm-title" class="display hero-title">Make with Makey</h1>
+    <div class="wrap hero-grid">
+      <div class="hero-in">
+        <p class="label hero-dates">{{ SPRINT_DATES }}</p>
+        <h1 id="mwm-title" class="display hero-title"><span>Make with</span> <span>Makey</span></h1>
+        <p class="lede hero-pitch">
+          A free four-week online build sprint with one real-world problem a week. Build it, document it in the open,
+          and the best builds are shown at Maker Faire Kochi,
+          <span class="nowrap"><time :datetime="EVENT.rangeStart.iso">{{ EVENT.rangeStart.label }}</time>–<time :datetime="EVENT.rangeEnd.iso">{{ EVENT.rangeEnd.label }}</time></span>.
+        </p>
+        <div class="hero-keys">
+          <NuxtLink to="/makewithmakey/register" class="key key-red hero-key">Register <span aria-hidden="true">↗</span></NuxtLink>
+          <NuxtLink to="/makewithmakey/submit" class="key hero-key">Submit a build <span aria-hidden="true">↗</span></NuxtLink>
         </div>
-        <div class="hero-words" data-mwm-keep-out>
-          <p class="lede hero-pitch">
-            A free four-week online build sprint with one real-world problem a week. Build it, document it in the open,
-            and the best builds are shown at Maker Faire Kochi,
-            <span class="nowrap"><time :datetime="EVENT.rangeStart.iso">{{ EVENT.rangeStart.label }}</time>–<time :datetime="EVENT.rangeEnd.iso">{{ EVENT.rangeEnd.label }}</time></span>.
-          </p>
-          <div class="hero-keys">
-            <NuxtLink to="/makewithmakey/register" class="key key-red hero-key">Register</NuxtLink>
-            <NuxtLink to="/makewithmakey/submit" class="key hero-key">Submit a build</NuxtLink>
-          </div>
+      </div>
+
+      <div class="hero-workbench">
+        <div class="workbench-head">
+          <p class="label">Makey’s workbench</p>
+        </div>
+        <ThreeSceneSlot
+          ref="slot"
+          scene="mwm-hero"
+          poster="/img/scenes/mwm-hero"
+          poster-version="workbench"
+          phone-media="(max-width: 46rem)"
+          class="hero-art"
+          aria-hidden="true"
+          priority
+          @playable="setPlayable"
+          @unavailable="unavailable = true"
+        />
+        <div class="hero-controls">
+          <span class="workbench-state" :data-playable="playable">{{ workbenchMode }}</span>
+          <template v-if="mounted && view !== 'reduced'">
+            <button
+              v-if="!unavailable || playable"
+              type="button"
+              class="key"
+              :disabled="!playable || view !== 'running'"
+              @click="status = slot?.action('greet') ?? ''"
+            >Greet Makey</button>
+            <button type="button" class="key" :aria-pressed="view === 'paused'" @click="toggle">
+              {{ view === 'paused' ? 'Resume' : 'Pause' }} motion
+            </button>
+          </template>
+          <span class="visually-hidden" aria-live="polite">{{ status }}</span>
         </div>
       </div>
     </div>
-    <div class="wrap mwm-hero-controls">
-      <button
-        type="button"
-        class="key"
-        :class="{ 'is-hidden': unavailable || view === 'reduced' }"
-        :disabled="unavailable || view !== 'running'"
-        @click="status = slot?.action('greet') ?? ''"
-      >Greet Makey</button>
-      <button
-        v-if="view !== 'reduced'"
-        type="button"
-        class="key"
-        :aria-pressed="view === 'paused'"
-        @click="toggle"
-      >{{ view === 'paused' ? 'Resume' : 'Pause' }} motion</button>
-      <span class="visually-hidden" aria-live="polite">{{ status }}</span>
-    </div>
 
-    <div class="wrap">
-      <ul
-        class="facts"
-        :class="{ 'mwm-facts-entering': factsEntering }"
-        role="list"
-        @animationend.self="factsEntering = false"
-      >
+    <div class="wrap hero-footer">
+      <ul class="facts" role="list">
         <li>{{ CHALLENGES.length }} challenges + a warm-up</li>
         <li>Build days in {{ cities }}</li>
         <li>Free</li>
       </ul>
 
       <div class="phase" role="group" aria-label="Where the sprint is now">
-        <span class="phase-lamp" aria-hidden="true" />
-        <p class="phase-text" aria-live="polite">{{ line ? line.text : neutral }}</p>
+        <div class="phase-reading">
+          <p class="label phase-label"><span class="phase-lamp" aria-hidden="true" /> Sprint status</p>
+          <p class="phase-text" aria-live="polite">{{ line ? line.text : neutral }}</p>
+        </div>
         <p v-if="units && line?.target" class="phase-count">
           <span v-for="u in units" :key="u.key" class="count-unit" aria-hidden="true"><b>{{ u.value }}</b>{{ u.label }}</span>
           <span class="count-label" aria-hidden="true">{{ line.targetLabel }}</span>
@@ -154,174 +115,205 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .hero {
-  padding: clamp(3.5rem, 8vw, 7rem) 0 clamp(3rem, 6vw, 5rem);
+  padding: clamp(2rem, 5vw, 4.5rem) 0 clamp(1.75rem, 4vw, 3.5rem);
+  background-image: radial-gradient(circle at 1px 1px, rgb(43 25 217 / 13%) 1px, transparent 1.1px);
+  background-size: 1.5rem 1.5rem;
 }
 
-.mwm-playfield {
-  aspect-ratio: 12 / 5;
-}
-
-.mwm-playfield > .mwm-hero-scene {
-  position: absolute;
-  inset: 0;
-}
-
-.mwm-playfield .hero-in {
-  position: relative;
-}
-
-.mwm-hero-controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-.mwm-hero-controls .is-hidden {
-  visibility: hidden;
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  align-items: center;
 }
 
 .hero-in {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  column-gap: clamp(2rem, 5vw, 5rem);
-  align-items: end;
-}
-
-/* "MAKE WITH" (about 8.6em) is the widest line: it must fit the box at every width. */
-.hero-title-box {
   container-type: inline-size;
 }
 
-.hero-title {
-  font-size: min(9rem, 11cqi);
-}
-
-.hero-pitch {
+.hero-dates {
+  display: inline-block;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--field-blue);
+  background: var(--color-white);
   color: var(--field-blue);
 }
 
-.nowrap {
-  white-space: nowrap;
+.hero-title {
+  margin-block: 0.9rem 1.25rem;
+  font-size: min(6rem, 11.5cqi);
+  text-wrap: wrap;
 }
+
+.hero-title span { display: block; }
+.hero-title span:last-child { font-size: 1.48em; line-height: 0.99; }
+
+.hero-pitch {
+  max-width: 33rem;
+  font-size: clamp(1.075rem, 1.6vw, 1.375rem);
+  line-height: 1.48;
+  color: var(--pn-ink);
+}
+
+.nowrap { white-space: nowrap; }
 
 .hero-keys {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1.75rem;
+  gap: 0.65rem;
+  margin-top: 1.5rem;
 }
 
 .hero-key {
-  min-height: 3.5rem;
-  padding-inline: 1.75rem;
-  font-size: 1rem;
+  min-height: 3.25rem;
+  gap: 0.75rem;
+  padding-inline: clamp(0.8rem, 2vw, 1.4rem);
+  font-size: 0.9rem;
 }
 
 .hero-key:not(.key-red) {
+  background: var(--color-white);
   color: var(--field-blue);
 }
 
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem clamp(1rem, 4vw, 3rem);
-  margin: clamp(1rem, 3vw, 2rem) 0 0;
-  padding: 0.75rem 0;
-  border-block: 0.125rem solid var(--field-blue);
-  list-style: none;
-  font-weight: 700;
-  line-height: 1.4;
+.hero-workbench {
+  border: 0.125rem solid var(--field-blue);
   color: var(--field-blue);
+  box-shadow: 0.4rem 0.4rem 0 var(--field-blue);
 }
 
-/* The live strip: an ink band, the one place the page says where the sprint is. */
-.phase {
+.workbench-head, .hero-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.5rem;
-  margin-top: clamp(2rem, 4vw, 3rem);
-  padding: 1rem 1.25rem;
+  gap: 0.45rem 0.8rem;
+  padding-inline: clamp(0.625rem, 2vw, 1rem);
+  background: var(--color-white);
+}
+
+.workbench-head {
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding-block: 0.45rem;
+  border-bottom: 1px solid currentColor;
+}
+
+.workbench-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-inline-end: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.workbench-state[data-playable='true']::before {
+  width: 0.45rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.hero-art { aspect-ratio: 5 / 4; }
+
+.hero-controls {
+  justify-content: flex-end;
+  min-height: 3.5rem;
+  padding-block: 0.25rem;
+  border-top: 1px solid currentColor;
+}
+
+.hero-controls .key {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.65rem;
+  border-color: transparent;
+  font-size: 0.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.hero-controls .key:disabled { color: var(--pn-label); }
+
+.hero-footer { margin-top: clamp(1.5rem, 4vw, 3rem); }
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr auto;
+  margin: 0;
+  padding: 0;
+  border: 0.125rem solid var(--field-blue);
+  list-style: none;
+  background: var(--field-yellow);
+  color: var(--field-blue);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.facts li { padding: 0.75rem clamp(0.6rem, 2.4vw, 1.25rem); }
+.facts li + li { border-inline-start: 1px solid currentColor; }
+
+.phase {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.9rem 2rem;
+  padding: clamp(0.9rem, 2vw, 1.2rem) clamp(0.85rem, 3vw, 1.5rem);
   background: var(--color-ink);
   color: var(--color-white);
 }
 
-.phase-lamp {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  background: var(--color-cyan);
-  flex-shrink: 0;
+.phase-label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.3rem;
+  color: var(--color-muted-on-dark);
 }
 
-.phase-text {
-  flex: 1 1 20rem;
-  min-width: 0;
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.4;
+.phase-lamp {
+  width: 0.6rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-cyan);
 }
+
+.phase-text { margin: 0; font-weight: 650; line-height: 1.4; }
 
 .phase-count {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.25rem 0.9rem;
+  gap: 0.25rem 0.8rem;
   margin: 0;
   font-size: 0.875rem;
-  line-height: 1.2;
   color: var(--color-muted-on-dark);
   font-variant-numeric: tabular-nums;
 }
 
-.count-unit {
-  white-space: nowrap;
-}
+.count-unit { white-space: nowrap; }
 
 .count-unit b {
   margin-right: 0.2rem;
   font-family: var(--font-panel);
   font-weight: 400;
-  font-size: 1.5rem;
+  font-size: clamp(1.05rem, 2.4vw, 1.6rem);
   color: var(--field-yellow);
 }
 
-.count-label {
-  flex-basis: 100%;
+.count-label { flex-basis: 100%; }
+
+@media (max-width: 52rem) {
+  .hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .hero-in { max-width: 36rem; }
+  .hero-workbench { width: min(100%, 37rem); }
 }
 
-@media (max-width: 56.25rem) {
-  .mwm-playfield {
-    display: flex;
-    flex-direction: column;
-    aspect-ratio: auto;
-  }
-
-  .mwm-playfield > .mwm-hero-scene {
-    position: relative;
-    order: 1;
-    aspect-ratio: 5 / 4;
-  }
-
-  .hero-in {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 1.5rem;
-  }
-
-  .hero-title {
-    font-size: min(7rem, 13cqi);
-  }
-}
-
-@media (max-width: 30rem) {
-  .hero-key {
-    flex: 1 1 100%;
-  }
-
-  .count-unit b {
-    font-size: 1.25rem;
-  }
+@media (max-width: 36rem) {
+  .phase { grid-template-columns: minmax(0, 1fr); }
+  .phase-count { padding-top: 0.65rem; border-top: 1px solid var(--color-muted-on-dark); }
+  .facts { font-size: 0.875rem; }
+  .hero-controls { gap: 0.25rem; }
+  .hero-controls .key { padding-inline: 0.3rem; }
 }
 </style>

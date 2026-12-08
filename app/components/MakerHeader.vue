@@ -140,6 +140,7 @@ onUnmounted(() => {
         data-key-sound
       >
         <span class="visually-hidden">Section </span>
+        <span class="rail-mobile-label" aria-hidden="true">Sections</span>
         <span class="rail-count"><span class="rail-cur">{{ current.n }}</span> / {{ lastN }}</span>
         <span class="rail-title">{{ current.label }}</span>
         <span class="rail-bar" aria-hidden="true">
@@ -274,6 +275,8 @@ onUnmounted(() => {
   color: var(--pn-label);
   font-variant-numeric: tabular-nums;
 }
+
+.rail-mobile-label { display: none; }
 
 .rail-cur {
   color: var(--field-blue);
@@ -454,26 +457,51 @@ onUnmounted(() => {
   }
 
   .rail {
-    gap: 0.25rem;
-    padding: 0 0.25rem 0 0.25rem;
+    gap: 0.125rem;
+    height: 46px;
+    padding-inline: 0.25rem;
   }
 
   .rail-where {
     flex: 1 1 auto;
-    min-width: 0;
-    padding: 0 0.375rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 2px;
+    row-gap: 3px;
+    min-inline-size: 2.75rem;
+    height: 44px;
+    padding-inline: 0.1875rem;
+    font-size: 0.625rem;
+  }
+
+  .rail-mobile-label {
+    display: block;
+    font-size: 0.5625rem;
+    font-weight: 800;
   }
 
   .rail-key {
-    padding: 0.45rem 0.55rem 0.35rem;
+    min-inline-size: 44px;
+    min-height: 44px;
+    padding-inline: clamp(0.25rem, 1.3vw, 0.5rem);
     font-size: 0.6875rem;
     letter-spacing: 0.03em;
+    text-align: center;
+    white-space: normal;
   }
 
   .rail-icon,
   .rail-icon[role='switch'] {
-    width: 28px;
-    min-width: 0;
+    flex: 0 0 44px;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  .rail-stn { min-height: 44px; }
+
+  .rail-sections {
+    width: calc(100vw - 16px);
+    max-height: calc(100svh - 80px - env(safe-area-inset-bottom));
   }
 }
 

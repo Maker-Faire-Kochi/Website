@@ -26,6 +26,7 @@ const links = {
             <h3 :id="`step-title-${i}`" class="display-3 step-title">{{ s.title }}</h3>
             <p :id="`step-text-${i}`" class="copy step-text">{{ s.text }}</p>
             <span v-if="s.title === 'Document'" id="step-guide" class="step-guide">Read the guide</span>
+            <span class="step-arrow" aria-hidden="true">↗</span>
           </NuxtLink>
         </li>
       </ol>
@@ -45,19 +46,25 @@ const links = {
 
 .step {
   container-type: inline-size;
-  display: block;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   height: 100%;
   min-height: 2.75rem;
-  padding: 1rem;
-  border: 0.125rem solid var(--pn-ink);
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 0.125rem solid var(--field-blue);
   background: var(--color-white);
+  box-shadow: 0.25rem 0.25rem 0 var(--field-blue);
   color: inherit;
   text-decoration: none;
 }
 
 .step-n {
-  display: inline-block;
-  margin-right: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid currentColor;
+  background: var(--field-yellow);
   font-family: var(--font-panel);
   font-size: 1rem;
   line-height: 1;
@@ -65,11 +72,9 @@ const links = {
 }
 
 .step-title {
-  display: inline;
   color: var(--field-blue);
-  font-size: min(1.625rem, 8cqi);
+  font-size: min(1.75rem, 10cqi);
   line-height: var(--lh-display);
-  text-decoration: underline;
   text-underline-offset: 0.18em;
 }
 
@@ -88,10 +93,15 @@ const links = {
   text-underline-offset: 0.2em;
 }
 
-.step:hover {
-  border-color: var(--field-blue);
-  box-shadow: inset 0 -0.1875rem var(--field-blue);
+.step-arrow {
+  position: absolute;
+  top: 0.95rem;
+  right: 1.2rem;
+  color: var(--field-blue);
+  font-size: 1.375rem;
 }
+
+.step:is(:hover, :focus-visible) .step-title { text-decoration: underline; }
 
 @media (max-width: 68.75rem) {
   .steps {

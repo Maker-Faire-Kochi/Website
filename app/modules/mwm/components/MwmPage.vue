@@ -34,6 +34,15 @@ watch(() => route.hash, toGuide)
 <template>
   <div ref="landing" class="mwm mwm-landing">
     <MwmHero />
+    <nav class="mwm-jump" aria-label="On this page">
+      <div class="wrap">
+        <a href="#how">How it works</a>
+        <a href="#timeline">Timeline</a>
+        <a href="#challenges">Challenges</a>
+        <a href="#passport">Passport</a>
+        <a href="#build-days">Build days</a>
+      </div>
+    </nav>
     <MwmHow class="mwm-landing-section" />
     <MwmTimeline />
     <MwmChallenges class="mwm-landing-section" />
@@ -46,6 +55,29 @@ watch(() => route.hash, toGuide)
 <style scoped>
 .mwm > .mwm-landing-section {
   padding-block: clamp(2.75rem, 6vw, 5.5rem);
+}
+
+.mwm-jump {
+  position: relative;
+  z-index: 1;
+  border-block: 1px solid var(--field-blue);
+  background: var(--pn-enamel);
+  color: var(--field-blue);
+}
+
+.mwm-jump .wrap { display: flex; flex-wrap: wrap; gap: 0 clamp(0.7rem, 4vw, 3rem); }
+
+.mwm-jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+}
+
+.mwm > [id], .mwm :deep(#passport) {
+  scroll-margin-top: calc(var(--sheet-bar-h, 4rem) + 0.5rem);
 }
 
 /* A section heading beside other content sizes to its own column, so a long
@@ -72,26 +104,12 @@ html:not([data-motion='running']) .mwm-landing .key:is(:active, .is-down) { tran
     --mwm-reveal-delay: min(calc(var(--reveal-i, 0) * 65ms), 260ms);
   }
 
-  html[data-motion='running'] .mwm-landing [data-reveal-state='pending']:not([data-reveal='effect']) {
-    opacity: 0;
-    translate: 0 0.875rem;
-  }
-
   html[data-motion='running'] .mwm-landing [data-reveal-state='entered']:not([data-reveal='effect']) {
     animation: mwm-rise 320ms var(--ease-out) var(--mwm-reveal-delay) backwards;
   }
 
-  html[data-motion='running'] .mwm-landing .facts.mwm-facts-entering {
-    animation: mwm-rise 420ms var(--ease-out) 120ms backwards;
-  }
-
   html[data-motion='running'] .mwm-landing .phase-lamp {
     animation: mwm-phase-lamp 2s ease-in-out infinite;
-  }
-
-  html[data-motion='running'] .mwm-landing .passport-card[data-reveal-state='pending'] .stamp,
-  html[data-motion='running'] .mwm-landing .build-outline[data-reveal-state='pending'] .build-district {
-    opacity: 0;
   }
 
   html[data-motion='running'] .mwm-landing .passport-card[data-reveal-state='entered'] .stamp {
@@ -178,8 +196,8 @@ html:not([data-motion='running']) .mwm-landing .key:is(:active, .is-down) { tran
 }
 
 @keyframes mwm-rise {
-  from { opacity: 0; translate: 0 0.875rem; }
-  to { opacity: 1; translate: 0 0; }
+  from { translate: 0 0.5rem; }
+  to { translate: 0 0; }
 }
 
 @keyframes mwm-phase-lamp {

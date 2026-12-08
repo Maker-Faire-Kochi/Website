@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import MwmMakey from './MwmMakey.vue'
-import { computed } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { FINAL_LABEL, FINAL_MINUTE, WEEKS } from '~~/shared/mwm/schedule'
 import { istIso } from '../composables/phase'
 import { useChallengeFeed } from '../composables/useChallengeFeed'
@@ -13,12 +13,17 @@ const dropTime = (d: Date) => {
   const part = (type: string) => dropParts.formatToParts(d).find((x) => x.type === type)?.value ?? ''
   return `${part('hour')}:${part('minute')} ${part('dayPeriod').toLowerCase()}`
 }
-const { data, error, status, refresh } = useChallengeFeed()
+const { data, error, status, refresh } = useChallengeFeed({ lazy: true, timeout: 6000 })
+const lastSuccess = shallowRef(data.value)
+watch(data, (next) => {
+  if (next) lastSuccess.value = next
+}, { flush: 'sync' })
+const latest = computed(() => data.value ?? lastSuccess.value)
 const pending = computed(() => status.value === 'pending')
-const showSkeletons = computed(() => !data.value && status.value !== 'error')
+const loadingDetails = computed(() => !latest.value && status.value !== 'error')
 
 const cards = computed(() => WEEKS.map((week) => {
-  const info = data.value?.find(({ id }) => id === week.id)
+  const info = latest.value?.find(({ id }) => id === week.id)
   return {
     week,
     label: info?.label ?? week.title,
@@ -30,8 +35,8 @@ const cards = computed(() => WEEKS.map((week) => {
 }))
 
 // Use the same public cards as the section, including the warm-up before week 1.
-const dropWeek = computed(() => error.value ? undefined : cards.value.findLast(c => c.brief && c.state !== 'closed')?.week.id)
-const lockedWeek = computed(() => error.value || !data.value ? undefined : cards.value.find(c => !c.brief)?.week.id)
+const dropWeek = computed(() => cards.value.findLast(c => c.brief && c.state !== 'closed')?.week.id)
+const lockedWeek = computed(() => latest.value ? cards.value.find(c => !c.brief)?.week.id : undefined)
 
 const update = () => { void refresh({ dedupe: 'defer' }) }
 </script>
@@ -47,12 +52,12 @@ const update = () => { void refresh({ dedupe: 'defer' }) }
         </p>
       </div>
 
-      <p class="visually-hidden" role="status">{{ showSkeletons ? 'Loading challenges…' : '' }}</p>
+      <p class="visually-hidden" role="status">{{ loadingDetails ? 'Checking challenge availability…' : '' }}</p>
       <div v-if="error" class="ch-error">
         <p role="alert">Challenge details are temporarily unavailable.</p>
         <button type="button" class="key request-key" :aria-busy="pending" :disabled="pending" @click="update">Retry</button>
       </div>
-      <ol class="ch-list" role="list" :aria-busy="showSkeletons" :data-reveal-stagger="showSkeletons ? undefined : ''">
+      <ol class="ch-list" role="list" data-reveal-stagger>
         <li
           v-for="{ week: w, label, dropsAt, brief, state } in cards"
           :key="w.id"
@@ -60,22 +65,14 @@ const update = () => { void refresh({ dedupe: 'defer' }) }
           class="ch-card mwm-anchor"
           :data-has-crate="w.id === dropWeek || w.id === lockedWeek ? '' : undefined"
           :class="{ 'is-warmup': w.id === 0, 'is-current': brief && state === 'current' }"
-          :aria-labelledby="showSkeletons ? undefined : `week-${w.id}-title`"
-          :aria-hidden="showSkeletons || undefined"
+          :aria-labelledby="`week-${w.id}-title`"
         >
-          <div v-if="showSkeletons" class="ch-copy">
-            <div class="ch-top">
-              <LoadingSkeleton :width="7" :height="1.65" />
-              <LoadingSkeleton :width="4" :height="1.65" />
-            </div>
-            <LoadingSkeleton :width="20" :height="2.16" />
-            <LoadingSkeleton :width="12" :height="2.6" />
-            <LoadingSkeleton shape="block" :width="8" :height="3" class="ch-brief" />
-          </div>
-          <div v-else class="ch-copy" data-reveal>
+          <div class="ch-copy" data-reveal>
             <div class="ch-top">
               <span class="label ch-week">{{ w.id === 0 ? 'Week 0 · warm-up' : `Week ${w.id}` }}</span>
-              <span v-if="!brief" class="ch-badge is-soon">{{ error ? 'Unavailable' : 'Locked' }}</span>
+              <span v-if="loadingDetails" class="ch-badge is-soon">Checking status…</span>
+              <span v-else-if="error" class="ch-badge is-soon">Status unavailable</span>
+              <span v-else-if="!brief" class="ch-badge is-soon">Locked</span>
               <span v-else-if="state === 'current'" class="ch-badge is-open">Open now</span>
               <span v-else-if="state === 'open'" class="ch-badge">Open</span>
               <span v-else-if="state === 'closed'" class="ch-badge">Submissions closed</span>
