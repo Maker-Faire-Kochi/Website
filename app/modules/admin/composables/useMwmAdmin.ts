@@ -38,8 +38,8 @@ export function supersedeMwmFinding(id: string) {
   })
 }
 
-export async function fetchMwmVideo(id: string): Promise<string> {
-  const { url } = await adminFetch<{ url: string }>('/api/admin/mwm/video', { query: { id }, cache: 'no-store' })
+export async function fetchMwmVideo(id: string, signal?: AbortSignal): Promise<string> {
+  const { url } = await adminFetch<{ url: string }>('/api/admin/mwm/video', { query: { id }, cache: 'no-store', signal })
   return url
 }
 

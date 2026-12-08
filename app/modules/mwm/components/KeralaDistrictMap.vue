@@ -7,9 +7,12 @@ export interface DistrictCount {
   entries: number
 }
 
-const props = defineProps<{ districts: DistrictCount[] }>()
+const props = defineProps<
+  | { districts: DistrictCount[], buildCities?: never }
+  | { districts?: never, buildCities: Partial<Record<KeralaDistrict, string>> }
+>()
 const metric = ref<'participants' | 'entries'>('participants')
-const counts = computed(() => new Map(props.districts.map(row => [row.district, row[metric.value]])))
+const counts = computed(() => new Map(props.districts?.map(row => [row.district, row[metric.value]])))
 const band = (count: number) => count === 0 ? 'paper' : count < 5 ? 'yellow' : 'blue'
 
 // Coast at left, Western Ghats at right. Adjacent polygons share their border points.
@@ -29,10 +32,29 @@ const districts = [
   { name: 'Kollam', points: '165,473 192,453 218,449 246,432 258,449 250,481 224,491 209,511 184,512 173,489', anchor: [223, 476], y: 495 },
   { name: 'Thiruvananthapuram', points: '184,512 209,511 224,491 250,481 241,512 241,537 221,567 208,549 198,529', anchor: [222, 529], y: 538 },
 ] as const
+
+const markers = computed(() => districts.filter(({ name }) => props.buildCities?.[name]))
 </script>
 
 <template>
-  <div class="map-panel">
+  <div v-if="buildCities" class="build-outline" data-reveal="effect">
+    <svg viewBox="0 0 278 580" aria-hidden="true">
+      <polygon v-for="{ name, points } in districts" :key="name" :points="points" class="paper" />
+      <polygon v-for="{ name, points } in markers" :key="`fill-${name}`" :points="points" class="blue build-district" />
+      <g v-for="{ name, anchor, y } in markers" :key="name">
+        <polyline :points="`${anchor.join(',')} 265,${y} 278,${y}`" pathLength="1" class="build-leader" />
+        <circle :cx="anchor[0]" :cy="anchor[1]" r="5" class="build-pulse" />
+        <circle :cx="anchor[0]" :cy="anchor[1]" r="5" class="build-marker" />
+      </g>
+    </svg>
+    <ul class="build-labels" aria-label="Kerala build-day cities" role="list">
+      <li v-for="{ name, y } in markers" :key="name" :style="{ insetBlockStart: `${y / 580 * 100}%` }">
+        <strong>{{ buildCities[name] }}</strong>
+        <span>{{ name }}</span>
+      </li>
+    </ul>
+  </div>
+  <div v-else class="map-panel">
     <label class="metric">Colour districts by
       <select v-model="metric">
         <option value="participants">Participants</option>
@@ -78,4 +100,34 @@ svg .label-on-blue { fill: var(--on-blue); }
 .paper { fill: var(--pn-enamel); background: var(--pn-enamel); }
 .yellow { fill: var(--field-yellow); background: var(--field-yellow); }
 .blue { fill: var(--field-blue); background: var(--field-blue); }
+
+.build-outline {
+  display: grid;
+  grid-template-columns: min(10rem, 52%) minmax(0, 1fr);
+  align-items: stretch;
+  width: min(100%, 23rem);
+}
+.build-outline svg { width: 100%; }
+.build-outline svg :is(polygon, polyline, circle) { vector-effect: non-scaling-stroke; }
+.build-outline svg :is(polyline, circle) { stroke: var(--pn-ink); }
+.build-marker { fill: var(--field-yellow); }
+.build-outline .build-pulse {
+  fill: none;
+  stroke: var(--field-yellow);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.build-labels { position: relative; margin: 0; padding: 0; list-style: none; }
+.build-labels li {
+  position: absolute;
+  inset-inline: 0;
+  display: grid;
+  padding-inline-start: 0.5rem;
+  line-height: 1.25;
+  transform: translateY(-50%);
+  overflow-wrap: anywhere;
+}
+.build-labels strong { color: var(--field-blue); }
+.build-labels span { font-size: 0.875rem; }
 </style>

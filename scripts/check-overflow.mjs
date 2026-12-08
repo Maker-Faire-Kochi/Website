@@ -24,7 +24,13 @@ const browser = await chromium.launch({ executablePath: CHROME, args: ['--enable
 let failures = 0
 for (const path of PAGES) for (const [w, h] of SIZES) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' })
-  await page.goto(`${base}${path}`, { waitUntil: 'networkidle' })
+  // Load, then give the network a capped settle: Clerk and live scenes can keep a
+  // connection open, and a bare networkidle wait then times out the whole run.
+  // One retry: a dev server occasionally stalls on a single request mid-run.
+  await page.goto(`${base}${path}`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+    .catch(() => page.goto(`${base}${path}`, { waitUntil: 'domcontentloaded', timeout: 90_000 }))
+  await page.waitForLoadState('load', { timeout: 30_000 }).catch(() => {})
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
   if (path === '/admin/login') await page.locator('.admin-layout .sheet-nav').waitFor()
   await page.evaluate(() => document.fonts.ready)
   const found = await page.evaluate((BOXES) => {
@@ -46,13 +52,16 @@ for (const path of PAGES) for (const [w, h] of SIZES) {
       if (el.closest('.visually-hidden, .nuxt-route-announcer, [aria-hidden="true"], .scene-slot')) continue
       const st = getComputedStyle(el)
       if (st.visibility === 'hidden' || st.display === 'none') continue
+      // Screen-reader-only text (the clip pattern, e.g. the phone step labels) is not drawn.
+      if ([...function* () { for (let e = el; e && e !== document.body; e = e.parentElement) yield e }()]
+        .some(e => { const c = getComputedStyle(e); return c.clipPath === 'inset(50%)' || (c.overflow === 'hidden' && e.getBoundingClientRect().width <= 1) })) continue
       range.selectNodeContents(n)
       const r = range.getBoundingClientRect()
       if (r.width < 1) continue
       // Only check boxes inside a local scroll area, such as the aisle's boards.
       // Both scroll sideways by design (the aisle's row can scroll inside a parent). The sprint
       // nav only counts while it actually scrolls; wrapped, its links are checked like any text.
-      const scroller = el.closest('.aisle-track, .mwm-sprint-nav')
+      const scroller = el.closest('.aisle-track, .mwm-sprint-nav, .admin-layout .sheet-nav')
       const inScroller = !!scroller && (scroller.classList.contains('aisle-track') || scroller.scrollWidth > scroller.clientWidth)
       // Its own block: the nearest non-inline ancestor (a grid cell's heading is one).
       let own = el

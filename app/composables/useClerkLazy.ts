@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { computed, defineAsyncComponent, defineComponent, h, onMounted, ref, Transition, watch } from 'vue'
 import type { useClerk } from '@clerk/vue'
 
 // Only the sprint: on /admin the login card legitimately links to /admin/sign-up and back.
@@ -72,6 +72,90 @@ export function useClerkLazy() {
 
   return { configured, load }
 }
+
+const ClerkSkeleton = defineAsyncComponent(() => import('../components/LoadingSkeleton.vue').then(module => module.default))
+
+/**
+ * Mount around a Clerk SignIn or SignUp slot after sign-in is requested.
+ * The slot is created after the plugin loads, then revealed when Clerk paints its card.
+ */
+export const ClerkLoadingCard = defineComponent({
+  name: 'ClerkLoadingCard',
+  props: {
+    label: { type: String, default: 'sign-in' },
+    height: { type: Number, default: 18 },
+  },
+  setup(props, { slots }) {
+    const { configured, load } = useClerkLazy()
+    const { state: motion } = useMotion()
+    const host = ref<HTMLElement | null>(null)
+    const sdkReady = ref(false)
+    const cardReady = ref(false)
+    const failed = ref(false)
+    const retrying = ref(false)
+    const busy = computed(() => configured && (retrying.value || (!failed.value && !cardReady.value)))
+
+    async function start(retry = false) {
+      if (!configured || retrying.value) return
+      retrying.value = retry
+      // The Vue plugin installs once. Reload to restart its script request after a failure.
+      if (retry && clerk && !clerk.value?.loaded) {
+        window.location.reload()
+        return
+      }
+      sdkReady.value = !!await load()
+      failed.value = !sdkReady.value
+      retrying.value = false
+    }
+
+    onMounted(() => start())
+    watch(host, (node, _, onCleanup) => {
+      if (!node) return
+      const check = () => {
+        if (!node.querySelector('button, input, a[href]')) return
+        cardReady.value = true
+        observer.disconnect()
+        clearTimeout(timeout)
+      }
+      const observer = new MutationObserver(check)
+      observer.observe(node, { childList: true, subtree: true })
+      const timeout = setTimeout(() => {
+        sdkReady.value = false
+        failed.value = true
+      }, 20_000)
+      onCleanup(() => {
+        observer.disconnect()
+        clearTimeout(timeout)
+      })
+      check()
+    }, { flush: 'post' })
+
+    return () => configured && h('div', { class: 'clerk-load-frame', style: { '--clerk-load-height': `${props.height}rem` } }, [
+      h('p', { class: 'visually-hidden', role: 'status' }, busy.value ? `Loading ${props.label}…` : ''),
+      h('div', { class: 'clerk-load-card', 'aria-busy': busy.value }, [
+        h(Transition, { name: 'clerk-load', css: motion.value === 'running' }, () => busy.value && !failed.value
+          ? h('div', { class: 'clerk-load-skeleton', 'aria-hidden': 'true' }, [
+              h(ClerkSkeleton, { shape: 'block', height: 2.75 }),
+              h(ClerkSkeleton, { width: 5, height: 1.25 }),
+              h(ClerkSkeleton, { shape: 'block', height: 2.75 }),
+              h(ClerkSkeleton, { shape: 'block', height: 2.75 }),
+              h(ClerkSkeleton, { width: 12, height: 1.25 }),
+            ])
+          : null),
+        sdkReady.value && h('div', {
+          ref: host, class: 'clerk-load-form', 'data-ready': cardReady.value, inert: !cardReady.value,
+        }, slots.default?.()),
+        failed.value && h('div', { class: 'clerk-load-error' }, [
+          h('p', { role: 'alert' }, 'The sign-in service did not load. Check your connection and try again.'),
+          h('button', {
+            type: 'button', class: 'key key-red request-key',
+            'aria-busy': retrying.value, disabled: retrying.value, onClick: () => start(true),
+          }, 'Retry'),
+        ]),
+      ]),
+    ])
+  },
+})
 
 /** Clerk's cards (sign in, sign up) in the sheet's language: square, ink rules, Inter, red action. */
 export const clerkAppearance = {

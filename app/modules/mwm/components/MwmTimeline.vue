@@ -21,8 +21,8 @@ const current = computed(() => {
   <section id="timeline" class="field field-blue" aria-labelledby="timeline-title">
     <div class="wrap tl">
       <div class="tl-head">
-        <div class="hbox"><h2 id="timeline-title" class="display-2">Timeline</h2></div>
-        <p class="copy tl-note">All dates and deadlines are India Standard Time (IST).</p>
+        <div class="hbox" data-reveal><h2 id="timeline-title" class="display-2">Timeline</h2></div>
+        <p class="copy tl-note" data-reveal>All dates and deadlines are India Standard Time (IST).</p>
         <MwmMakey scene="mwm-timeline" />
       </div>
       <ol class="tl-list">
@@ -30,6 +30,7 @@ const current = computed(() => {
           v-for="(t, i) in TIMELINE"
           :key="t.label"
           class="tl-row"
+          data-reveal
           :class="{ 'is-now': current === i, 'is-past': current > i }"
           :aria-current="current === i ? 'step' : undefined"
         >
@@ -40,7 +41,7 @@ const current = computed(() => {
           <span class="tl-what">{{ t.label }}</span>
           <span v-if="current === i" class="tl-tag">Now</span>
         </li>
-        <li class="tl-row tl-faire" :class="{ 'is-now': current === TIMELINE.length }" :aria-current="current === TIMELINE.length ? 'step' : undefined">
+        <li class="tl-row tl-faire" data-reveal :class="{ 'is-now': current === TIMELINE.length }" :aria-current="current === TIMELINE.length ? 'step' : undefined">
           <span class="tl-when">
             <time :datetime="EVENT.rangeStart.iso">{{ EVENT.rangeStart.label }}</time>–<time :datetime="EVENT.rangeEnd.iso">{{ EVENT.rangeEnd.label }}</time>
           </span>
@@ -101,8 +102,17 @@ const current = computed(() => {
 
 /* The current stretch: a yellow row, the page's "you are here". */
 .tl-row.is-now {
-  background: var(--field-yellow);
+  isolation: isolate;
+  overflow: clip;
   color: var(--pn-ink);
+}
+
+.tl-row.is-now::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--field-yellow);
+  content: '';
 }
 
 .tl-row.is-now .tl-when {

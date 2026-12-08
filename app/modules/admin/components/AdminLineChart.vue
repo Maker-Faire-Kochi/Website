@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { DayPoint } from '../composables/useInterestAnalytics'
+import AdminMotion from './AdminMotion.vue'
+import AdminLoadingOverlay from './AdminLoadingOverlay.vue'
 
-const props = withDefaults(defineProps<{ fig: string, title: string, days: DayPoint[], unit?: string }>(), { unit: 'responses' })
+const props = withDefaults(defineProps<{ fig: string, title: string, days: DayPoint[], unit?: string, loading?: boolean }>(), { unit: 'responses' })
 
 const W = 760
 const H = 260
@@ -31,6 +33,7 @@ const labelEvery = computed(() => Math.ceil(props.days.length / 7))
 
 const hover = ref<number | null>(null)
 const svg = ref<SVGSVGElement | null>(null)
+watch(() => props.days, () => { hover.value = null })
 
 function onMove(e: PointerEvent) {
   const m = svg.value?.getScreenCTM()
@@ -49,17 +52,21 @@ const total = computed(() => props.days.reduce((a, d) => a + d.count, 0))
 </script>
 
 <template>
-  <section class="a-panel line-panel">
+  <AdminMotion class="a-panel line-panel" :motion-key="`chart-${fig}`" :active="!loading && total > 0" :aria-busy="loading">
     <header class="a-head">
       <span class="a-fig">Fig. {{ fig }}</span>
       <h3 class="a-title">{{ title }}</h3>
-      <span class="a-meta">{{ total }} in {{ days.length }} days</span>
+      <span class="a-meta">
+        <LoadingSkeleton v-if="loading" :width="5" />
+        <template v-else>{{ total }} in {{ days.length }} days</template>
+      </span>
     </header>
-    <div class="line-wrap">
+    <div class="line-wrap admin-load-stack">
       <svg
         ref="svg"
         class="line-svg"
         :viewBox="`0 0 ${W} ${H}`"
+        :inert="loading"
         role="img"
         :aria-label="`${title}: ${total} ${unit} in ${days.length} days`"
         @pointermove="onMove"
@@ -86,24 +93,25 @@ const total = computed(() => props.days.reduce((a, d) => a + d.count, 0))
           class="bar"
           :class="{ on: hover === i }"
         />
-        <path :d="cumLine" class="cum-line" />
+        <path :d="cumLine" pathLength="1" class="cum-line" />
         <line :x1="PAD.l" :x2="W - PAD.r" :y1="PAD.t + ih" :y2="PAD.t + ih" class="base" />
         <g v-if="hover !== null">
           <line :x1="x(hover)" :x2="x(hover)" :y1="PAD.t" :y2="PAD.t + ih" class="cross" />
           <circle :cx="x(hover)" :cy="yC(days[hover]!.cumulative)" r="4" class="cross-dot" />
         </g>
       </svg>
-      <div v-if="tip" class="tip" :style="{ left: tip.left }">
+      <div v-if="tip" class="tip" :style="{ '--tip-anchor': tip.left }">
         <strong>{{ tip.d.label }}</strong>
         <span>{{ tip.d.count }} new</span>
         <span>{{ tip.d.cumulative }} total</span>
       </div>
+      <AdminLoadingOverlay :loading="!!loading" />
     </div>
     <p class="legend">
       <span><i class="lg-bar" /> Daily</span>
       <span><i class="lg-line" /> Running total</span>
     </p>
-  </section>
+  </AdminMotion>
 </template>
 
 <style scoped>
@@ -111,9 +119,9 @@ const total = computed(() => props.days.reduce((a, d) => a + d.count, 0))
 .line-svg { display: block; width: 100%; height: auto; font-family: var(--font-readout); }
 .grid line { stroke: rgba(34, 34, 34, 0.1); stroke-dasharray: 2 4; }
 .axis text { font-size: 0.6875rem; fill: var(--pn-label); }
-.cum-label { fill: var(--color-cyan-text) !important; font-weight: 500; }
-.bar { fill: var(--pn-ink); transition: fill 100ms linear; }
-.bar.on { fill: var(--color-red-cta); }
+.cum-label { fill: var(--field-blue) !important; font-weight: 500; }
+.bar { fill: var(--pn-ink); transform-box: fill-box; transform-origin: center bottom; }
+.bar.on { fill: var(--field-blue); }
 .cum-area { fill: rgba(0, 174, 239, 0.1); }
 .cum-line { fill: none; stroke: var(--color-cyan); stroke-width: 2; }
 .base { stroke: var(--pn-ink); stroke-width: 1.5; }
@@ -122,7 +130,10 @@ const total = computed(() => props.days.reduce((a, d) => a + d.count, 0))
 .tip {
   position: absolute;
   top: 0;
-  transform: translateX(-50%);
+  left: var(--tip-anchor);
+  transform: translateX(calc(-1 * var(--tip-anchor)));
+  width: max-content;
+  max-width: 100%;
   display: grid;
   gap: 0.1rem;
   padding: 0.45rem 0.6rem;
@@ -130,12 +141,13 @@ const total = computed(() => props.days.reduce((a, d) => a + d.count, 0))
   color: #fff;
   font-family: var(--font-readout);
   font-size: 0.72rem;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 .tip strong { font-weight: 500; }
 .legend {
   display: flex;
+  flex-wrap: wrap;
   gap: 1.25rem;
   margin-top: 0.5rem;
   font-family: var(--font-readout);
@@ -145,4 +157,20 @@ const total = computed(() => props.days.reduce((a, d) => a + d.count, 0))
 .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
 .lg-bar { width: 8px; height: 10px; background: var(--pn-ink); }
 .lg-line { width: 16px; height: 2px; background: var(--color-cyan); }
+</style>
+
+<style>
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='running'] .line-panel[data-admin-intro] .bar {
+    animation: admin-daily-bar-in 440ms var(--ease-out, ease-out) backwards;
+  }
+  html[data-motion='running'] .line-panel[data-admin-intro] .cum-area {
+    animation: admin-fade-in 420ms var(--ease-out, ease-out) 140ms backwards;
+  }
+  html[data-motion='running'] .line-panel[data-admin-intro] .cum-line {
+    stroke-dasharray: 1;
+    animation: admin-line-draw 600ms var(--ease-out, ease-out) backwards;
+  }
+}
+@keyframes admin-daily-bar-in { from { transform: scaleY(0); } }
 </style>
