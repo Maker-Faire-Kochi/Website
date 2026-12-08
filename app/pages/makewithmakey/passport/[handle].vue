@@ -8,44 +8,68 @@ definePageMeta({ layout: 'form', key: route => route.path })
 const handle = encodeURIComponent(String(useRoute().params.handle))
 const cacheControl = import.meta.server ? useResponseHeader('Cache-Control') : undefined
 if (cacheControl) cacheControl.value = 'private, no-store'
-const { data: passport, error } = await useFetch<NonNullable<ReturnType<typeof publicPassport>>>(`/api/mwm/passport/${handle}`, {
+const { data: passport, error, status, refresh } = await useFetch<NonNullable<ReturnType<typeof publicPassport>>>(`/api/mwm/passport/${handle}`, {
+  lazy: true,
   credentials: 'omit',
   onResponse({ response }) {
     if (cacheControl && response.ok) cacheControl.value = response.headers.get('Cache-Control') ?? 'private, no-store'
   },
 })
-if (!passport.value) throw createError({
-  statusCode: error.value?.statusCode ?? 404,
-  statusMessage: !error.value || error.value.statusCode === 404 ? 'Passport not found' : 'Passport unavailable',
-  fatal: true,
-})
+const loading = computed(() => status.value === 'pending' || status.value === 'idle')
+const notFound = computed(() => !error.value || error.value.statusCode === 404)
+if (import.meta.server && !passport.value) {
+  setResponseStatus(error.value?.statusCode ?? 404, notFound.value ? 'Passport not found' : 'Passport unavailable')
+}
 
 const title = computed(() => passport.value ? `${passport.value.name} · Maker passport` : undefined)
 const description = computed(() => passport.value
-  ? `@${passport.value.handle} · ${passport.value.city} · ${passport.value.milestone} of 4 challenge builds accepted`
+  ? `@${passport.value.handle} · ${passport.value.city} · ${passport.value.milestone} of 4 challenge builds published`
   : undefined)
 useSeoMeta({ title, description, ogTitle: title, ogDescription: description })
-
+const book = computed(() => {
+  if (!passport.value) return {}
+  const { name, handle, passport_number, city, district, stamps, stickerWeeks, milestone, finisher, helloMaker } = passport.value
+  return {
+    name, handle, passportNumber: passport_number, stamps, stickerWeeks, milestone, finisher, helloMaker,
+    location: city === district ? city : `${city} · ${district}`,
+  }
+})
 </script>
 
 <template>
-  <div v-if="passport" class="mwm-sheet">
+  <div class="mwm-sheet">
     <header class="field field-yellow sheet-title">
       <div class="wrap">
         <MwmSprintNav />
         <div class="hbox"><h1 class="display">Maker passport</h1></div>
-        <p class="copy">{{ passport.city }}<template v-if="passport.city !== passport.district"> · {{ passport.district }}</template></p>
       </div>
     </header>
     <section class="field field-paper sheet-body" aria-label="Published passport">
-      <div class="wrap passport-body">
-        <MakerPassportBook :name="passport.name" :handle="passport.handle" :passport-number="passport.passport_number"
-          :stamps="passport.stamps" :milestone="passport.milestone" :finisher="passport.finisher" :hello-maker="passport.helloMaker" published />
+      <div class="wrap">
+        <MakerPassportBook v-if="passport || loading" v-bind="book" :loading="loading && !passport" published />
+        <div v-else class="passport-error">
+          <div role="alert">
+            <h2 class="display-2">{{ notFound ? 'Passport not found' : 'Passport unavailable' }}</h2>
+            <p>{{ notFound ? 'This passport may be private or the link may have changed.' : 'We couldn’t load this passport. Try again.' }}</p>
+          </div>
+          <button type="button" class="key key-red" @click="refresh()">Retry loading passport</button>
+        </div>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.passport-body { max-width: 46rem; }
+.mwm-sheet .wrap { max-width: 52rem; }
+.mwm-sheet .sheet-title { padding-block: clamp(1.25rem, 3vw, 2.5rem); }
+.mwm-sheet .hbox > .display { font-size: min(4rem, 9cqi); }
+.passport-error {
+  padding: clamp(1rem, 3vw, 2rem);
+  border-top: 0.1875rem solid var(--field-blue);
+  background: var(--color-white);
+  container-type: inline-size;
+}
+.passport-error .display-2 { color: var(--field-blue); font-size: min(1.625rem, 8cqi); }
+.passport-error p { margin-top: 0.625rem; }
+.passport-error .key { margin-top: 1rem; }
 </style>

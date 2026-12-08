@@ -4,14 +4,27 @@ import { adminFetch, leaveIfLocked } from '../composables/useInterestAnalytics'
 import { useAdminAuth } from '../composables/useAdminAuth'
 import { useAdminPage } from '../composables/useAdminPage'
 import type { AdminUserRow } from '~~/shared/admin/types'
+import AdminConfirm from './AdminConfirm.vue'
+import AdminCount from './AdminCount.vue'
+import AdminMotion from './AdminMotion.vue'
+import AdminLoadingOverlay from './AdminLoadingOverlay.vue'
+import AdminLoadingRows from './AdminLoadingRows.vue'
+import AdminOutcome from './AdminOutcome.vue'
+import AdminStatusChip from './AdminStatusChip.vue'
 
 const users = ref<AdminUserRow[]>([])
 const canEdit = ref(false)
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
-const busy = ref<string | null>(null)
+const actionError = ref('')
+const busy = ref<{ userId: string, organizer: boolean } | null>(null)
 const loaded = ref(false)
+const initialLoad = computed(() => !loaded.value && !error.value)
+const search = ref('')
+const filter = ref('')
+const statusFilter = ref<HTMLSelectElement | null>(null)
+const confirmation = ref<InstanceType<typeof AdminConfirm> | null>(null)
 const request = useAdminPage(useAdminAuth(), '/admin/organizers', () => {
   users.value = []
   canEdit.value = false
@@ -19,20 +32,42 @@ const request = useAdminPage(useAdminAuth(), '/admin/organizers', () => {
   loading.value = false
   error.value = ''
   notice.value = ''
+  actionError.value = ''
   busy.value = null
+  search.value = ''
+  filter.value = ''
 }, load)
 
-const pending = computed(() => users.value.filter((u) => !u.organizer).length)
+const pending = computed(() => users.value.filter((u) => accessState(u) === 'pending').length)
 const organizers = computed(() => users.value.filter((u) => u.organizer).length)
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '')
+const filtered = computed(() => {
+  const query = search.value.trim().toLowerCase()
+  return users.value.filter(u =>
+    (!filter.value || accessState(u) === filter.value)
+    && (!query || u.email.toLowerCase().includes(query) || u.name?.toLowerCase().includes(query)),
+  )
+})
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—')
+const accessLabels = { organizer: 'Organizer', removed: 'Access removed', pending: 'Pending approval' } as const
+const accessTones = { organizer: 'positive', removed: 'closed', pending: 'waiting' } as const
+
+function accessState(user: AdminUserRow): keyof typeof accessLabels {
+  if (user.organizer) return 'organizer'
+  return user.decided_at ? 'removed' : 'pending'
+}
+
+function clearFilters() {
+  search.value = ''
+  filter.value = ''
+}
 
 async function load() {
   const signal = request()
-  if (!signal) return
+  if (!signal || loading.value) return
   loading.value = true
   error.value = ''
   try {
-    const res = await adminFetch<{ canEdit: boolean, users: AdminUserRow[] }>('/api/admin/organizers')
+    const res = await adminFetch<{ canEdit: boolean, users: AdminUserRow[] }>('/api/admin/organizers', { signal })
     if (signal.aborted) return
     users.value = res.users
     canEdit.value = res.canEdit
@@ -45,132 +80,154 @@ async function load() {
   }
 }
 
-async function decide(u: AdminUserRow, organizer: boolean) {
+async function decide(u: AdminUserRow, organizer: boolean, event: MouseEvent) {
   const signal = request()
-  if (!signal || !canEdit.value) return
-  busy.value = u.clerk_user_id
+  if (!signal || !canEdit.value || busy.value || loading.value || error.value) return
+  const trigger = event.currentTarget as HTMLButtonElement
+  const cell = trigger.closest('td')
+  if (!organizer) {
+    const confirmed = await confirmation.value?.ask('Remove access',
+      `Remove organizer access for ${u.email}? They will no longer be able to open the admin dashboard.`)
+    if (!confirmed || signal.aborted) return
+  }
+  busy.value = { userId: u.clerk_user_id, organizer }
   notice.value = ''
+  actionError.value = ''
   try {
     await adminFetch('/api/admin/organizers/decide', {
       method: 'POST',
       body: { clerk_user_id: u.clerk_user_id, organizer },
     })
-    if (!signal.aborted) await load()
+    if (!signal.aborted) {
+      notice.value = organizer ? `Organizer access granted to ${u.email}.` : `Organizer access removed for ${u.email}.`
+      await load()
+    }
   } catch (e: unknown) {
     if (signal.aborted || await leaveIfLocked(e, '/admin/organizers')) return
-    if (!signal.aborted) notice.value = `Could not update ${u.email}: ${(e as Error).message}`
+    if (!signal.aborted) actionError.value = `Could not update ${u.email}: ${(e as Error).message}`
   } finally {
-    if (!signal.aborted) busy.value = null
+    if (!signal.aborted) {
+      busy.value = null
+      await nextTick()
+      if (!signal.aborted && document.activeElement === document.body) {
+        const nextAction = cell?.isConnected ? cell.querySelector('button') : null
+        const target = nextAction ?? statusFilter.value
+        target?.focus()
+      }
+    }
   }
 }
 </script>
 
 <template>
-  <div class="panel">
-    <header class="dash-head">
+  <div class="admin-page">
+    <header class="admin-mast">
       <div>
-        <p class="eyebrow">Sht 02 &middot; Access</p>
-        <h1 class="dash-title">Organizers</h1>
-        <p class="signed-in">
-          {{ canEdit ? 'You are the owner: you approve who gets in.' : 'Only the owner can approve or remove organizers.' }}
+        <h1 class="display">Organizers</h1>
+        <div v-if="loaded || initialLoad" class="admin-load-stack admin-mast-counts" :aria-busy="initialLoad">
+          <span :inert="initialLoad"><strong><AdminCount v-if="loaded" :value="organizers" motion-key="with-access" /></strong> with access
+            · <strong><AdminCount v-if="loaded" :value="pending" motion-key="pending-approval" /></strong> pending approval</span>
+          <AdminLoadingOverlay :loading="initialLoad">
+            <span class="admin-count-placeholder"><LoadingSkeleton :width="6" /><LoadingSkeleton :width="7" /></span>
+          </AdminLoadingOverlay>
+        </div>
+        <p v-if="loaded || initialLoad" class="admin-count">
+          <LoadingSkeleton v-if="initialLoad" :width="18" :height="1.3125" />
+          <template v-else>{{ canEdit ? 'Approve access requests or remove organizer access.' : 'Only the site owner can approve or remove organizers.' }}</template>
         </p>
       </div>
-      <div class="dash-actions">
-        <button type="button" class="key" :disabled="loading" @click="load">Refresh</button>
+      <div class="admin-actions">
+        <button type="button" class="key request-key" :disabled="initialLoad || loading || !!busy" :aria-busy="loading" @click="load">Refresh</button>
       </div>
     </header>
 
-    <div v-if="loading && !loaded" class="state" role="status">
-      <span class="state-bar" aria-hidden="true" />
-      Loading accounts
+    <p class="visually-hidden" role="status">{{ initialLoad ? 'Loading organizer accounts…' : loading ? 'Refreshing accounts…' : '' }}</p>
+    <div v-if="error" class="admin-state" data-tone="attention">
+      <p role="alert">{{ error }}</p>
+      <button type="button" class="key key-red" :disabled="loading || !!busy" @click="load">Retry loading accounts</button>
     </div>
-    <p v-else-if="error" class="state err" role="alert">{{ error }}</p>
+    <AdminOutcome :message="actionError" error />
+    <AdminOutcome :message="notice" />
 
-    <template v-else-if="loaded">
-      <p v-if="notice" class="state err notice" role="alert">{{ notice }}</p>
-      <p class="count-line">{{ organizers }} organizers &middot; {{ pending }} waiting</p>
-      <div class="table-wrap">
-        <table>
+    <div v-if="loaded || initialLoad" class="organizer-results" :aria-busy="initialLoad">
+      <div class="admin-filters" role="group" aria-label="Filter accounts">
+        <label class="admin-field">Search
+          <input v-model="search" class="admin-input" type="search" placeholder="Name or email" />
+        </label>
+        <label class="admin-field">Access
+          <select ref="statusFilter" v-model="filter" class="admin-input">
+            <option value="">All accounts</option>
+            <option value="pending">Pending approval</option>
+            <option value="organizer">Has access</option>
+            <option value="removed">Access removed</option>
+          </select>
+        </label>
+      </div>
+      <LoadingSkeleton v-if="initialLoad" :width="8" />
+      <p v-else class="admin-count" role="status">{{ filtered.length }} of {{ users.length }} accounts</p>
+      <p v-if="initialLoad || filtered.length" class="admin-count admin-table-hint">Scroll the table to see all columns.</p>
+      <div v-if="initialLoad || filtered.length" class="admin-table-wrap" :aria-busy="initialLoad" role="region" aria-label="Organizer accounts table" :tabindex="initialLoad ? undefined : 0">
+        <table class="admin-table">
           <thead>
-            <tr><th>Email</th><th>Name</th><th>Requested</th><th>Organizer</th><th>Decided</th><th v-if="canEdit"><span class="visually-hidden">Action</span></th></tr>
+            <tr>
+              <th scope="col">Account</th><th scope="col">Access</th><th v-if="canEdit" scope="col">Action</th>
+              <th scope="col">Requested</th><th scope="col">Decision recorded</th>
+            </tr>
           </thead>
-          <tbody>
-            <tr v-for="u in users" :key="u.clerk_user_id" :class="{ waiting: !u.organizer }">
-              <td><a :href="`mailto:${u.email}`">{{ u.email }}</a></td>
-              <td>{{ u.name }}</td>
-              <td class="mono">{{ when(u.requested_at) }}</td>
-              <td>{{ u.owner ? 'Yes · owner' : u.organizer ? 'Yes' : 'No' }}</td>
-              <td class="mono">{{ u.decided_by ? `${when(u.decided_at)} · ${u.decided_by}` : '' }}</td>
-              <td v-if="canEdit" class="nowrap">
+          <Transition name="admin-table-load">
+            <AdminLoadingRows v-if="initialLoad" :columns="4" />
+          </Transition>
+          <AdminMotion v-if="!initialLoad" as="tbody" motion-key="organizer-rows">
+            <tr v-for="u in filtered" :key="u.clerk_user_id">
+              <th scope="row">
+                <span v-if="u.name" class="account-name">{{ u.name }}</span>
+                <a :href="`mailto:${u.email}`">{{ u.email }}</a>
+              </th>
+              <td>
+                <AdminStatusChip :label="u.owner ? 'Owner' : accessLabels[accessState(u)]" :tone="accessTones[accessState(u)]" />
+              </td>
+              <td v-if="canEdit">
                 <template v-if="!u.owner">
                   <button
                     v-if="!u.organizer"
                     type="button"
-                    class="key key-red key-sm"
-                    :disabled="busy === u.clerk_user_id"
-                    @click="decide(u, true)"
-                  >Make organizer</button>
+                    class="key key-red request-key"
+                    :aria-busy="busy?.userId === u.clerk_user_id && busy.organizer"
+                    :aria-label="`Approve organizer access for ${u.email}`"
+                    :disabled="!!busy || loading || !!error"
+                    @click="decide(u, true, $event)"
+                  >Approve access</button>
                   <button
                     v-else
                     type="button"
-                    class="key key-sm"
-                    :disabled="busy === u.clerk_user_id"
-                    @click="decide(u, false)"
-                  >Remove</button>
+                    class="key request-key"
+                    :aria-busy="busy?.userId === u.clerk_user_id && !busy.organizer"
+                    :aria-label="`Remove organizer access for ${u.email}`"
+                    aria-haspopup="dialog"
+                    :disabled="!!busy || loading || !!error"
+                    @click="decide(u, false, $event)"
+                  >Remove access</button>
                 </template>
+                <span v-else>—</span>
               </td>
+              <td>{{ when(u.requested_at) }}</td>
+              <td>{{ u.decided_by ? `${when(u.decided_at)} · ${u.decided_by}` : '—' }}</td>
             </tr>
-          </tbody>
+          </AdminMotion>
         </table>
-        <p v-if="!users.length" class="empty">Nobody has signed in yet.</p>
       </div>
-    </template>
+      <div v-else class="admin-state admin-table-empty">
+        <p>{{ users.length ? 'No accounts match your search and filters.' : 'No organizer accounts or access requests yet.' }}</p>
+        <button v-if="users.length" type="button" class="key" @click="clearFilters">Clear filters</button>
+      </div>
+    </div>
+    <AdminConfirm ref="confirmation" />
   </div>
 </template>
 
 <style scoped>
-/* Mirrors AdminMwm.vue's tokens and conventions. */
-.panel { max-width: 90rem; margin: 0 auto; font-family: var(--font-readout); }
-.dash-head {
-  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-  gap: 1.5rem; padding-bottom: 1.5rem; margin-bottom: 1.5rem; border-bottom: 2px solid var(--pn-ink);
-}
-.eyebrow { margin: 0 0 0.5rem; font-size: 0.72rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pn-label); }
-.dash-title {
-  margin: 0; font-family: var(--font-panel); font-weight: 400; font-size: clamp(2.5rem, 6vw, 4.5rem);
-  line-height: var(--lh-display); text-transform: uppercase; color: var(--pn-ink);
-}
-.signed-in { margin: 0.9rem 0 0; font-size: 0.78rem; color: var(--pn-label); }
-.dash-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.dash-actions .key { min-height: 42px; padding: 0.8rem 1rem 0.7rem; font-size: 0.75rem; }
-.state { position: relative; margin: 2rem 0; padding-top: 1rem; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pn-label); }
-.state-bar {
-  position: absolute; top: 0; left: 0; width: 100%; height: 3px;
-  background: linear-gradient(90deg, transparent, var(--color-cyan), transparent);
-  background-size: 40% 100%; background-repeat: no-repeat; animation: scan 1.1s linear infinite;
-}
-@keyframes scan { from { background-position: -40% 0; } to { background-position: 140% 0; } }
-.state.err { color: var(--color-red-cta); }
-.notice { margin: 0 0 1rem; padding-top: 0; text-transform: none; letter-spacing: 0; }
-.count-line { margin: 0 0 0.75rem; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pn-label); }
-.table-wrap {
-  background: var(--pn-enamel); border: 1px solid var(--pn-ink);
-  box-shadow: 0 1px 2px rgba(34, 34, 34, 0.06), 0 10px 28px rgba(34, 34, 34, 0.08); overflow: auto;
-}
-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
-th, td { text-align: left; padding: 0.7rem 0.85rem; border-bottom: 1px solid rgba(34, 34, 34, 0.12); vertical-align: middle; }
-th {
-  font-size: 0.66rem; font-weight: 500; letter-spacing: 0.08em;
-  text-transform: uppercase; color: var(--pn-label); background: var(--pn-enamel); border-bottom: 1px solid var(--pn-ink);
-}
-/* Waiting for approval: the red rule marks the rows that need a decision. */
-tr.waiting td:first-child { box-shadow: inset 3px 0 0 var(--color-red-cta); }
-.mono { white-space: nowrap; color: var(--pn-label); }
-.nowrap { white-space: nowrap; }
-.key-sm { min-height: 32px; padding: 0.4rem 0.7rem 0.35rem; font-size: 0.68rem; }
-.empty { padding: 1rem; color: var(--pn-label); margin: 0; }
-a { color: var(--color-red-cta); }
-@media (prefers-reduced-motion: reduce) {
-  .state-bar { animation: none; }
-}
+.organizer-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.admin-table th[scope="row"] { min-width: 9rem; width: 30%; }
+.admin-table th[scope="row"] a { font-weight: 400; }
+.account-name { display: block; }
 </style>

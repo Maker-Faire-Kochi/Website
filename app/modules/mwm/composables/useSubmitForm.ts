@@ -7,6 +7,8 @@ import { useMwmAccount, type MwmEntry } from './useMwmAccount'
 import { setMwmMood } from './useMwmMood'
 import { useProofUpload } from './useProofUpload'
 
+type InviteReply = 'accept' | 'decline'
+
 const emptyEntry = (entry?: MwmEntry, checklist: EntryChecklist = []) => ({
   week: (entry?.week ?? null) as WeekId | null,
   build_type: (entry?.build_type ?? '') as BuildType | '',
@@ -39,13 +41,14 @@ export function useSubmitForm() {
   const bom = ref('')
   const inviteHandles = ref(['', '', ''])
   const revokeHandles = ref<string[]>([])
-  const submitting = ref(false)
+  const submitting = ref<'build' | 'edit' | 'invitations' | null>(null)
   const editing = shallowRef<MwmEntry | null>(null)
   const errors = ref<string[]>([])
+  const showValidation = ref(false)
   const conflict = ref(false)
   const notice = ref('')
   const inviteErrors = ref<string[]>([])
-  const inviteBusy = ref(false)
+  const inviteRequest = shallowRef<{ entryId: string, action: InviteReply } | null>(null)
   const removeProof = ref(false)
   const upload = useProofUpload(() => form.week, () => editing.value?.id)
 
@@ -60,6 +63,36 @@ export function useSubmitForm() {
     member.state === 'confirmed' || member.state === 'invited').length ?? 1) + revokeHandles.value.length)
   const invitesToSend = computed(() => inviteHandles.value.slice(0, inviteSlots.value).map((handle) => handle.trim()).filter(Boolean))
   const rosterChanged = computed(() => invitesToSend.value.length > 0 || revokeHandles.value.length > 0)
+  const weekAvailable = computed(() => choices.value.some(({ id }) => id === form.week))
+  const videoPending = computed(() => !!upload.file.value && !upload.attachment.value)
+
+  const entryBody = computed(() => {
+    const { week, ...fields } = form
+    const b = bom.value.replace(/[₹,\s]/g, '')
+    const checklist: EntryChecklist = [...form.checklist]
+    if (hasHardware.value) for (const { id } of HARDWARE_CHECKLIST) {
+      const { state, reason } = hardware[id]
+      if (state) checklist.push(state === 'included' ? { id, state } : { id, state, reason })
+    }
+    return {
+      ...fields, week: week ?? undefined, checklist, build_type: fields.build_type || undefined,
+      bom_cost_inr: /^\d+$/.test(b) ? Number(b) : Number.NaN,
+      proof_video_key: upload.attachment.value?.key ?? (removeProof.value ? null : editing.value?.proof_video_key ?? null),
+      public_listing_consent: account.value?.participant?.under18 !== 1 && fields.public_listing_consent,
+      invite_handles: invitesToSend.value,
+      ...(upload.attachment.value?.draftId ? { draftId: upload.attachment.value.draftId } : {}),
+    } satisfies Partial<EntryCreateInput>
+  })
+
+  const validationErrors = computed(() => {
+    // Check draft fields against the shared rules. The server clock still gates the write.
+    const check = validateEntry(entryBody.value, new Date(FINAL_DEADLINE.getTime() - 1))
+    const issues = check.ok ? [] : check.errors
+    const weekError = 'Choose an open challenge week'
+    if (!weekAvailable.value && !issues.includes(weekError)) issues.push(weekError)
+    if (videoPending.value) issues.push('Upload the selected video or remove it before submitting.')
+    return issues
+  })
 
   function reset(entry?: MwmEntry) {
     upload.choose(null)
@@ -72,6 +105,7 @@ export function useSubmitForm() {
     revokeHandles.value = []
     removeProof.value = false
     errors.value = []
+    showValidation.value = false
     conflict.value = false
   }
 
@@ -81,10 +115,10 @@ export function useSubmitForm() {
     inviteErrors.value = []
   })
 
-  async function respond(id: string, action: 'accept' | 'decline') {
-    if (inviteBusy.value) return
+  async function respond(id: string, action: InviteReply) {
+    if (inviteRequest.value) return
     const participantId = account.value?.participant?.id
-    inviteBusy.value = true
+    inviteRequest.value = { entryId: id, action }
     inviteErrors.value = []
     try {
       await $fetch(`/api/mwm/invite/${encodeURIComponent(id)}`, {
@@ -98,7 +132,7 @@ export function useSubmitForm() {
       inviteErrors.value = errorList(error, 'Could not update the invite. Try again.')
       setMwmMood('oops')
     } finally {
-      inviteBusy.value = false
+      inviteRequest.value = null
     }
   }
 
@@ -116,44 +150,22 @@ export function useSubmitForm() {
     const current = editing.value
     if (rosterOnly && (!current || !rosterChanged.value)) return
     const participantId = account.value?.participant?.id
-    const attachment = upload.attachment.value
-    const videoPending = upload.file.value && !attachment
-    const { week, ...fields } = form
-    if (week === null || !choices.value.some(({ id }) => id === week) || (videoPending && !rosterOnly)) {
-      errors.value = [videoPending ? 'Upload the selected video or remove it before submitting.' : 'Choose an open challenge week.']
+    const week = form.week
+    if (!rosterOnly) showValidation.value = true
+    if (rosterOnly ? !weekAvailable.value : validationErrors.value.length > 0) {
+      if (rosterOnly) errors.value = ['Choose an open challenge week.']
       setMwmMood('oops')
       return
     }
 
-    const b = bom.value.replace(/[₹,\s]/g, '')
-    const checklist: EntryChecklist = [...form.checklist]
-    if (hasHardware.value) for (const { id } of HARDWARE_CHECKLIST) {
-      const { state, reason } = hardware[id]
-      if (state) checklist.push(state === 'included' ? { id, state } : { id, state, reason })
-    }
-    const body: Partial<EntryCreateInput> = {
-      ...fields, week, checklist, build_type: fields.build_type || undefined, bom_cost_inr: /^\d+$/.test(b) ? Number(b) : Number.NaN,
-      proof_video_key: attachment?.key ?? (removeProof.value ? null : current?.proof_video_key ?? null),
-      public_listing_consent: account.value?.participant?.under18 !== 1 && fields.public_listing_consent,
-      invite_handles: invitesToSend.value,
-      ...(attachment?.draftId ? { draftId: attachment.draftId } : {}),
-    }
-    // Client validation only checks the fields. The server clock gates the write.
-    const check = rosterOnly ? null : validateEntry(body, new Date(FINAL_DEADLINE.getTime() - 1))
-    if (check && !check.ok) {
-      errors.value = check.errors
-      setMwmMood('oops')
-      return
-    }
-
-    submitting.value = true
+    submitting.value = rosterOnly ? 'invitations' : current ? 'edit' : 'build'
     try {
       const base = '/api/mwm/entry'
       const changes = current ? { revision: current.revision, revoke_handles: revokeHandles.value } : {}
       const res = await $fetch<{ ok: true, id?: string, revision?: number, onTime?: boolean }>(
         current ? `${base}/${encodeURIComponent(current.id)}` : base,
         { method: 'POST', credentials: 'same-origin',
-          body: rosterOnly ? { ...changes, invite_handles: invitesToSend.value } : { ...body, ...changes } },
+          body: rosterOnly ? { ...changes, invite_handles: invitesToSend.value } : { ...entryBody.value, ...changes } },
       )
       if (account.value?.participant?.id !== participantId) return
       if (rosterOnly) {
@@ -187,12 +199,13 @@ export function useSubmitForm() {
       errors.value = conflict.value ? ['This entry changed. Refresh and try again.'] : errorList(error)
       setMwmMood('oops')
     } finally {
-      submitting.value = false
+      submitting.value = null
     }
   }
 
   return {
-    form, bom, inviteHandles, revokeHandles, pending, inviteSlots, submitting, editing, entries, choices, errors, conflict, notice,
-    inviteBusy, inviteErrors, removeProof, upload, hardware, hasHardware, rosterChanged, reset, respond, refreshEdit, submit,
+    form, bom, inviteHandles, invitesToSend, revokeHandles, pending, inviteSlots, submitting, editing, entries, choices,
+    errors, showValidation, validationErrors, conflict, notice,
+    inviteRequest, inviteErrors, removeProof, upload, hardware, hasHardware, rosterChanged, reset, respond, refreshEdit, submit,
   }
 }

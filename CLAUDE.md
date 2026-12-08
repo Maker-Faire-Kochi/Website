@@ -365,14 +365,29 @@ in `app/composables/useCountdown.ts`.
   `server/middleware/csp.ts`. Check production-build `[csp-report]` logs from `/api/csp-report` and
   exercise sign-in, R2 and normal site pages before switching the header to `Content-Security-Policy`
   there. A document keeps its CSP through client navigation.
-- **Landing vs guide (2026-12).** `/makewithmakey` is a focused landing (`MwmPage.vue`): Hero, How (the 4
-  step tiles only), Challenges (summary + always-visible "Full brief" link; only the long brief folds in
-  `ReadMore`), Timeline, Rewards (the ladder only), Passport + Map side by side, Build days, Join, Closing
-  (which carries the Interest/Volunteer links). Reference material lives on `/makewithmakey/guide`, all
-  visible and searchable: `MwmDocument` (#document), `MwmGuideJudging` (#judging: awards, rubric, claim
-  note, `mwm-rewards` scene), `MwmRules`, `MwmGuidelines`, `MwmGuideWeek` (#week, #hacktoberfest). Old
-  `/makewithmakey#document|#rules|#guidelines|#judging` links are redirected on mount. Keep requirements
-  out of folds. ~13 screens at 390x844 (was 27.8), 9.7 at 1440x900.
+- **Landing vs guide (2026-12).** `/makewithmakey` (`MwmPage.vue`) goes Hero (yellow), How (paper),
+  Timeline (blue), Challenges (paper), Your passport (yellow), Where (paper), Join (blue). The
+  challenge cards link to `/makewithmakey/challenges/[week]` for the full brief. Your passport pairs a
+  sample card with the rewards ladder. Where pairs the two build-day cities with the schedule and links
+  to the maker map. Join includes the Faire dates and Interest/Volunteer links. Reference material
+  stays visible and searchable on `/makewithmakey/guide`: `MwmDocument` (#document), `MwmGuideJudging`
+  (#judging: awards, rubric, claim note, `mwm-rewards` scene), `MwmRules`, `MwmGuidelines`, `MwmGuideWeek`
+  (#week, #hacktoberfest). Old `/makewithmakey#document|#rules|#guidelines|#judging` links redirect on mount.
+  Keep requirements out of folds. Target heights with every brief released are 10,972px at 390x844 and
+  8,100px at 1440x900.
+- **Register and submit are focused task pages (2026-12).** No `MwmSprintNav` on them (a quiet
+  "← Make with Makey" back link instead) and no header Sign in (`onSignInPage` in `layouts/form.vue`):
+  the page IS the sign-in. `MwmSteps` turns into one compact row of numbered segments under 36rem
+  (container query) with "Step n of N · label" once; the labels stay for screen readers. The current
+  tile is `isolation: isolate` so its solid `::before` fill paints over its lighter ground.
+- **Motion and loading (2026-12).** `useReveal(root, { selector, stagger })` (`app/composables/useReveal.ts`)
+  is the homepage scroll-reveal pattern made reusable: hidden only after JS, only below the fold,
+  staggered by `--reveal-i`, everything final under Pause/reduced motion. Never reveal a scene slot.
+  `<LoadingSkeleton shape="line|block|card|row|circle">` (aria-hidden; the region carries `aria-busy`
+  and a visually-hidden `role="status"`) reserves the loaded size, so data cross-fades in without a
+  jump. `ClerkLoadingCard` (`useClerkLazy.ts`) frames Clerk's SignIn/SignUp with a skeleton until the
+  card paints, with a Retry after 20 s. `<NuxtLoadingIndicator>` in `app.vue` is the 3px route bar.
+  Request keys keep their label and show a spinner, disabled with `aria-busy`.
 - **Sprint chrome on phones.** At <= 640px, or a short touch screen (`(max-height: 520px) and (pointer:
   coarse)`), the account `SheetBar` is ONE 56px row (logo + account actions; program name and
   Interest/Volunteer hidden). `SheetBar` measures itself (ResizeObserver) into `--sheet-bar-h` on the
