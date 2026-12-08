@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Amphora, Anchor, Bot, CircuitBoard, CookingPot, Cuboid, Guitar, Hammer, Palette, Spool, Sprout, Telescope, ToyBrick, Wrench } from '@lucide/vue'
+import { Amphora, Anchor, Bot, ChevronLeft, ChevronRight, CircuitBoard, CookingPot, Cuboid, Guitar, Hammer, Palette, Spool, Sprout, Telescope, ToyBrick, Wrench } from '@lucide/vue'
 
 /**
  * Where are the makers: a walk down the faire's aisle. The section pins for
@@ -77,6 +77,7 @@ function layout() {
   pinned.value = distance > 0 && fits && motion.value !== 'reduced' && !phone.value
   height.value = pinned.value ? `${window.innerHeight + distance}px` : undefined
   update()
+  if (phone.value) onRowScroll()
 }
 
 function update() {
@@ -121,8 +122,22 @@ function onRowScroll() {
   const first = r?.querySelector<HTMLElement>('.stall')
   if (!r || !first) return
   const pitch = first.offsetWidth + (Number.parseFloat(getComputedStyle(r).columnGap) || 0)
-  at.value = Math.min(domains.length, Math.round(r.scrollLeft / Math.max(1, pitch)) + 1)
-  progress.value = Math.min(1, Math.max(0, r.scrollLeft / Math.max(1, r.scrollWidth - r.clientWidth)))
+  const max = r.scrollWidth - r.clientWidth
+  at.value = max > 0 && r.scrollLeft >= max - 1
+    ? domains.length
+    : Math.min(domains.length, Math.max(1, Math.round(r.scrollLeft / Math.max(1, pitch)) + 1))
+  progress.value = Math.min(1, Math.max(0, r.scrollLeft / Math.max(1, max)))
+}
+
+function moveStall(direction: -1 | 1) {
+  const r = row.value
+  const next = at.value - 1 + direction
+  if (!r || next < 0 || next >= domains.length) return
+  const stalls = r.querySelectorAll<HTMLElement>('.stall')
+  const first = stalls[0]
+  const target = stalls[next]
+  if (!first || !target) return
+  r.scrollTo({ left: target.offsetLeft - first.offsetLeft, behavior: motion.value === 'running' ? 'smooth' : 'instant' })
 }
 
 let mq: MediaQueryList | null = null
@@ -184,10 +199,11 @@ onUnmounted(() => {
               Technology is one part of making. Projects in wood, thread, clay, coir
               and food are equally welcome.
             </p>
+            <p class="aisle-hint">Swipe to explore {{ domains.length }} maker domains.</p>
           </div>
 
           <!-- A set of disciplines, not a menu: only the stalls drawn on this page link anywhere. -->
-          <ol ref="row" class="stalls" aria-label="Domains" @scroll.passive="onRowScroll">
+          <ol id="domain-stalls" ref="row" class="stalls" aria-label="Domains" @scroll.passive="onRowScroll">
             <li v-for="(s, i) in domains" :key="s.name" class="stall" :class="`tone-${TONES[i % TONES.length]}`">
               <div class="stall-board">
                 <span class="stall-n" aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</span>
@@ -203,9 +219,18 @@ onUnmounted(() => {
           </ol>
         </div>
 
-        <div v-if="pinned || phone" class="aisle-meter" aria-hidden="true">
+        <div v-if="pinned || phone" class="aisle-meter" :aria-hidden="phone ? undefined : true">
           <span class="meter-count">Domain {{ String(at).padStart(2, '0') }} / {{ domains.length }}</span>
-          <span class="meter-track"><span class="meter-fill" :style="{ transform: `scaleX(${progress})` }" /></span>
+          <span class="meter-track" aria-hidden="true"><span class="meter-fill" :style="{ transform: `scaleX(${progress})` }" /></span>
+          <div v-if="phone" class="aisle-buttons" role="group" aria-label="Browse maker domains">
+            <button type="button" aria-label="Previous domain" aria-controls="domain-stalls" :aria-disabled="at === 1" @click="moveStall(-1)">
+              <ChevronLeft :size="20" aria-hidden="true" />
+            </button>
+            <button type="button" aria-label="Next domain" aria-controls="domain-stalls" :aria-disabled="at === domains.length" @click="moveStall(1)">
+              <ChevronRight :size="20" aria-hidden="true" />
+            </button>
+          </div>
+          <span v-if="phone" class="visually-hidden" role="status">{{ domains[at - 1]?.name }}</span>
         </div>
       </div>
     </div>
@@ -260,6 +285,8 @@ onUnmounted(() => {
 .aisle-note {
   margin-top: 1rem;
 }
+
+.aisle-hint { display: none; }
 
 .stalls {
   display: flex;
@@ -435,10 +462,21 @@ onUnmounted(() => {
     padding: 0 1.25rem;
   }
 
+  .aisle-hint {
+    display: block;
+    margin: 1.25rem 0 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--field-blue);
+  }
+
   .stalls {
+    --stall-width: min(78vw, 20rem);
     gap: 1rem;
-    margin-top: 2rem;
+    margin-top: 0.75rem;
     padding: 0 1.25rem 6px;
+    /* The last stall can reach the same snap line, including on wide landscape phones. */
+    padding-inline-end: max(1.25rem, calc(100% - 1.25rem - var(--stall-width)));
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: 1.25rem;
@@ -447,7 +485,7 @@ onUnmounted(() => {
 
   .stall {
     flex: none;
-    width: min(78vw, 20rem);
+    width: var(--stall-width);
     min-height: 0;
     scroll-snap-align: start;
   }
@@ -465,7 +503,30 @@ onUnmounted(() => {
 
   .aisle-meter {
     position: static;
-    margin: 1.25rem 1.25rem 0;
+    gap: 0.75rem;
+    margin: 0.75rem 1.25rem 0;
+  }
+
+  .aisle-buttons {
+    display: flex;
+    gap: 0.375rem;
+  }
+
+  .aisle-buttons button {
+    display: grid;
+    place-items: center;
+    width: max(44px, 2.75rem);
+    height: max(44px, 2.75rem);
+    padding: 0;
+    border: 1px solid currentColor;
+    background: transparent;
+    color: var(--field-blue);
+    cursor: pointer;
+  }
+
+  .aisle-buttons button[aria-disabled='true'] {
+    color: var(--pn-label);
+    cursor: default;
   }
 }
 </style>

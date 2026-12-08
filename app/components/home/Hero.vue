@@ -475,4 +475,146 @@ const { onLogoClick } = useEasterEggs((egg) => {
     justify-content: flex-start;
   }
 }
+
+/* Keep the event details and actions together before the playground on phones. */
+@media (max-width: 740px), (max-height: 500px) and (pointer: coarse) {
+  .hero-copy {
+    order: 1;
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 1rem var(--hero-gutter) 0;
+  }
+
+  .hero-copy > * {
+    order: 0;
+    margin-inline: 0;
+  }
+
+  .hero-logo {
+    align-self: flex-start;
+    margin-top: 0;
+  }
+
+  .hero-logo img {
+    width: min(12.25rem, 56vw);
+  }
+
+  .hero-title {
+    margin-top: 1.125rem;
+    font-size: clamp(1.7rem, 8.75vw, 3.25rem);
+  }
+
+  .hero-claim {
+    margin-top: 0.7rem;
+    font-size: clamp(1rem, 4.5vw, 1.25rem);
+  }
+
+  .hero-def {
+    max-width: 55ch;
+    margin-top: 0.55rem;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+
+  .hero-facts {
+    display: grid;
+    gap: 0;
+    margin-top: 1rem;
+    padding: 0;
+    border: 1px solid var(--field-blue);
+    border-top-width: 2px;
+    background: rgb(255 255 255 / 27%);
+  }
+
+  .fact {
+    display: grid;
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.55rem 0.7rem;
+  }
+
+  .fact + .fact {
+    border-top: 1px solid rgb(43 25 217 / 24%);
+  }
+
+  .fact dt {
+    font-size: 0.6875rem;
+  }
+
+  .fact dd {
+    margin: 0;
+    font-size: clamp(0.8rem, 3.5vw, 1rem);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .fact a {
+    text-decoration-thickness: 1px;
+  }
+
+  .hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.85rem;
+  }
+
+  .hero-actions .key {
+    min-height: 3rem;
+    padding-inline: 0.5rem;
+    text-align: center;
+  }
+
+  .hero-stage {
+    height: clamp(13rem, 72vw, 21rem);
+    min-height: 0;
+    margin-top: 0.65rem;
+  }
+}
+
+@media (min-width: 600px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .hero-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas:
+      'logo details'
+      'title details'
+      'claim actions'
+      'description actions';
+    column-gap: 1.25rem;
+    align-items: start;
+  }
+
+  .hero-logo { grid-area: logo; }
+
+  .hero-title {
+    grid-area: title;
+    font-size: clamp(1.7rem, 4.2vw, 2.4rem);
+  }
+
+  .hero-claim { grid-area: claim; }
+  .hero-def { grid-area: description; }
+
+  .hero-facts {
+    grid-area: details;
+    margin-top: 0;
+  }
+
+  .hero-actions { grid-area: actions; }
+}
+
+/* The headline can settle into place without disappearing while motion prepares. */
+@media (prefers-reduced-motion: no-preference) and (max-width: 740px),
+  (prefers-reduced-motion: no-preference) and (max-height: 500px) and (pointer: coarse) {
+  html:not([data-motion-start='paused']) .hero-title :deep(.split-char) {
+    animation-name: hero-phone-settle;
+  }
+}
+
+@keyframes hero-phone-settle {
+  from { transform: translateY(0.12em); }
+  to { transform: translateY(0); }
+}
 </style>

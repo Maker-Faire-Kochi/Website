@@ -36,7 +36,7 @@ const SCENES = {
   machines: { ...CHAPTER, phoneFocus: '0 1 0 0.59' },
   // The 404's Makey sits in a fixed SQUARE slot, so one square render is exactly what the live canvas frames at any size.
   makey404: SQUARE,
-  'mwm-hero': { desktop: 12 / 5, focus: '', phone: 5 / 4, phoneFocus: '' },
+  'mwm-hero': { desktop: 5 / 4, focus: '', phone: 5 / 4, phoneFocus: '' },
   'mwm-timeline': SQUARE,
   'mwm-rules': SQUARE,
   'mwm-rewards': SQUARE,
@@ -73,23 +73,6 @@ async function heroKeepOut(vw, vh) {
   return rects.map(r => [r.x0, r.x1, r.y0, r.y1].map(v => v.toFixed(4)).join(',')).join(';')
 }
 
-/** Read the same measured blocks as MwmHero; the lab applies these before framing. */
-async function mwmKeepOut(vw, vh) {
-  const page = await browser.newPage({ viewport: { width: vw, height: vh } })
-  await page.goto(`${base}/makewithmakey`, { waitUntil: 'networkidle' })
-  await page.evaluate(() => document.fonts.ready)
-  const rects = await page.evaluate(() => {
-    const field = document.querySelector('.mwm-playfield')
-    const stage = field.querySelector('.mwm-hero-scene').getBoundingClientRect()
-    return [...field.querySelectorAll('[data-mwm-keep-out]')].map(el => el.getBoundingClientRect())
-      .filter(r => r.left < stage.right && r.right > stage.left && r.top < stage.bottom && r.bottom > stage.top)
-      .map(r => [(r.left - stage.left) / stage.width, (r.right - stage.left) / stage.width,
-        (r.top - stage.top) / stage.height, (r.bottom - stage.top) / stage.height].join(',')).join(';')
-  })
-  await page.close()
-  return rects
-}
-
 for (const name of names) {
   const scene = SCENES[name]
   if (!scene) throw new Error(`unknown scene ${name}`)
@@ -101,12 +84,11 @@ for (const name of names) {
     // The hero's robots keep out of the words: read the live homepage's
     // keep-out rects at this screen size and hand them to the lab.
     const keepout = name === 'hero' && !phone ? await heroKeepOut(vw, vh) : ''
-    const mwm = name === 'mwm-hero' && !phone ? await mwmKeepOut(vw, vh) : ''
     for (const week of scene.weeks ?? [undefined]) {
       const outputName = week === undefined || week === 1 ? name : `${name}-w${week}`
       // The phone poster is laid out at a phone's width and rendered sharp at 768.
       const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: phone ? w / vw : 1 })
-      await page.goto(`${base}/lab/${name}?poster=1${focus ? `&focus=${encodeURIComponent(focus)}` : ''}${keepout ? `&keepout=${encodeURIComponent(keepout)}` : ''}${mwm ? `&mwmKeepout=${encodeURIComponent(mwm)}` : ''}${week === undefined ? '' : `&week=${week}`}`, { waitUntil: 'networkidle' })
+      await page.goto(`${base}/lab/${name}?poster=1${focus ? `&focus=${encodeURIComponent(focus)}` : ''}${keepout ? `&keepout=${encodeURIComponent(keepout)}` : ''}${week === undefined ? '' : `&week=${week}`}`, { waitUntil: 'networkidle' })
       await page.waitForFunction(() => window.__posterReady === true, null, { timeout: 60000 })
       const png = await page.screenshot({ omitBackground: true })
       await page.close()

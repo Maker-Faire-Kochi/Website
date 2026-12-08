@@ -5,6 +5,8 @@ import { isMwmPath } from '~/utils/mwmPath'
 const route = useRoute()
 const mwm = isMwmPath(route.path) ? provideMwmAccount() : null
 const accountChecked = ref(false)
+const onSprintLanding = computed(() => /^\/makewithmakey\/?$/.test(route.path))
+const showAccountSkeleton = computed(() => !onSprintLanding.value && !accountChecked.value)
 // Register and submit ARE the sign-in: a second Sign in in the header only repeats it.
 const onSignInPage = computed(() => /^\/makewithmakey\/(register|submit)\/?$/.test(route.path))
 if (mwm) {
@@ -52,9 +54,9 @@ const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1]
     >
       <template v-if="mwm?.enabled.value" #account>
         <div class="account-strip">
-          <p class="visually-hidden" role="status">{{ accountChecked ? '' : 'Loading your account…' }}</p>
-          <nav class="account-links" aria-label="Make with Makey account" :aria-busy="!accountChecked">
-            <LoadingSkeleton v-if="!accountChecked" :width="7" :height="0.875" />
+          <p class="visually-hidden" role="status">{{ showAccountSkeleton ? 'Loading your account…' : '' }}</p>
+          <nav class="account-links" aria-label="Make with Makey account" :aria-busy="showAccountSkeleton">
+            <LoadingSkeleton v-if="showAccountSkeleton" :width="7" :height="0.875" />
             <template v-else-if="mwm.account.value">
               <span class="account-name">{{ firstName }}</span>
               <span class="account-greeting-divider" aria-hidden="true">·</span>
