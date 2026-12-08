@@ -1,9 +1,7 @@
 <script setup lang="ts">
 /**
  * /makewithmakey: the online build sprint before Maker Faire Kochi. Every fact
- * comes from the shared schedule, the challenge feed or EVENT. The
- * fields alternate like the homepage: yellow, then blue, with paper and ink
- * between them.
+ * comes from the shared schedule, the challenge feed or EVENT.
  */
 import { provideSprintClock } from '../composables/useSprintClock'
 import MwmHero from './MwmHero.vue'
@@ -13,11 +11,11 @@ import MwmChallenges from './MwmChallenges.vue'
 import MwmRewards from './MwmRewards.vue'
 import MwmBuildDays from './MwmBuildDays.vue'
 import MwmJoin from './MwmJoin.vue'
-import MwmClosing from './MwmClosing.vue'
-import MwmMapPreview from './MwmMapPreview.vue'
-import MwmPassportPreview from './MwmPassportPreview.vue'
 
 provideSprintClock()
+
+const landing = ref<HTMLElement | null>(null)
+useReveal(landing)
 
 // These sections moved to the guide: old links (first load or a later hash change) follow them.
 const route = useRoute()
@@ -34,23 +32,22 @@ watch(() => route.hash, toGuide)
 </script>
 
 <template>
-  <div class="mwm">
+  <div ref="landing" class="mwm mwm-landing">
     <MwmHero />
-    <MwmHow />
-    <MwmChallenges />
+    <MwmHow class="mwm-landing-section" />
     <MwmTimeline />
-    <MwmRewards />
-    <div class="mwm-previews">
-      <MwmPassportPreview />
-      <MwmMapPreview />
-    </div>
-    <MwmBuildDays />
+    <MwmChallenges class="mwm-landing-section" />
+    <MwmRewards class="mwm-landing-section" />
+    <MwmBuildDays class="mwm-landing-section" />
     <MwmJoin />
-    <MwmClosing />
   </div>
 </template>
 
 <style scoped>
+.mwm > .mwm-landing-section {
+  padding-block: clamp(2.75rem, 6vw, 5.5rem);
+}
+
 /* A section heading beside other content sizes to its own column, so a long
    word ("CHALLENGES", about 9.7em) never runs into its neighbour. */
 .mwm :deep(.hbox) {
@@ -60,13 +57,173 @@ watch(() => route.hash, toGuide)
 .mwm :deep(.hbox > .display-2) {
   font-size: min(clamp(2rem, 4.2vw, 3.75rem), 10cqi);
 }
+</style>
 
-.mwm-previews {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+<style>
+html:not([data-motion='running']) .mwm-landing .key { transition: none; }
+html:not([data-motion='running']) .mwm-landing .key:is(:active, .is-down) { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mwm-landing .key:is(:active, .is-down) { transform: none; }
 }
 
-@media (max-width: 740px) {
-  .mwm-previews { grid-template-columns: minmax(0, 1fr); }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='running'] .mwm-landing [data-reveal]:not([data-reveal='effect']) {
+    --mwm-reveal-delay: min(calc(var(--reveal-i, 0) * 65ms), 260ms);
+  }
+
+  html[data-motion='running'] .mwm-landing [data-reveal-state='pending']:not([data-reveal='effect']) {
+    opacity: 0;
+    translate: 0 0.875rem;
+  }
+
+  html[data-motion='running'] .mwm-landing [data-reveal-state='entered']:not([data-reveal='effect']) {
+    animation: mwm-rise 320ms var(--ease-out) var(--mwm-reveal-delay) backwards;
+  }
+
+  html[data-motion='running'] .mwm-landing .facts.mwm-facts-entering {
+    animation: mwm-rise 420ms var(--ease-out) 120ms backwards;
+  }
+
+  html[data-motion='running'] .mwm-landing .phase-lamp {
+    animation: mwm-phase-lamp 2s ease-in-out infinite;
+  }
+
+  html[data-motion='running'] .mwm-landing .passport-card[data-reveal-state='pending'] .stamp,
+  html[data-motion='running'] .mwm-landing .build-outline[data-reveal-state='pending'] .build-district {
+    opacity: 0;
+  }
+
+  html[data-motion='running'] .mwm-landing .passport-card[data-reveal-state='entered'] .stamp {
+    animation: mwm-stamp-press 380ms var(--ease-out) calc(var(--reveal-i) * 80ms) backwards;
+  }
+
+  html[data-motion='running'] .mwm-landing .ladder[data-reveal-state='pending']::before {
+    transform: scaleY(0);
+  }
+
+  html[data-motion='running'] .mwm-landing .ladder[data-reveal-state='entered']::before {
+    animation: mwm-ladder-draw 460ms var(--ease-out) backwards;
+  }
+
+  html[data-motion='running'] .mwm-landing .rung[data-reveal-state='entered']::before {
+    animation: mwm-rung-pop 320ms var(--ease-out) var(--mwm-reveal-delay) backwards;
+  }
+
+  html[data-motion='running'] .mwm-landing .build-outline[data-reveal-state='entered'] .build-district {
+    animation: mwm-fade-in 400ms var(--ease-out) backwards;
+  }
+
+  html[data-motion='running'] .mwm-landing .build-outline:is([data-reveal-state='pending'], [data-reveal-state='entered']) .build-leader {
+    stroke-dasharray: 1;
+  }
+
+  html[data-motion='running'] .mwm-landing .build-outline[data-reveal-state='pending'] .build-leader {
+    stroke-dashoffset: 1;
+  }
+
+  html[data-motion='running'] .mwm-landing .build-outline[data-reveal-state='entered'] .build-leader {
+    animation: mwm-leader-draw 440ms var(--ease-out) 70ms backwards;
+  }
+
+  html[data-motion='running'] .mwm-landing .build-outline[data-reveal-state='entered'] .build-pulse {
+    animation: mwm-pin-pulse 440ms var(--ease-out) 150ms;
+  }
+
+  html[data-motion='running'] .mwm-landing .tl-row.is-now[data-reveal-state='entered']::before {
+    animation: mwm-week-slide 400ms var(--ease-out) backwards;
+  }
+
+  html[data-motion='running'] .mwm-landing .tl-row.is-now[data-reveal-state='entered'] > span {
+    animation: mwm-fade-in 300ms var(--ease-out) 230ms backwards;
+  }
+
+  html[data-motion='running'] .mwm-landing .ch-copy[data-reveal-state='entered'] .ch-badge.is-open {
+    animation: mwm-badge-pulse 320ms var(--ease-out) var(--mwm-reveal-delay);
+  }
+
+  html[data-motion='running'] .mwm-landing .ch-card::before,
+  html[data-motion='running'] .mwm-landing :is(.ch-copy, .mwm-join-panel) {
+    transform: translateY(var(--mwm-card-lift, 0));
+    transition: transform 180ms var(--ease-out);
+  }
+
+  html[data-motion='running'] .mwm-landing :is(.ch-card, .mwm-join-panel)::after {
+    position: absolute;
+    inset: -0.125rem;
+    z-index: -2;
+    box-shadow: 0.375rem 0.375rem 0 var(--pn-ink);
+    opacity: var(--mwm-card-shadow, 0);
+    transition: opacity 180ms var(--ease-out);
+    pointer-events: none;
+    content: '';
+  }
+
+  html[data-motion='running'] .mwm-landing .ch-card::after {
+    transform: translateY(var(--mwm-card-lift, 0));
+    transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out);
+  }
+
+  html[data-motion='running'] .mwm-landing :is(.ch-card, .mwm-join-panel):has(:focus-visible) {
+    --mwm-card-lift: -0.25rem;
+    --mwm-card-shadow: 1;
+  }
+
+  @media (hover: hover) {
+    html[data-motion='running'] .mwm-landing :is(.ch-card, .mwm-join-panel):hover {
+      --mwm-card-lift: -0.25rem;
+      --mwm-card-shadow: 1;
+    }
+  }
+}
+
+@keyframes mwm-rise {
+  from { opacity: 0; translate: 0 0.875rem; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes mwm-phase-lamp {
+  50% { opacity: 0.35; }
+}
+
+@keyframes mwm-stamp-press {
+  from { opacity: 0; transform: rotate(-7deg) scale(2); }
+  65% { opacity: 1; transform: rotate(-7deg) scale(0.92); }
+  to { opacity: 1; transform: rotate(-7deg) scale(1); }
+}
+
+@keyframes mwm-ladder-draw {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes mwm-rung-pop {
+  from { transform: rotate(-7deg) scale(0); }
+  65% { transform: rotate(-7deg) scale(1.16); }
+  to { transform: rotate(-7deg) scale(1); }
+}
+
+@keyframes mwm-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mwm-leader-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes mwm-pin-pulse {
+  from { opacity: 0.9; transform: scale(1); }
+  to { opacity: 0; transform: scale(2.8); }
+}
+
+@keyframes mwm-week-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes mwm-badge-pulse {
+  45% { transform: scale(1.045); }
 }
 </style>
