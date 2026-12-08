@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { SPRINT_DATES } from '~~/shared/mwm/schedule'
+
 /**
  * Three ways in, on blue, after the visitor has seen what the faire holds;
  * then the direct call to makers. The one red key on the field is the action.
@@ -45,8 +47,8 @@ const invitations = [
             Tell us what you are building and how you would like to take part.
           </p>
           <p class="copy call-text">
-            Or start now: <a href="/makewithmakey" class="sprint-link">Make with Makey</a>, a free online
-            build sprint, one challenge a week through December.
+            Join <a href="/makewithmakey" class="sprint-link">Make with Makey</a>, the free online
+            build sprint running {{ SPRINT_DATES }}.
           </p>
         </div>
         <a href="/interestform" class="key key-red call-key">Get Involved</a>

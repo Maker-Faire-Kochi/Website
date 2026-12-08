@@ -136,9 +136,8 @@ watch(motion, value => {
                   </div>
                   <NuxtLink v-if="stamp && published" :to="`/makewithmakey/entry/${stamp.entry_id}`" class="build-link">{{ title }}</NuxtLink>
                   <strong v-else class="build-title">{{ title }}</strong>
-                  <p v-if="stamp?.stamped_at || stamp?.on_time" class="stamp-detail">
+                  <p v-if="stamp?.stamped_at" class="stamp-detail">
                     <time v-if="stamp.stamped_at" :datetime="stamp.stamped_at">{{ date.format(new Date(stamp.stamped_at)) }}</time>
-                    <span v-if="stamp.on_time">{{ stamp.stamped_at ? ' · ' : '' }}On-time sticker</span>
                   </p>
                 </div>
               </li>
@@ -150,22 +149,24 @@ watch(motion, value => {
             <p v-if="disqualified" class="page-summary">Rewards are withheld while your account is disqualified.</p>
             <template v-else>
               <ul class="reward-strip" role="list">
-                <li class="earned"><strong>Starter badge</strong><span>Earned at registration</span></li>
                 <li :class="{ earned: helloMaker }">
-                  <strong>Hello Maker</strong><span>{{ helloMaker ? 'Earned' : published ? 'No public stamp' : 'Submit Week 0' }}</span>
+                  <strong>Getting started sticker</strong><span>{{ helloMaker ? 'Earned' : published ? 'No public stamp' : 'Submit Week 0' }}</span>
                 </li>
                 <li :class="{ earned: stickerWeeks.length }">
-                  <strong>On-time stickers</strong>
+                  <strong>Weekly stickers</strong>
                   <span>{{ stickerWeeks.length ? `Week ${stickerWeeks.join(', ')}` : published ? 'None published yet' : '0 of 4 earned' }}</span>
                 </li>
+                <li :class="{ earned: milestone >= 2 }">
+                  <strong>Round Badge</strong><span>{{ milestone >= 2 ? 'Earned' : '2 accepted builds' }}</span>
+                </li>
+                <li :class="{ earned: milestone >= 3 }">
+                  <strong>PCB Badge</strong><span>{{ milestone >= 3 ? 'Earned' : '3 accepted builds' }}</span>
+                </li>
                 <li :class="{ earned: finisher }">
-                  <strong>Finisher</strong><span>{{ finisher ? 'Earned' : published ? '4 published builds' : '4 accepted builds' }}</span>
+                  <strong>Finisher T-shirt</strong><span>{{ finisher ? 'Earned' : published ? '4 published builds' : '4 accepted builds' }}</span>
                 </li>
               </ul>
-              <p v-if="milestone >= 1" class="page-note">
-                Badge level-up earned<template v-if="milestone >= 2"> · Make with Makey sticker pack earned</template>.
-              </p>
-              <p v-if="finisher && !published" class="page-note">Your Finisher reward includes a badge, a place on the Finishers wall, a Maker Faire Kochi pass and a demo spot in the Make with Makey zone.</p>
+              <p v-if="finisher && !published" class="page-note">Finishers can demo their builds in the Make with Makey zone at Maker Faire Kochi.</p>
             </template>
           </section>
         </article>

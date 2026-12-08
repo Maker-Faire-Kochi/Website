@@ -30,8 +30,8 @@ const { templateUrl } = useMwmConfig()
           <div class="hbox"><h2 class="display-2">What to prepare</h2></div>
           <ul>
             <li>Set up benches with power, Wi-Fi, and basic prototyping parts and tools.</li>
-            <li>Assign a space lead and arrange mentors who can help with builds and documentation.</li>
-            <li>Brief participants on tool safety and have the challenge and documentation template ready.</li>
+            <li>Assign one space lead and two or three mentors who can help with builds and documentation.</li>
+            <li>Set aside ESP32 boards, sensors, OLED screens, microphones and 3D printer time. Brief participants on tool safety.</li>
           </ul>
         </section>
         <div class="sheet-columns">

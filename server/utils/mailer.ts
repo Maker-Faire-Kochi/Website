@@ -9,6 +9,8 @@
  * a missing mail setup must not fail a form submission.
  */
 
+import { REVIEW_HOURS, WEEKS } from '../../shared/mwm/schedule'
+
 interface MailInput {
   to: string
   subject: string
@@ -268,12 +270,15 @@ function sheetMail(o: { subject: string, preheader: string, greeting: string, le
 export function mwmRegisteredMail(name: string) {
   const first = greetingName(name)
   const subject = "You're in: Make with Makey"
+  const kickoff = WEEKS[0]!.opensLabel
+  const firstDrop = WEEKS[1]!.opensLabel
+  const schedule = `Week 0 kicks off on ${kickoff} with a one-hour warm-up build. The first challenge drops on ${firstDrop}.`
   const text = [
     `Dear ${first},`,
     '',
     'You are registered for Make with Makey, the online build sprint before Maker Faire Kochi 2027.',
     '',
-    'Week 0 kicks off on Sat 28 Nov with a one-hour warm-up build. The first real challenge drops on Tue 1 Dec.',
+    schedule,
     '',
     `Everything you need, from the challenge briefs to the submission form, is at ${MWM_URL}`,
     '',
@@ -283,13 +288,13 @@ export function mwmRegisteredMail(name: string) {
   ].join('\n')
   const html = sheetMail({
     subject,
-    preheader: 'You are registered. Week 0 kicks off Sat 28 Nov.',
+    preheader: `You are registered. Week 0 kicks off ${kickoff}.`,
     greeting: `Dear ${escapeHtml(first)},`,
     lead: ['You are registered for <strong>Make with Makey</strong>, the online build sprint before Maker Faire Kochi 2027.'],
     label: 'Registration',
     status: 'Confirmed',
     body: [
-      '<strong>Week 0</strong> kicks off on <strong>Sat 28 Nov</strong> with a one-hour warm-up build. The first real challenge drops on <strong>Tue 1 Dec</strong>.',
+      escapeHtml(schedule),
       `Everything you need, from the challenge briefs to the submission form, is at <a href="${MWM_URL}" style="color:#C4121A;">makerfaire.in/makewithmakey</a>.`,
     ],
     footnote: `This message was sent because you registered at <a href="${MWM_URL}" style="color:#5A6169;text-decoration:underline;">makerfaire.in/makewithmakey</a>.`,
@@ -299,13 +304,12 @@ export function mwmRegisteredMail(name: string) {
 
 export const mwmWelcome = mwmRegisteredMail
 
-export function mwmSubmittedMail(projectName: string, week: number, onTime: boolean) {
+export function mwmSubmittedMail(projectName: string, week: number) {
   const subject = `Received: ${projectName} (Week ${week})`
-  const timing = onTime
-    ? 'It came in on time, inside its challenge week.'
-    : week === 0
-      ? 'Week 0 is the warm-up: it levels up your badge and does not count towards the four challenges.'
-      : 'It came in after its on-time window, so it misses that week\'s sticker, but it still counts: every challenge stays open until Sun 3 Jan, 23:59 IST.'
+  const timing = week === 0
+    ? 'Submitting the Week 0 warm-up earns the Getting started sticker.'
+    : 'An accepted build earns the sticker for its challenge.'
+  const review = `A reviewer will respond within ${REVIEW_HOURS} hours.`
   const text = [
     'Hello,',
     '',
@@ -313,7 +317,7 @@ export function mwmSubmittedMail(projectName: string, week: number, onTime: bool
     '',
     timing,
     '',
-    'A reviewer will answer within 72 hours.',
+    review,
     '',
     'Kind regards,',
     'The Maker Faire Kochi Team',
@@ -321,12 +325,12 @@ export function mwmSubmittedMail(projectName: string, week: number, onTime: bool
   ].join('\n')
   const html = sheetMail({
     subject,
-    preheader: 'Your submission is in. A reviewer will answer within 72 hours.',
+    preheader: review,
     greeting: 'Hello,',
     lead: [`We have received your Make with Makey submission <strong>${escapeHtml(projectName)}</strong> for Week ${week}.`],
     label: `Week ${week} submission`,
-    status: `Received &mdash; ${onTime ? 'On time' : 'Under review'}`,
-    body: [escapeHtml(timing), 'A reviewer will answer within <strong>72 hours</strong>.'],
+    status: 'Under review',
+    body: [escapeHtml(timing), review],
     footnote: `This message was sent because you submitted a project at <a href="${MWM_URL}" style="color:#5A6169;text-decoration:underline;">makerfaire.in/makewithmakey</a>.`,
   })
   return { subject, text, html }

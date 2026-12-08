@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import MwmMakey from './MwmMakey.vue'
 import MwmSteps, { MwmFormSections } from './MwmSteps.vue'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import LoadingSkeleton from '~/components/LoadingSkeleton.vue'
-import { HARDWARE_CHECKLIST, SOFTWARE_CHECKLIST, WEEKS } from '~~/shared/mwm/schedule'
+import { FINAL_LABEL, HARDWARE_CHECKLIST, REVIEW_HOURS, SOFTWARE_CHECKLIST, WEEKS } from '~~/shared/mwm/schedule'
 import { BUILD_TYPES, BUILD_TYPE_LABELS, type EntryStatus } from '~~/shared/mwm/types'
 import { MAX_LEN } from '~~/shared/mwm/validate'
 import InterestField from '~/modules/interest/components/InterestField.vue'
 import InterestSection from '~/modules/interest/components/InterestSection.vue'
-import { useChallengeFeed } from '../composables/useChallengeFeed'
+import { useChallengeFeed, useMwmWindows } from '../composables/useChallengeFeed'
 import { REGISTER_LINK, useMwmAccount, type MwmEntry } from '../composables/useMwmAccount'
 import { useMwmConfig } from '../composables/useMwmConfig'
 import { useMwmMood } from '../composables/useMwmMood'
@@ -18,6 +18,8 @@ import { useSubmitForm } from '../composables/useSubmitForm'
 const mwm = useMwmConfig()
 const { account, enabled, busy, openWeeks, errors: accountErrors, refresh: refreshAccount } = useMwmAccount()
 const { refresh: refreshWeeks, pending: weeksLoading } = useChallengeFeed()
+const windows = useMwmWindows()
+const submissions = computed(() => windows.value?.submissions)
 const {
   form, bom, inviteHandles, invitesToSend, revokeHandles, pending, inviteSlots, submitting, editing, entries, choices,
   errors, showValidation, validationErrors, conflict, notice, inviteRequest, inviteErrors, removeProof, upload,
@@ -28,6 +30,12 @@ const { file, status, progress, message, busy: uploading } = upload
 const typing = useMwmMood()
 const { state: motion, view } = useMotion()
 useHead({ meta: [{ name: 'referrer', content: 'strict-origin' }] })
+
+function refreshOnFocus() {
+  if (account.value && !busy.value && !submitting.value && !inviteRequest.value) void refreshAccount()
+}
+onMounted(() => window.addEventListener('focus', refreshOnFocus))
+onUnmounted(() => window.removeEventListener('focus', refreshOnFocus))
 
 const statusLabel: Record<EntryStatus, string> = {
   pending_review: 'Pending review', accepted: 'Accepted', requires_action: 'Needs changes', rejected: 'Rejected',
@@ -77,7 +85,7 @@ const issueTargets = [
   ['sub-bom', 'Total BOM cost'],
   ['sub-repo', 'Enter an https://github.com/'],
   ['sub-demo', 'Demo'],
-  ['sub-invites', 'Invite up to three'],
+  ['sub-invites', 'Invite one teammate'],
   ['sub-video', 'Video'],
   ['sub-proof-section', 'Upload the selected video'],
   ['sub-proof-section', 'The proof video upload'],
@@ -195,7 +203,7 @@ function onFile(event: Event) {
             <NuxtLink to="/makewithmakey" class="submit-back"><span aria-hidden="true">←</span> Make with Makey</NuxtLink>
             <h1 id="submit-title" class="display">Submit a build</h1>
           </div>
-          <p class="submit-hero-copy">Share your build’s public GitHub repository. You can submit one build per team per challenge week and expect a reply within 72 hours.</p>
+          <p class="submit-hero-copy">Share your build’s public GitHub repository. You can submit one build per team per challenge week and expect a reply within {{ REVIEW_HOURS }} hours.</p>
           <div class="submit-hero-stage">
             <MwmMakey scene="mwm-buddy" class="submit-hero-makey" />
           </div>
@@ -205,9 +213,21 @@ function onFile(event: Event) {
 
     <div class="field field-paper at-body">
       <div class="wrap">
-        <MwmSteps v-if="enabled" :steps="['Sign in', 'Register', 'Your build', 'In review']" :current="step" label="Submission steps" />
+        <MwmSteps v-if="enabled && submissions === 'open'"
+          :steps="['Sign in', 'Register', 'Your build', 'In review']" :current="step" label="Submission steps" />
         <span class="visually-hidden" role="status">{{ notice }}</span>
         <span class="visually-hidden" role="status">{{ enabled && busy && !account ? 'Checking your account' : '' }}</span>
+
+        <section v-if="enabled && submissions === 'upcoming'" class="submit-state">
+          <h2>Submissions open {{ WEEKS[0]!.opensLabel }}</h2>
+          <p>The Hello Maker warm-up opens first. Each challenge opens on its release date and accepts builds through {{ FINAL_LABEL }}.</p>
+          <NuxtLink to="/makewithmakey/challenges/0" class="key">View challenges</NuxtLink>
+        </section>
+        <section v-if="enabled && submissions === 'closed'" class="submit-state">
+          <h2>Submissions have closed</h2>
+          <p>The deadline was {{ FINAL_LABEL }}. You can still check your entries for decisions and see earned rewards in your passport.</p>
+          <NuxtLink v-if="account?.registered" to="/makewithmakey/passport" class="key">Your passport</NuxtLink>
+        </section>
 
         <section v-if="!enabled" class="submit-state">
           <h2>Submissions are unavailable</h2>
@@ -222,7 +242,7 @@ function onFile(event: Event) {
             <LoadingSkeleton v-if="!retryingAccount" shape="block" :width="9" :height="3" />
           </div>
           <div v-if="!accountErrors.length && !retryingAccount" class="submit-account-content" :inert="busy">
-            <h2>Sign in to submit</h2>
+            <h2>{{ submissions === 'closed' ? 'Sign in to view your entries' : 'Sign in to submit' }}</h2>
             <p>Use Google or an email code. If you already have a sprint passport, use the account you registered with.</p>
             <NuxtLink :to="REGISTER_LINK" class="key key-red">Sign in</NuxtLink>
           </div>
@@ -236,9 +256,15 @@ function onFile(event: Event) {
           </template>
         </section>
         <section v-else-if="!account.registered" class="submit-state submit-account-panel">
-          <h2>Register for your sprint passport</h2>
-          <p>Complete your one-time registration, then return here to submit a build or accept a team invite.</p>
-          <NuxtLink :to="REGISTER_LINK" class="key key-red">Register</NuxtLink>
+          <template v-if="windows?.registration === 'closed'">
+            <h2>No sprint passport for this account</h2>
+            <p>If you registered, use the account you signed up with to see your builds.</p>
+          </template>
+          <template v-else>
+            <h2>Register for your sprint passport</h2>
+            <p>Complete your one-time registration, then return here to submit a build or accept a team invite.</p>
+            <NuxtLink :to="REGISTER_LINK" class="key key-red">Register</NuxtLink>
+          </template>
         </section>
         <section v-else-if="account.disqualified" class="submit-state">
           <h2>Submissions are blocked</h2>
@@ -254,7 +280,7 @@ function onFile(event: Event) {
               <template v-else>
                 <span class="submit-review-stamp" aria-hidden="true">In review</span>
                 <p v-if="notice"><strong>{{ notice }}</strong></p>
-                <p>A reviewer will respond within 72 hours. Check My entries for the decision and any reviewer notes.</p>
+                <p>A reviewer will respond within {{ REVIEW_HOURS }} hours. Check My entries for the decision and any reviewer notes.</p>
               </template>
             </div>
             <MwmMakey scene="mwm-stamp" class="submit-receipt-makey" />
@@ -270,7 +296,7 @@ function onFile(event: Event) {
                 <p class="entry-meta">Week {{ invite.week }} · {{ weekName(invite.week) }} · {{ invite.team_name }}</p>
                 <p>Invited by {{ invite.leadName }}</p>
                 <div class="mwm-keys">
-                  <button type="button" class="key key-red request-key" :disabled="!!inviteRequest"
+                  <button type="button" class="key key-red request-key" :disabled="!!inviteRequest || !openWeeks?.includes(invite.week)"
                     :aria-busy="inviteRequest?.entryId === invite.entryId && inviteRequest.action === 'accept'"
                     @click="respond(invite.entryId, 'accept')">Accept</button>
                   <button type="button" class="key request-key" :disabled="!!inviteRequest"
@@ -292,7 +318,6 @@ function onFile(event: Event) {
                 </div>
                 <p class="entry-meta">Week {{ entry.week }} · {{ weekName(entry.week) }} · {{ entry.team_name }}</p>
                 <p v-if="entry.lead_id === account.participant.id">Build type · {{ entry.build_type ? BUILD_TYPE_LABELS[entry.build_type] : 'Not set' }}</p>
-                <p>{{ entry.week === 0 ? 'Warm-up · no on-time window' : entry.on_time ? 'Submitted on time' : 'Submitted after the on-time window' }}</p>
                 <div v-if="entry.reviewer_note" class="entry-note">
                   <p><strong>Reviewer note</strong></p>
                   <p>{{ entry.reviewer_note }}</p>
@@ -316,18 +341,18 @@ function onFile(event: Event) {
                 :aria-busy="retryingWeeks" @click="checkWeeksAgain">Try again</button>
             </template>
           </section>
-          <section v-else-if="!openWeeks.length" class="submit-state">
+          <section v-else-if="!openWeeks.length && !submissions" class="submit-state">
             <h2>No weeks are open for submissions</h2>
             <p>The challenge pages show the schedule and build briefs.</p>
             <NuxtLink to="/makewithmakey/challenges/0" class="key">View challenges</NuxtLink>
           </section>
-          <section v-else-if="!choices.length" class="submit-state">
+          <section v-else-if="openWeeks.length && !choices.length" class="submit-state">
             <h2>{{ editing ? 'This challenge week is closed' : 'You have a build in each open week' }}</h2>
             <p>{{ editing ? 'Return to the submission list to check your other entries.' : 'Check My entries above for the review status of each build.' }}</p>
             <button v-if="editing" type="button" class="key" @click="cancelEdit">Cancel edit</button>
           </section>
 
-          <MwmFormSections v-else novalidate data-clarity-mask="true" aria-labelledby="entry-form"
+          <MwmFormSections v-else-if="choices.length" novalidate data-clarity-mask="true" aria-labelledby="entry-form"
             @input="typing" @focusout="onFieldBlur" @submit.prevent="submitBuild()">
             <div class="at-hp" aria-hidden="true">
               <label for="sub-website">Website</label>
@@ -395,14 +420,14 @@ function onFile(event: Event) {
                 <p v-if="fieldError('sub-repo')" id="sub-repo-error" class="submit-error">{{ fieldError('sub-repo') }}</p>
               </InterestField>
               <InterestField label="Live demo URL (optional)" html-for="sub-demo">
-                <p id="sub-demo-hint" class="submit-hint">Add a public https:// link where reviewers can try the build.</p>
+                <p id="sub-demo-hint" class="submit-hint">If your build has a hosted or downloadable demo, add the https:// link so reviewers can try it.</p>
                 <input v-bind="fieldAttrs('sub-demo', true)" v-model="form.demo_url" :maxlength="MAX_LEN.url" class="at-input" type="url" autocapitalize="none" spellcheck="false" />
                 <p v-if="fieldError('sub-demo')" id="sub-demo-error" class="submit-error">{{ fieldError('sub-demo') }}</p>
               </InterestField>
             </InterestSection>
 
             <InterestSection title="4. Team invites" class="submit-section"
-              subtitle="Optional. Invite registered makers by passport handle. They join the team after accepting.">
+              subtitle="Building as a duo? Invite one registered maker by passport handle. They join when they accept.">
               <fieldset v-if="pending.length" class="mwm-fieldset">
                 <legend class="at-legend">Pending invitations</legend>
                 <div class="at-choices one-col">
@@ -413,10 +438,10 @@ function onFile(event: Event) {
                 </div>
               </fieldset>
               <fieldset v-if="inviteSlots > 0" class="mwm-fieldset" v-bind="fieldAttrs('sub-invites', true)">
-                <legend class="at-legend">Teammate handles</legend>
-                <p id="sub-invites-hint" class="submit-hint">Enter each handle without the @. Leave these blank if you’re building solo.</p>
+                <legend class="at-legend">Teammate</legend>
+                <p id="sub-invites-hint" class="submit-hint">Enter their handle without the @. Leave it blank if you’re building solo.</p>
                 <div class="submit-invite-grid">
-                  <InterestField v-for="i in inviteSlots" :key="i" :label="`Teammate handle ${i}`" :html-for="`sub-invite-${i}`">
+                  <InterestField v-for="i in inviteSlots" :key="i" label="Teammate handle" :html-for="`sub-invite-${i}`">
                     <input :id="`sub-invite-${i}`" v-model="inviteHandles[i - 1]" :maxlength="MAX_LEN.handle" class="at-input"
                       autocapitalize="none" spellcheck="false" :aria-invalid="!!fieldError('sub-invites') || undefined"
                       :aria-describedby="fieldError('sub-invites') ? 'sub-invites-hint sub-invites-error' : 'sub-invites-hint'" />
@@ -424,14 +449,14 @@ function onFile(event: Event) {
                 </div>
                 <p v-if="fieldError('sub-invites')" id="sub-invites-error" class="submit-error">{{ fieldError('sub-invites') }}</p>
               </fieldset>
-              <p v-else class="submit-hint">{{ pending.length ? 'All four team places are reserved. Withdraw a pending invite to free a place.' : 'Your team has four confirmed makers.' }}</p>
+              <p v-else class="submit-hint">{{ pending.length ? 'The teammate place is reserved. Withdraw the pending invite to free it.' : 'Your team is full.' }}</p>
             </InterestSection>
 
-            <InterestSection title="5. Proof video" class="submit-section"
-              subtitle="Optional. Show the build working in 60 to 120 seconds.">
-              <InterestField label="Public video URL (optional)" html-for="sub-video">
+            <InterestSection title="5. Working demo video" class="submit-section"
+              subtitle="For Weeks 1–4, link a 60 to 120 second video of your build working.">
+              <InterestField :label="form.week === 0 ? 'Demo video URL (optional)' : 'Demo video URL'" :required="form.week !== null && form.week !== 0" html-for="sub-video">
                 <p id="sub-video-hint" class="submit-hint">Use a public https:// link reviewers can open.</p>
-                <input v-bind="fieldAttrs('sub-video', true)" v-model="form.video_url" :maxlength="MAX_LEN.url" class="at-input" type="url" autocapitalize="none" spellcheck="false" />
+                <input v-bind="fieldAttrs('sub-video', true)" v-model="form.video_url" :required="form.week !== null && form.week !== 0" :maxlength="MAX_LEN.url" class="at-input" type="url" autocapitalize="none" spellcheck="false" />
                 <p v-if="fieldError('sub-video')" id="sub-video-error" class="submit-error">{{ fieldError('sub-video') }}</p>
               </InterestField>
               <div v-if="mwm.uploads || editing?.proof_video_key" class="proof" v-bind="fieldAttrs('sub-proof-section')" tabindex="-1">

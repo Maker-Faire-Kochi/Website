@@ -1,5 +1,5 @@
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
-import { FINAL_DEADLINE, HARDWARE_CHECKLIST, WEEKS, type WeekId } from '~~/shared/mwm/schedule'
+import { FINAL_DEADLINE, HARDWARE_CHECKLIST, MAX_TEAM_SIZE, WEEKS, type WeekId } from '~~/shared/mwm/schedule'
 import type { BuildType, EntryChecklist, EntryCreateInput, HardwareCheck, HardwareChecklistId } from '~~/shared/mwm/types'
 import { validateEntry } from '~~/shared/mwm/validate'
 import { errorList, errorStatus } from './errors'
@@ -39,7 +39,7 @@ export function useSubmitForm() {
   const hardware = reactive(hardwareFields())
   const hasHardware = computed(() => form.build_type === 'hardware' || form.build_type === 'both')
   const bom = ref('')
-  const inviteHandles = ref(['', '', ''])
+  const inviteHandles = ref([''])
   const revokeHandles = ref<string[]>([])
   const submitting = ref<'build' | 'edit' | 'invitations' | null>(null)
   const editing = shallowRef<MwmEntry | null>(null)
@@ -59,8 +59,8 @@ export function useSubmitForm() {
   const choices = computed(() => WEEKS.filter(({ id }) => openWeeks.value?.includes(id) &&
     (editing.value ? id === editing.value.week : !occupied.value.has(id))))
   const pending = computed(() => editing.value?.roster.filter((member) => member.state === 'invited') ?? [])
-  const inviteSlots = computed(() => 4 - (editing.value?.roster.filter((member) =>
-    member.state === 'confirmed' || member.state === 'invited').length ?? 1) + revokeHandles.value.length)
+  const inviteSlots = computed(() => Math.max(0, MAX_TEAM_SIZE - (editing.value?.roster.filter((member) =>
+    member.state === 'confirmed' || member.state === 'invited').length ?? 1) + revokeHandles.value.length))
   const invitesToSend = computed(() => inviteHandles.value.slice(0, inviteSlots.value).map((handle) => handle.trim()).filter(Boolean))
   const rosterChanged = computed(() => invitesToSend.value.length > 0 || revokeHandles.value.length > 0)
   const weekAvailable = computed(() => choices.value.some(({ id }) => id === form.week))
@@ -101,7 +101,7 @@ export function useSubmitForm() {
     Object.assign(form, emptyEntry(entry, checklist))
     Object.assign(hardware, hardwareFields(checklist))
     bom.value = entry ? String(entry.bom_cost_inr) : ''
-    inviteHandles.value = ['', '', '']
+    inviteHandles.value = ['']
     revokeHandles.value = []
     removeProof.value = false
     errors.value = []
@@ -162,7 +162,7 @@ export function useSubmitForm() {
     try {
       const base = '/api/mwm/entry'
       const changes = current ? { revision: current.revision, revoke_handles: revokeHandles.value } : {}
-      const res = await $fetch<{ ok: true, id?: string, revision?: number, onTime?: boolean }>(
+      const res = await $fetch<{ ok: true, id?: string, revision?: number }>(
         current ? `${base}/${encodeURIComponent(current.id)}` : base,
         { method: 'POST', credentials: 'same-origin',
           body: rosterOnly ? { ...changes, invite_handles: invitesToSend.value } : { ...entryBody.value, ...changes } },
@@ -179,7 +179,7 @@ export function useSubmitForm() {
           }
           else {
             editing.value = latest
-            inviteHandles.value = ['', '', '']
+            inviteHandles.value = ['']
             revokeHandles.value = []
           }
         } else {
@@ -190,7 +190,7 @@ export function useSubmitForm() {
       }
       reset()
       notice.value = current ? 'Changes submitted for review.' : week === 0 ? 'Your Week 0 warm-up is in.'
-        : res.onTime ? 'Build received on time.' : 'Build received after its on-time window.'
+        : 'Build received.'
       setMwmMood('celebrate')
       await refresh()
     } catch (error) {
