@@ -1,5 +1,7 @@
-import { onMounted, onScopeDispose, watch } from 'vue'
+import { inject, onMounted, onScopeDispose, ref, watch, type InjectionKey, type Ref } from 'vue'
 import type { useAdminAuth } from './useAdminAuth'
+
+export const adminRouteAccessKey: InjectionKey<Readonly<Ref<boolean>>> = Symbol('admin-route-access')
 
 export function useAdminPage(
   { userId, ready, isOwner }: ReturnType<typeof useAdminAuth>,
@@ -7,6 +9,7 @@ export function useAdminPage(
   clear: () => void,
   load: () => Promise<void>,
 ) {
+  const access = inject(adminRouteAccessKey, () => ref(true), true)
   let account = new AbortController()
   function reset() {
     account.abort()
@@ -15,8 +18,11 @@ export function useAdminPage(
   }
 
   watch(userId, reset, { flush: 'sync' })
+  watch(access, allowed => {
+    if (!allowed) reset()
+  }, { flush: 'sync' })
   function sync() {
-    if (!ready.value) return
+    if (!access.value || !ready.value) return
     if (userId.value && isOwner.value) {
       void load()
     } else {
@@ -25,8 +31,8 @@ export function useAdminPage(
     }
   }
   onMounted(sync)
-  watch([userId, ready, isOwner], sync)
+  watch([access, userId, ready, isOwner], sync)
   onScopeDispose(() => account.abort())
 
-  return () => userId.value && ready.value && isOwner.value ? account.signal : undefined
+  return () => access.value && userId.value && ready.value && isOwner.value ? account.signal : undefined
 }

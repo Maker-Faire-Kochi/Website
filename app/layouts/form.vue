@@ -4,10 +4,26 @@ import { isMwmPath } from '~/utils/mwmPath'
 
 const route = useRoute()
 const mwm = isMwmPath(route.path) ? provideMwmAccount() : null
+const accountChecked = ref(false)
+// Register and submit ARE the sign-in: a second Sign in in the header only repeats it.
+const onSignInPage = computed(() => /^\/makewithmakey\/(register|submit)\/?$/.test(route.path))
+if (mwm) {
+  watch(mwm.busy, (busy) => {
+    if (!busy) accountChecked.value = true
+  })
+}
 const firstName = computed(() => {
   const user = mwm?.account.value
   return (user?.participant?.name || user?.name)?.trim().split(/\s+/)[0] || 'Signed in'
 })
+
+function openSignIn(event: MouseEvent) {
+  if (mwm?.authBusy.value) {
+    event.preventDefault()
+    return
+  }
+  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) void mwm?.signIn()
+}
 
 useHead({
   meta: [{ name: 'theme-color', content: '#F6F6F3' }],
@@ -35,16 +51,22 @@ const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1]
       ]"
     >
       <template v-if="mwm?.enabled.value" #account>
-        <nav class="account-strip" aria-label="Make with Makey account">
-          <template v-if="mwm.account.value">
-            <span class="account-name">{{ firstName }}</span>
-            <span class="account-greeting-divider" aria-hidden="true">·</span>
-            <NuxtLink :to="PASSPORT_LINK">Passport</NuxtLink>
-            <span class="account-action-divider" aria-hidden="true">·</span>
-            <button type="button" :disabled="mwm.authBusy.value" @click="mwm.signOut">Sign out</button>
-          </template>
-          <NuxtLink v-else :to="REGISTER_LINK" @click="mwm.signIn">Sign in</NuxtLink>
-        </nav>
+        <div class="account-strip">
+          <p class="visually-hidden" role="status">{{ accountChecked ? '' : 'Loading your account…' }}</p>
+          <nav class="account-links" aria-label="Make with Makey account" :aria-busy="!accountChecked">
+            <LoadingSkeleton v-if="!accountChecked" :width="7" :height="0.875" />
+            <template v-else-if="mwm.account.value">
+              <span class="account-name">{{ firstName }}</span>
+              <span class="account-greeting-divider" aria-hidden="true">·</span>
+              <NuxtLink :to="PASSPORT_LINK">Passport</NuxtLink>
+              <span class="account-action-divider" aria-hidden="true">·</span>
+              <button type="button" class="request-key" :aria-busy="mwm.authBusy.value" :disabled="mwm.authBusy.value"
+                @click="mwm.signOut">Sign out</button>
+            </template>
+            <NuxtLink v-else-if="!onSignInPage" :to="REGISTER_LINK" class="request-key" :aria-busy="mwm.authBusy.value"
+              :aria-disabled="mwm.authBusy.value || undefined" @click.capture="openSignIn">Sign in</NuxtLink>
+          </nav>
+        </div>
       </template>
     </SheetBar>
     <main id="form-main" tabindex="-1">
@@ -61,11 +83,16 @@ const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1]
 }
 
 .account-strip {
+  min-width: 0;
+}
+
+.account-links {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 0.35rem;
   min-width: 0;
+  min-height: max(44px, 2.75rem);
   font-size: 0.8125rem;
   white-space: nowrap;
 }
@@ -75,10 +102,11 @@ const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1]
   text-overflow: ellipsis;
 }
 
-.account-strip :is(a, button) {
+.account-links :is(a, button) {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
+  min-width: max(44px, 2.75rem);
+  min-height: max(44px, 2.75rem);
   padding: 0;
   border: 0;
   color: var(--pn-ink);
@@ -89,6 +117,8 @@ const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1]
   cursor: pointer;
 }
 
+.account-links .request-key[aria-busy='true'] { cursor: wait; }
+
 .has-mwm-account { --sheet-bar-h: 4rem; }
 
 @media (max-width: 68rem) {
@@ -97,17 +127,18 @@ const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1]
 
 @media (max-width: 640px), (max-height: 520px) and (pointer: coarse) {
   .has-mwm-account { --sheet-bar-h: 3.5rem; }
+  .account-strip { inline-size: min(14rem, 58vw); }
+  .account-links { flex-wrap: wrap; }
   .account-name { max-width: 8ch; }
   .account-action-divider { display: none; }
-  .account-strip :is(a, button) {
+  .account-links :is(a, button) {
     justify-content: center;
-    min-width: max(44px, 2.75rem);
-    min-height: max(44px, 2.75rem);
     padding-inline: 0.25rem;
   }
 }
 
 @media (max-width: 640px) and (max-width: 26rem) {
+  .account-strip { inline-size: min(10rem, 58vw); }
   .account-strip :is(.account-name, .account-greeting-divider) { display: none; }
 }
 

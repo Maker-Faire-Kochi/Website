@@ -9,17 +9,24 @@ definePageMeta({ layout: 'form', key: route => route.path })
 const id = encodeURIComponent(String(useRoute().params.id))
 const cacheControl = import.meta.server ? useResponseHeader('Cache-Control') : undefined
 if (cacheControl) cacheControl.value = 'private, no-store'
-const { data: entry, error } = await useFetch<NonNullable<ReturnType<typeof publicEntry>>>(`/api/mwm/entry/${id}`, {
+const request = useLazyFetch<NonNullable<ReturnType<typeof publicEntry>>>(`/api/mwm/entry/${id}`, {
   credentials: 'omit',
   onResponse({ response }) {
     if (cacheControl && response.ok) cacheControl.value = response.headers.get('Cache-Control') ?? 'private, no-store'
   },
 })
-if (!entry.value) throw createError({
-  statusCode: error.value?.statusCode ?? 404,
-  statusMessage: !error.value || error.value.statusCode === 404 ? 'Build not found' : 'Build unavailable',
-  fatal: true,
-})
+const { data: entry, error, status, refresh } = request
+const missing = computed(() => error.value?.statusCode === 404)
+const loading = computed(() => !entry.value && status.value !== 'error')
+
+if (import.meta.server) {
+  await request
+  if (!entry.value) throw createError({
+    statusCode: error.value?.statusCode ?? 404,
+    statusMessage: !error.value || missing.value ? 'Build not found' : 'Build unavailable',
+    fatal: true,
+  })
+}
 
 const week = computed(() => WEEKS.find(week => week.id === entry.value?.week))
 const links = computed(() => [
@@ -28,34 +35,60 @@ const links = computed(() => [
   { label: 'Video', url: entry.value?.video_url },
 ].filter(({ url }) => url && isHttpsUrl(url)))
 
-const title = computed(() => entry.value ? `${entry.value.project_title} · Make with Makey` : undefined)
+const title = computed(() => `${entry.value?.project_title ?? 'Build details'} · Make with Makey`)
 const description = computed(() => entry.value?.summary)
 useSeoMeta({ title, description, ogTitle: title, ogDescription: description })
 </script>
 
 <template>
-  <div v-if="entry" class="mwm-sheet">
+  <div class="mwm-sheet">
+    <p class="visually-hidden" role="status">{{ loading ? 'Loading build details…' : '' }}</p>
     <header class="field field-yellow sheet-title">
       <div class="wrap">
         <MwmSprintNav />
-        <NuxtLink v-if="week" :to="`/makewithmakey/challenges/${week.id}`">Week {{ week.id }} · {{ week.title }}</NuxtLink>
-        <div class="hbox"><h1 class="display">{{ entry.project_title }}</h1></div>
-        <p class="lede team">{{ entry.team_name }}</p>
+        <div class="entry-heading" :aria-busy="loading">
+          <template v-if="entry">
+            <NuxtLink v-if="week" :to="`/makewithmakey/challenges/${week.id}`">Week {{ week.id }} · {{ week.title }}</NuxtLink>
+            <div class="hbox"><h1 class="display">{{ entry.project_title }}</h1></div>
+            <p class="lede team">{{ entry.team_name }}</p>
+          </template>
+          <template v-else-if="loading">
+            <h1 class="visually-hidden">Build details</h1>
+            <LoadingSkeleton :width="12" :height="1.5" />
+            <div class="hbox"><LoadingSkeleton shape="block" :width="35" class="entry-title-skeleton" /></div>
+            <LoadingSkeleton :width="16" class="entry-team-skeleton" />
+          </template>
+          <div v-else class="hbox"><h1 class="display">Build details</h1></div>
+        </div>
       </div>
     </header>
     <section class="field field-paper sheet-body" aria-label="Build details">
-      <div class="wrap">
-        <p class="copy summary">{{ entry.summary }}</p>
-        <div v-if="links.length" class="sheet-actions">
-          <a v-for="(link, index) in links" :key="link.label" :href="link.url!" class="key"
-            :class="{ 'key-red': index === 0 }" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+      <div class="wrap" :aria-busy="loading">
+        <div v-if="error" class="sheet-ruled">
+          <p role="alert">{{ missing ? 'Build not found.' : 'Build details are temporarily unavailable.' }}</p>
+          <button v-if="!missing" type="button" class="key key-red request-key" :disabled="status === 'pending'"
+            :aria-busy="status === 'pending'" @click="refresh({ dedupe: 'defer' })">Retry</button>
         </div>
+        <template v-else-if="entry">
+          <p class="copy summary">{{ entry.summary }}</p>
+          <div v-if="links.length" class="sheet-actions">
+            <a v-for="(link, index) in links" :key="link.label" :href="link.url!" class="key"
+              :class="{ 'key-red': index === 0 }" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+          </div>
+        </template>
+        <template v-else>
+          <LoadingSkeleton :width="38" :lines="4" />
+          <LoadingSkeleton shape="block" :width="12" :height="3" />
+        </template>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
+.entry-heading { display: grid; gap: 0.75rem; }
+.entry-title-skeleton { block-size: calc(min(var(--pn-d1), 9cqi) * var(--lh-display)); }
+.entry-team-skeleton { block-size: calc(clamp(1.25rem, 2vw, 1.6rem) * 1.35); }
 .team, .summary { overflow-wrap: anywhere; }
 .summary { white-space: pre-line; }
 </style>

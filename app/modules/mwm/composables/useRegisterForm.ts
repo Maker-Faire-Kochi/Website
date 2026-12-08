@@ -22,11 +22,20 @@ export function useRegisterForm() {
   const submitting = ref(false)
   const saved = ref(false)
   const errors = ref<string[]>([])
+  const showValidation = ref(false)
+  const validate = (body: ParticipantInput) =>
+    completeProfile.value ? validateProfile(body) : validateParticipant(body)
+  const validationErrors = computed(() => {
+    if (!showValidation.value) return []
+    const check = validate(form as ParticipantInput)
+    return check.ok ? [] : check.errors
+  })
 
   watch([() => account.value?.email, () => account.value?.participant?.id], () => {
     Object.assign(form, empty())
     saved.value = false
     errors.value = []
+    showValidation.value = false
   })
 
   // Consent only means something for an under-18.
@@ -36,13 +45,13 @@ export function useRegisterForm() {
   })
 
   async function submit() {
-    if (submitting.value || (saved.value && !completeProfile.value)) return
+    if (submitting.value || saved.value) return
     errors.value = []
     const body = { ...form } as ParticipantInput
     const profile = completeProfile.value
-    const check = profile ? validateProfile(body) : validateParticipant(body)
+    const check = validate(body)
     if (!check.ok) {
-      errors.value = check.errors
+      showValidation.value = true
       setMwmMood('oops')
       return
     }
@@ -64,5 +73,5 @@ export function useRegisterForm() {
     }
   }
 
-  return { form, submitting, saved, errors, completeProfile, submit }
+  return { form, submitting, saved, errors, validationErrors, completeProfile, submit }
 }

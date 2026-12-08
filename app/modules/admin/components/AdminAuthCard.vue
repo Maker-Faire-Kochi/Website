@@ -1,26 +1,38 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { Lock } from '@lucide/vue'
+import { computed, nextTick, ref } from 'vue'
 import { useAdminAuth } from '../composables/useAdminAuth'
+import AdminMotion from './AdminMotion.vue'
+import AdminOutcome from './AdminOutcome.vue'
 
 /** The lock-screen card shared by /admin/login and /admin/sign-up. */
-const props = defineProps<{ title: string, sub: string, message?: string }>()
+const props = defineProps<{ title: string, sub: string, issue?: 'locked' | 'unavailable', signedOut?: boolean, loading?: boolean }>()
 const { ready, signedIn, isOwner, requested, email, enroll, signOut } = useAdminAuth()
 const needsAccess = computed(() => ready.value && signedIn.value && !isOwner.value)
 const enrolling = ref(false)
 const error = ref('')
-const message = computed(() => {
-  if (props.message || !needsAccess.value) return props.message
-  const account = `Signed in as ${email.value || 'an account with no verified email'}.`
-  return requested.value ? `${account} An organizer has to approve your access.` : account
+const titleElement = ref<HTMLElement | null>(null)
+const heading = computed(() => {
+  if (props.issue === 'locked') return 'Admin is locked'
+  if (props.issue === 'unavailable') return 'Sign-in unavailable'
+  if (needsAccess.value) return requested.value ? 'Request pending' : 'Organizer access'
+  return props.title
 })
 
+function reload() {
+  window.location.reload()
+}
+
 async function requestAccess() {
+  if (enrolling.value) return
   enrolling.value = true
   error.value = ''
   try {
     await enroll()
     if (isOwner.value) await navigateTo('/admin')
+    else if (requested.value) {
+      await nextTick()
+      if (document.activeElement === document.body) titleElement.value?.focus()
+    }
   } catch (err) {
     error.value = (err as { data?: { statusMessage?: string } }).data?.statusMessage || 'Could not request organizer access. Try again.'
   } finally {
@@ -30,80 +42,78 @@ async function requestAccess() {
 </script>
 
 <template>
-  <div class="login-card">
-    <div class="lock-badge">
-      <Lock :size="14" :stroke-width="2.5" aria-hidden="true" />
-      Locked
+  <AdminMotion class="login-card" motion-key="auth-card" :active="!loading" :aria-busy="loading"
+    :aria-labelledby="loading ? undefined : 'admin-auth-title'">
+    <header class="auth-head">
+      <div class="title-box">
+        <h1 :id="loading ? undefined : 'admin-auth-title'" ref="titleElement" tabindex="-1">{{ loading ? title : heading }}</h1>
+      </div>
+    </header>
+    <div class="auth-body">
+      <div v-if="loading" class="auth-placeholder">
+        <LoadingSkeleton :lines="2" />
+        <LoadingSkeleton shape="block" :height="2.75" />
+        <LoadingSkeleton shape="block" :height="2.75" />
+        <LoadingSkeleton shape="block" :height="2.75" />
+      </div>
+      <p v-else-if="issue === 'locked'" role="status">Organizer sign-in is disabled on this deployment. Contact the site owner to restore access.</p>
+      <template v-else-if="issue === 'unavailable'">
+        <p role="alert">The sign-in service couldn’t load. Check your connection and try again.</p>
+        <button class="key key-red" type="button" @click="reload">Reload page</button>
+      </template>
+      <template v-else-if="needsAccess">
+        <div class="account-state" role="status">
+          <p class="account">{{ email ? `Signed in as ${email}` : 'Signed in with no verified email' }}</p>
+          <p v-if="requested">Your access is waiting for the site owner’s approval. Sign in again after they approve it.</p>
+          <p v-else>Request access to use the organizer dashboard. The site owner reviews each request.</p>
+        </div>
+        <AdminOutcome :message="error" error />
+        <button v-if="!requested" type="button" class="key key-red request-key" :disabled="enrolling" :aria-busy="enrolling" @click="requestAccess">
+          Request organizer access
+        </button>
+        <button type="button" class="key" :disabled="enrolling" @click="signOut">Sign out</button>
+      </template>
+      <template v-else>
+        <p>{{ sub }}</p>
+        <p v-if="signedOut" class="admin-state" role="status">You’re signed out. Sign in to continue.</p>
+        <slot />
+      </template>
     </div>
-    <h1>{{ title }}</h1>
-    <p class="sub">{{ sub }}</p>
-    <div v-if="message" class="lock-banner" role="alert">{{ message }}</div>
-    <template v-if="needsAccess">
-      <div v-if="error" class="lock-banner" role="alert">{{ error }}</div>
-      <button v-if="!requested" type="button" class="key key-red btn" :disabled="enrolling" @click="requestAccess">
-        {{ enrolling ? 'Requesting…' : 'Request organizer access' }}
-      </button>
-      <button type="button" class="key key-red btn" :disabled="enrolling" @click="signOut">Sign out</button>
-    </template>
-    <slot v-else />
-  </div>
+  </AdminMotion>
 </template>
 
 <style scoped>
 .login-card {
-  position: relative;
-  max-width: 26rem;
-  margin: 4rem auto;
-  padding: 2rem 1.75rem 1.5rem;
+  max-width: 30rem;
+  margin: clamp(0.5rem, 4vw, 3rem) auto;
   background: var(--pn-enamel);
-  border: 1px solid var(--pn-ink);
-  box-shadow: 0 1px 2px rgba(34, 34, 34, 0.06), 0 10px 28px rgba(34, 34, 34, 0.08);
-  font-family: var(--font-readout);
-}
-.login-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-  background: linear-gradient(90deg, var(--color-red-cta) 0 33%, var(--color-cyan) 33% 66%, var(--pn-ink) 66%);
-}
-.lock-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.55rem;
-  margin-bottom: 1rem;
-  font-size: 0.66rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #fff;
-  background: var(--pn-ink);
-}
-h1 {
-  margin: 0 0 0.6rem;
-  font-family: var(--font-panel);
-  font-weight: 400;
-  font-size: 2.4rem;
-  line-height: var(--lh-display);
-  text-transform: uppercase;
-  color: var(--pn-ink);
-}
-.sub {
-  margin: 0 0 1.5rem;
-  font-size: 0.82rem;
-  line-height: 1.5;
-  color: var(--pn-label);
-}
-.lock-banner {
-  margin-bottom: 1.25rem;
-  padding: 0.75rem 0.85rem;
-  border: 1px solid var(--color-red-cta);
-  box-shadow: inset 3px 0 0 var(--color-red-cta);
-  font-size: 0.8rem;
-  line-height: 1.45;
-  color: var(--color-red-cta);
+  border: 0.0625rem solid var(--pn-ink);
   overflow-wrap: anywhere;
 }
-.btn { width: 100%; margin-top: 0.25rem; }
+.auth-head, .auth-body { padding: clamp(1rem, 4vw, 1.75rem); }
+.auth-head {
+  background: var(--field-yellow);
+  border-bottom: 0.125rem solid var(--pn-ink);
+}
+.title-box { container-type: inline-size; }
+h1 {
+  margin: 0;
+  font-family: var(--font-panel);
+  font-weight: 400;
+  font-size: min(2.5rem, 9.25cqi);
+  line-height: var(--lh-display);
+  text-wrap: balance;
+  text-transform: uppercase;
+  color: var(--field-blue);
+}
+.auth-body, .account-state { display: grid; min-width: 0; gap: 0.75rem; }
+.auth-placeholder { display: grid; align-content: start; gap: 0.75rem; min-block-size: 21.75rem; }
+.auth-body > p, .account-state p { line-height: 1.5; }
+.account { font-weight: 650; }
+.auth-body :deep(.cl-rootBox), .auth-body :deep(.cl-cardBox) { min-width: 0; max-width: 100%; }
+.auth-body :deep(.cl-footerActionLink) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
 </style>

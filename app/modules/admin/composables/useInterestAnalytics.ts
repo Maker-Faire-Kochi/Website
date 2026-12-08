@@ -49,8 +49,8 @@ export async function leaveIfLocked(e: unknown, next: string): Promise<boolean> 
 }
 
 /** Every response, newest first, from D1 (one request: there is no 1000-row page cap). */
-export function fetchInterestResponses() {
-  return adminFetch<InterestResponseRow[]>('/api/admin/interest/data')
+export function fetchInterestResponses(signal?: AbortSignal) {
+  return adminFetch<InterestResponseRow[]>('/api/admin/interest/data', { signal })
 }
 
 export function updateInterestStatus(id: string, status: string) {

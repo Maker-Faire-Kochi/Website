@@ -1,113 +1,175 @@
 <script setup lang="ts">
-import MwmMakey from './MwmMakey.vue'
 import { BUILD_DAYS, HOST_KIT } from '~~/shared/mwm/schedule'
 import { BUILDATHON } from '~~/shared/mwm/types'
+import KeralaDistrictMap from './KeralaDistrictMap.vue'
 
-const cities = BUILDATHON.filter((b) => b.value !== 'online').map((b) => b.label).join(' and ')
+const districts = { kochi: 'Ernakulam', calicut: 'Kozhikode' } as const
+const inPerson = BUILDATHON.filter((b) => b.value !== 'online')
+const cities = inPerson.map((b) => b.label).join(' and ')
+const buildCities = Object.fromEntries(inPerson.map((b) => [districts[b.value], b.label]))
 const isOff = (event: string) => event.startsWith('No ')
 </script>
 
 <template>
-  <section id="build-days" class="field field-blue" aria-labelledby="bd-title">
-    <div class="wrap">
-      <div class="bd-head">
-        <div class="hbox"><h2 id="bd-title" class="display-2">Build days</h2></div>
-        <p class="copy bd-lede">In person, on Saturdays, in {{ cities }}. Everything else happens online.</p>
-        <MwmMakey scene="mwm-builddays" />
+  <section id="build-days" class="field field-paper" aria-labelledby="bd-title">
+    <div class="wrap bd-layout">
+      <div class="bd-map">
+        <div class="hbox" data-reveal><h2 id="bd-title" class="display-2">Where</h2></div>
+        <KeralaDistrictMap :build-cities="buildCities" />
+        <NuxtLink to="/makewithmakey/map" class="key" data-reveal>Explore the maker map</NuxtLink>
       </div>
 
-      <table class="mwm-table bd-table">
-        <caption class="visually-hidden">Build days in {{ cities }}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">What</th>
-            <th scope="col">Details</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="d in BUILD_DAYS" :key="d.iso" :class="{ 'is-off': isOff(d.event) }">
-            <th scope="row"><time :datetime="d.iso">{{ d.date }}</time></th>
-            <td data-label="What" class="bd-event">{{ d.event }}</td>
-            <td data-label="Details">{{ d.what }}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <p class="bd-host"><strong>Host a build day.</strong> {{ HOST_KIT }}</p>
+      <div class="bd-schedule">
+        <h3 id="bd-schedule-title" class="display-3 bd-schedule-title" data-reveal>Build days</h3>
+        <p class="copy bd-lede" data-reveal>In person, on Saturdays, in {{ cities }}. Everything else happens online.</p>
+        <table class="bd-table" role="table" aria-labelledby="bd-schedule-title">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Date</th>
+              <th scope="col" role="columnheader">What</th>
+              <th scope="col" role="columnheader">Details</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup" data-reveal-stagger>
+            <tr v-for="d in BUILD_DAYS" :key="d.iso" role="row" data-reveal :class="{ 'is-off': isOff(d.event) }">
+              <th scope="row" role="rowheader"><time :datetime="d.iso">{{ d.date }}</time></th>
+              <td role="cell" class="bd-event"><span class="bd-cell-label" aria-hidden="true">What</span>{{ d.event }}</td>
+              <td role="cell"><span class="bd-cell-label" aria-hidden="true">Details</span>{{ d.what }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="bd-host" data-reveal><strong>Host a build day.</strong> {{ HOST_KIT }}</p>
+      </div>
     </div>
   </section>
 </template>
 
-<style scoped src="./mwm-table.css"></style>
 <style scoped>
-.field-blue {
-  --mwm-rule: rgba(255, 255, 255, 0.3);
-}
-
-.bd-head {
+.bd-layout {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  gap: 1.25rem clamp(2rem, 5vw, 5rem);
-  align-items: end;
-  margin-bottom: clamp(2rem, 4vw, 3rem);
+  align-items: start;
+  gap: clamp(1.75rem, 5vw, 4rem);
+}
+
+.bd-map {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.bd-map .key {
+  justify-self: start;
+}
+
+.bd-schedule {
+  container-type: inline-size;
+}
+
+.bd-schedule-title {
+  font-size: min(2rem, 9cqi);
+  line-height: var(--lh-display);
+  color: var(--field-blue);
 }
 
 .bd-lede {
-  color: var(--on-blue-label);
+  margin-block: 0.75rem 1rem;
 }
 
 .bd-table {
-  border-color: var(--field-yellow);
+  width: 100%;
+  border-collapse: collapse;
+  border-block: 0.125rem solid var(--pn-ink);
+  font-family: var(--font-readout);
+  font-size: 1rem;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
-.bd-table thead th {
-  color: var(--on-blue-label);
+.bd-table tbody th { white-space: nowrap; }
+
+.bd-table :is(th, td) {
+  padding: 0.65rem 1rem 0.65rem 0;
+  vertical-align: top;
+  border-block-start: 0.0625rem solid var(--color-hairline);
+}
+
+.bd-table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.bd-table thead th,
+.bd-cell-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pn-label);
 }
 
 .bd-table tbody th {
-  width: 9rem;
-  font-family: var(--font-panel);
-  font-weight: 400;
-  color: var(--field-yellow);
-  white-space: nowrap;
+  color: var(--field-blue);
 }
 
-.bd-event {
-  width: 30%;
-  font-weight: 700;
-}
+.bd-cell-label { display: none; }
 
-/* The Christmas Saturday: no build day, so it reads quieter. */
-.is-off th,
-.is-off td {
-  color: var(--on-blue-label);
-  font-weight: 400;
-}
+.bd-event { width: 27%; font-weight: 700; }
 
-.is-off .bd-event {
-  font-style: italic;
-}
+.is-off :is(th, td) { color: var(--pn-label); font-weight: 400; }
+.is-off .bd-event { font-style: italic; }
 
 .bd-host {
-  margin-top: clamp(2rem, 4vw, 3rem);
+  margin-top: 1rem;
   max-width: 62ch;
-  padding-top: 1rem;
-  border-top: 2px solid var(--field-yellow);
-  font-size: 1.0625rem;
-  line-height: 1.6;
+  font-size: 1rem;
+  line-height: 1.55;
 }
 
-@media (max-width: 900px) {
-  .bd-head {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 44rem) {
+  .bd-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container (max-width: 34rem) {
+  /* Keep column headers available to screen readers when the cells stack. */
+  .bd-table thead {
+    position: absolute;
+    width: 0.0625rem;
+    height: 0.0625rem;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-}
 
-@media (max-width: 640px) {
-  .bd-table tbody th,
-  .bd-event {
-    width: auto;
+  .bd-table,
+  .bd-table tbody,
+  .bd-table tr,
+  .bd-table tbody :is(th, td) {
+    display: block;
+  }
+
+  .bd-table tbody tr {
+    padding-block: 0.65rem;
+    border-block-start: 0.0625rem solid var(--color-hairline);
+  }
+
+  .bd-table tbody tr:first-child {
+    border-block-start: 0;
+  }
+
+  .bd-table tbody :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .bd-table td {
+    margin-top: 0.3rem;
+  }
+
+  .bd-event { width: auto; }
+
+  .bd-cell-label {
+    display: block;
+    font-style: normal;
   }
 }
 </style>

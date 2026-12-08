@@ -2,14 +2,13 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { mwmKeepOut, type ScreenRect } from '~/three/core/signal'
 import { EVENT } from '~/composables/useCountdown'
-import { TIMELINE, WEEKS } from '~~/shared/mwm/schedule'
+import { WEEKS } from '~~/shared/mwm/schedule'
 import { BUILDATHON } from '~~/shared/mwm/types'
 import { challengeCountWord, CHALLENGES, countdownUnits, phaseLine } from '../composables/phase'
 import { useSprintClock } from '../composables/useSprintClock'
 
 const { tick } = useSprintClock()
 
-const registration = TIMELINE.find((t) => t.label === 'Registration open')
 const cities = BUILDATHON.filter((b) => b.value !== 'online').map((b) => b.label).join(' and ')
 const firstDrop = WEEKS.find((w) => w.id === 1)!
 
@@ -21,8 +20,9 @@ const units = computed(() => (tick.value && line.value?.target ? countdownUnits(
 
 // Standalone document entry needs the same server-side Save-Data hint as /.
 useState('hero-save-data', () => useRequestHeaders(['save-data'])['save-data'] === 'on')
-const { view, toggle } = useMotion()
+const { state: motion, view, toggle } = useMotion()
 const playfield = ref<HTMLElement | null>(null)
+const factsEntering = ref(false)
 const slot = ref<{ action: (name: string) => string | null } | null>(null)
 const unavailable = ref(false)
 const status = ref('')
@@ -53,6 +53,7 @@ function scheduleMeasure() {
 }
 
 onMounted(() => {
+  factsEntering.value = motion.value === 'running'
   const field = playfield.value
   if (!field) return
   measure()
@@ -62,6 +63,10 @@ onMounted(() => {
   window.addEventListener('resize', scheduleMeasure, { passive: true })
   document.fonts.addEventListener('loadingdone', scheduleMeasure)
 })
+
+watch(motion, (value) => {
+  if (value !== 'running') factsEntering.value = false
+}, { flush: 'sync' })
 
 onBeforeUnmount(() => {
   observer?.disconnect()
@@ -80,7 +85,7 @@ onBeforeUnmount(() => {
         ref="slot"
         scene="mwm-hero"
         poster="/img/scenes/mwm-hero"
-        phone-media="(max-width: 900px)"
+        phone-media="(max-width: 56.25rem)"
         input-host=".mwm-playfield"
         class="mwm-hero-scene"
         aria-hidden="true"
@@ -123,24 +128,15 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="wrap">
-      <ul class="facts">
-        <li v-if="registration">
-          <span class="label fact-k">Registration open</span>
-          <span class="fact-v">{{ registration.when.replace(' to ', ' – ') }}</span>
-        </li>
-        <li>
-          <span class="label fact-k">Challenges</span>
-          <span class="fact-v">{{ CHALLENGES.length }}, one a week</span>
-        </li>
-        <li>
-          <span class="label fact-k">Teams</span>
-          <span class="fact-v">Up to 4 people</span>
-        </li>
-        <li>
-          <span class="label fact-k">Where</span>
-          <span class="fact-v">Online, from anywhere</span>
-          <span class="fact-sub">plus build days in {{ cities }}</span>
-        </li>
+      <ul
+        class="facts"
+        :class="{ 'mwm-facts-entering': factsEntering }"
+        role="list"
+        @animationend.self="factsEntering = false"
+      >
+        <li>{{ CHALLENGES.length }} challenges + a warm-up</li>
+        <li>Build days in {{ cities }}</li>
+        <li>Free</li>
       </ul>
 
       <div class="phase" role="group" aria-label="Where the sprint is now">
@@ -217,7 +213,7 @@ onBeforeUnmount(() => {
 }
 
 .hero-key {
-  min-height: 56px;
+  min-height: 3.5rem;
   padding-inline: 1.75rem;
   font-size: 1rem;
 }
@@ -227,30 +223,15 @@ onBeforeUnmount(() => {
 }
 
 .facts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.5rem clamp(1.5rem, 3vw, 3rem);
-  margin: clamp(2.5rem, 5vw, 4rem) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.facts li {
   display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding-top: 0.9rem;
-  border-top: 2px solid var(--field-blue);
-}
-
-.fact-k {
-  color: var(--pn-ink);
-}
-
-.fact-v {
-  font-family: var(--font-panel);
-  font-size: clamp(1.1rem, 1.6vw, 1.4rem);
-  line-height: 1.25;
+  flex-wrap: wrap;
+  gap: 0.4rem clamp(1rem, 4vw, 3rem);
+  margin: clamp(1rem, 3vw, 2rem) 0 0;
+  padding: 0.75rem 0;
+  border-block: 0.125rem solid var(--field-blue);
+  list-style: none;
+  font-weight: 700;
+  line-height: 1.4;
   color: var(--field-blue);
 }
 
@@ -299,11 +280,6 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.fact-sub {
-  font-size: 1rem;
-  line-height: 1.4;
-}
-
 .count-unit b {
   margin-right: 0.2rem;
   font-family: var(--font-panel);
@@ -316,17 +292,7 @@ onBeforeUnmount(() => {
   flex-basis: 100%;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .phase-lamp {
-    animation: lamp 2s ease-in-out infinite;
-  }
-}
-
-@keyframes lamp {
-  50% { opacity: 0.35; }
-}
-
-@media (max-width: 900px) {
+@media (max-width: 56.25rem) {
   .mwm-playfield {
     display: flex;
     flex-direction: column;
@@ -347,18 +313,9 @@ onBeforeUnmount(() => {
   .hero-title {
     font-size: min(7rem, 13cqi);
   }
-
-  .facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
-@media (max-width: 480px) {
-  .facts {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-  }
-
+@media (max-width: 30rem) {
   .hero-key {
     flex: 1 1 100%;
   }
