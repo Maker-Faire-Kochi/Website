@@ -12,6 +12,9 @@ const slot = ref<{ action: (name: string) => string | null } | null>(null)
 const unavailable = ref(false)
 const status = ref('')
 const { view } = useMotion()
+// Every Makey slot is at most 22rem; from 1920px wide a rem is at least 1/120 of the screen (18.3vw).
+// rem here follows the visitor's default font size, so a larger text setting asks for a larger poster.
+const SIZES = '(min-width: 1920px) max(19vw, 22rem), 22rem'
 const poster = computed(() => `/img/scenes/${props.scene}${props.week != null && props.week !== 1 ? `-w${props.week}` : ''}`)
 </script>
 
@@ -22,6 +25,7 @@ const poster = computed(() => `/img/scenes/${props.scene}${props.week != null &&
       :scene="scene"
       :poster="poster"
       :data-week="week"
+      :sizes="SIZES"
       class="mwm-makey-slot"
       aria-hidden="true"
       @unavailable="unavailable = true"
