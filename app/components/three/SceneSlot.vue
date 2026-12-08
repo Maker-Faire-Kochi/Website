@@ -32,6 +32,12 @@ const props = withDefaults(defineProps<{
   phoneMedia?: string
   /** object-position of the poster: the centre of the focus box, so a cover crop keeps the subject. */
   posterPosition?: string
+  /**
+   * The slot's rendered width, as an <img sizes> value. Only for scenes whose 768 poster is the
+   * same drawing as 1440/2160 (the square Makey scenes): it puts 768w in the wide srcset so a small
+   * slot stops fetching the 2160 file. Without it the wide sources assume a full-width slot.
+   */
+  sizes?: string
 }>(), { posterAlt: '', priority: false, phoneMedia: '(max-width: 767px)', posterPosition: '50% 50%' })
 
 /** 'unavailable': this visitor will only ever see the poster (Save-Data, no WebGL, build failed). */
@@ -40,6 +46,7 @@ const emit = defineEmits<{ unavailable: [], playable: [value: boolean] }>()
 const root = ref<HTMLElement | null>(null)
 const showPoster = ref(true)
 const posterUrl = (width: number, ext: string) => `${props.poster}-${width}.${ext}${props.posterVersion ? `?v=${encodeURIComponent(props.posterVersion)}` : ''}`
+const wideSrcset = (ext: string) => [...(props.sizes ? [768] : []), 1440, 2160].map(w => `${posterUrl(w, ext)} ${w}w`).join(', ')
 const { state, init } = useMotion()
 
 const IGNORE = 'a, button, input, select, textarea, label, summary, [role="button"], [contenteditable], [data-scene-ignore]'
@@ -311,8 +318,8 @@ onBeforeUnmount(() => {
            is a different drawing, so it is chosen by media, not by width. -->
       <source :media="phoneMedia" type="image/avif" :srcset="posterUrl(768, 'avif')">
       <source :media="phoneMedia" type="image/webp" :srcset="posterUrl(768, 'webp')">
-      <source type="image/avif" :srcset="`${posterUrl(1440, 'avif')} 1440w, ${posterUrl(2160, 'avif')} 2160w`" sizes="100vw">
-      <source type="image/webp" :srcset="`${posterUrl(1440, 'webp')} 1440w, ${posterUrl(2160, 'webp')} 2160w`" sizes="100vw">
+      <source type="image/avif" :srcset="wideSrcset('avif')" :sizes="sizes ?? '100vw'">
+      <source type="image/webp" :srcset="wideSrcset('webp')" :sizes="sizes ?? '100vw'">
       <img :src="posterUrl(1440, 'webp')" :alt="posterAlt" :fetchpriority="priority ? 'high' : undefined" :loading="priority ? undefined : 'lazy'" :decoding="priority ? undefined : 'async'" :style="{ objectPosition: posterPosition }">
     </picture>
   </div>

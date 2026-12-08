@@ -9,9 +9,17 @@ import { useMwmAccount } from '../composables/useMwmAccount'
 const { openWeeks } = useMwmAccount()
 // Built from parts: Node and browsers disagree on the day period's case ("AM" / "am"), which breaks hydration.
 const dropParts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true })
+// The weeks are fixed instants: format each once (one formatToParts call), not on every render.
+const dropTimes = new Map<number, string>()
 const dropTime = (d: Date) => {
-  const part = (type: string) => dropParts.formatToParts(d).find((x) => x.type === type)?.value ?? ''
-  return `${part('hour')}:${part('minute')} ${part('dayPeriod').toLowerCase()}`
+  let label = dropTimes.get(d.getTime())
+  if (label === undefined) {
+    const parts = dropParts.formatToParts(d)
+    const part = (type: string) => parts.find((x) => x.type === type)?.value ?? ''
+    label = `${part('hour')}:${part('minute')} ${part('dayPeriod').toLowerCase()}`
+    dropTimes.set(d.getTime(), label)
+  }
+  return label
 }
 const { data, error, status, refresh } = useChallengeFeed({ lazy: true, timeout: 6000 })
 const lastSuccess = shallowRef(data.value)
