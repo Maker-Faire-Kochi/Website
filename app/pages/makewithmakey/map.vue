@@ -19,7 +19,10 @@ const districts = computed(() => data.value?.districts ?? KERALA_DISTRICTS.map(d
       <div class="wrap">
         <MwmSprintNav />
         <div class="hbox"><h1 class="display">Maker map</h1></div>
-        <p class="copy">See how many makers opted into public listing and how many accepted builds are published in each district.</p>
+        <p class="copy">See participant totals and published builds by district. Participant totals include makers who opt into map counts or public listing.</p>
+        <div class="sheet-actions">
+          <NuxtLink to="/makewithmakey/submit" class="key key-red">Submit a build</NuxtLink>
+        </div>
       </div>
     </header>
     <section class="field field-paper sheet-body" aria-label="District counts">

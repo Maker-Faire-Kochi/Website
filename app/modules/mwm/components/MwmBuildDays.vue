@@ -7,7 +7,6 @@ const districts = { kochi: 'Ernakulam', calicut: 'Kozhikode' } as const
 const inPerson = BUILDATHON.filter((b) => b.value !== 'online')
 const cities = inPerson.map((b) => b.label).join(' and ')
 const buildCities = Object.fromEntries(inPerson.map((b) => [districts[b.value], b.label]))
-const isOff = (event: string) => event.startsWith('No ')
 </script>
 
 <template>
@@ -20,8 +19,8 @@ const isOff = (event: string) => event.startsWith('No ')
       </div>
 
       <div class="bd-schedule">
-        <h3 id="bd-schedule-title" class="display-3 bd-schedule-title" data-reveal>Build days</h3>
-        <p class="copy bd-lede" data-reveal>In person, on Saturdays, in {{ cities }}. Everything else happens online.</p>
+        <h3 id="bd-schedule-title" class="display-3 bd-schedule-title" data-reveal>Maker Corners build days</h3>
+        <p class="copy bd-lede" data-reveal>Join the warm-up online or at the Monday kick-off. Saturday build days in {{ cities }} offer tools, components and help from mentors.</p>
         <table class="bd-table" role="table" aria-labelledby="bd-schedule-title">
           <thead role="rowgroup">
             <tr role="row">
@@ -31,7 +30,7 @@ const isOff = (event: string) => event.startsWith('No ')
             </tr>
           </thead>
           <tbody role="rowgroup" data-reveal-stagger>
-            <tr v-for="d in BUILD_DAYS" :key="d.iso" role="row" data-reveal :class="{ 'is-off': isOff(d.event) }">
+            <tr v-for="d in BUILD_DAYS" :key="d.iso" role="row" data-reveal>
               <th scope="row" role="rowheader"><time :datetime="d.iso">{{ d.date }}</time></th>
               <td role="cell" class="bd-event"><span class="bd-cell-label" aria-hidden="true">What</span>{{ d.event }}</td>
               <td role="cell"><span class="bd-cell-label" aria-hidden="true">Details</span>{{ d.what }}</td>
@@ -115,8 +114,6 @@ const isOff = (event: string) => event.startsWith('No ')
 
 .bd-event { width: 27%; font-weight: 700; }
 
-.is-off :is(th, td) { color: var(--pn-label); font-weight: 400; }
-.is-off .bd-event { font-style: italic; }
 
 .bd-host {
   margin-top: 1rem;

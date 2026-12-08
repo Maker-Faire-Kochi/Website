@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DOC_CHECKLIST, WEEKS } from '~~/shared/mwm/schedule'
+import { DOC_CHECKLIST, FINAL_LABEL, REVIEW_HOURS, WEEKS, sprintWindows } from '~~/shared/mwm/schedule'
 import { BUILDATHON, BUILD_TYPE_LABELS, type EntryChecklist, type EntryStatus, type FindingRow, type MwmAdminData, type RejectReason } from '~~/shared/mwm/types'
 import { isHttpsUrl, MAX_LEN } from '~~/shared/mwm/validate'
 import { useAdminAuth } from '../composables/useAdminAuth'
@@ -47,6 +47,21 @@ const search = ref('')
 const confirmation = ref<InstanceType<typeof AdminConfirm> | null>(null)
 const { state: motion } = useMotion()
 
+const nowMs = ref<number | null>(null)
+let clockOffset = 0
+let clockTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  clockTimer = setInterval(() => {
+    if (nowMs.value !== null) nowMs.value = Date.now() + clockOffset
+  }, 30_000)
+})
+onUnmounted(() => clearInterval(clockTimer))
+
+const windows = computed(() => nowMs.value === null ? null : sprintWindows(new Date(nowMs.value)))
+const isOverdue = (entry: MwmAdminEntry) => nowMs.value !== null && entry.status === 'pending_review'
+  && entry.review_due_at !== null && Date.parse(entry.review_due_at) <= nowMs.value
+const overdueCount = computed(() => data.value?.entries.filter(isOverdue).length ?? 0)
+
 const participants = computed(() => new Map(data.value?.participants.map(row => [row.id, row])))
 const entryIndex = computed(() => new Map(data.value?.entries.map(row => [row.id, row])))
 const totals = computed(() => {
@@ -80,11 +95,14 @@ const analytics = computed(() => {
 })
 const queue = computed(() => {
   const query = search.value.trim().toLowerCase()
-  return data.value?.entries.filter(entry =>
+  const entries = data.value?.entries.filter(entry =>
     (!filterWeek.value || String(entry.week) === filterWeek.value)
     && (!filterStatus.value || entry.status === filterStatus.value)
     && (!query || [entry.project_title, entry.team_name].some(value => value.toLowerCase().includes(query))),
   ) ?? []
+  return filterStatus.value === 'pending_review'
+    ? entries.sort((a, b) => (a.review_due_at ?? a.submitted_at).localeCompare(b.review_due_at ?? b.submitted_at))
+    : entries
 })
 
 function clearFilters() {
@@ -216,6 +234,8 @@ async function load() {
     const rows = await fetchMwmData(signal)
     if (signal.aborted) return
     data.value = rows
+    nowMs.value = Date.parse(rows.asOf)
+    clockOffset = nowMs.value - Date.now()
     if (selectedId.value && !selected.value) {
       drawer.value?.close()
       actionStatus.value = 'This entry is no longer available.'
@@ -365,6 +385,11 @@ async function exportCsv(kind: MwmExportKind) {
           <LoadingSkeleton v-if="initialLoad" :width="11" :height="1.3125" />
           <template v-else>Signed in as {{ email }}</template>
         </p>
+        <p v-if="windows" class="admin-count">
+          Registration {{ windows.registration }} · Submissions {{ windows.submissions }}
+          <template v-if="windows.submissions === 'upcoming'"> · Opens {{ WEEKS[0]!.opensLabel }}</template>
+          <template v-else-if="windows.submissions === 'open'"> · Closes {{ FINAL_LABEL }}</template>
+        </p>
       </div>
       <div class="admin-actions">
         <a v-if="data || initialLoad" class="key" href="#mwm-queue">Review queue</a>
@@ -409,6 +434,10 @@ async function exportCsv(kind: MwmExportKind) {
             </dd>
           </div>
         </dl>
+        <p v-if="data" class="admin-count">
+          {{ REVIEW_HOURS }}-hour review target. Pending builds are ordered by due time.
+          <strong v-if="overdueCount">{{ overdueCount }} overdue</strong>
+        </p>
         <div class="admin-filters" role="group" aria-label="Filter builds">
           <label class="admin-field">Search
             <input v-model="search" class="admin-input" type="search" placeholder="Project or team name" />
@@ -448,7 +477,14 @@ async function exportCsv(kind: MwmExportKind) {
                   </button>
                 </th>
                 <td><AdminStatusChip :label="statuses[entry.status]" :tone="statusTones[entry.status]" /></td>
-                <td>{{ entry.week }}</td><td>{{ entry.team_name }}</td><td>{{ when(entry.submitted_at) }}</td>
+                <td>{{ entry.week }}</td><td>{{ entry.team_name }}</td>
+                <td>
+                  <time :datetime="entry.submitted_at">{{ when(entry.submitted_at) }}</time>
+                  <div v-if="entry.review_due_at">
+                    <strong v-if="isOverdue(entry)">Overdue · </strong>
+                    Due <time :datetime="entry.review_due_at">{{ when(entry.review_due_at) }}</time>
+                  </div>
+                </td>
               </tr>
             </AdminMotion>
           </table>
@@ -536,7 +572,7 @@ async function exportCsv(kind: MwmExportKind) {
         <div class="drawer-details admin-load-stack" :aria-busy="entryRefreshing">
           <div class="drawer-details-content" :inert="entryRefreshing">
             <p><strong>{{ selected.team_name }}</strong> · Revision {{ selected.revision }}
-              · {{ selected.week === 0 ? 'Warm-up' : selected.on_time ? 'On time' : 'Outside the on-time window' }}</p>
+              <template v-if="selected.week === 0"> · Warm-up</template></p>
             <p class="entry-text">{{ selected.summary }}</p>
             <p>Build type · {{ selected.build_type ? BUILD_TYPE_LABELS[selected.build_type] : 'Not set' }}</p>
             <p v-if="repoCheckLabel">{{ repoCheckLabel }}</p>

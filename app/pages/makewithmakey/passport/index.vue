@@ -142,7 +142,7 @@ const stampedWeeks = computed(() => account.value?.passport?.stamps.map(({ week 
           <div v-else>
             <h2 class="display-2">{{ account ? 'Get your maker passport' : 'Open your passport' }}</h2>
             <p>{{ account
-              ? 'Register for the sprint to get your passport number and starter badge.'
+              ? 'Register for the sprint to get your maker passport.'
               : 'Sign in with the account you used to register to see your stamps, rewards and sharing choices.' }}</p>
             <NuxtLink :to="REGISTER_LINK" class="key key-red">{{ account ? 'Register for the sprint' : 'Sign in to open your passport' }}</NuxtLink>
           </div>

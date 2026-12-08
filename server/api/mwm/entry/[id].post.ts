@@ -40,9 +40,10 @@ export default defineEventHandler(async (event) => {
 
   const inviteHandles = data?.invite_handles ?? validInviteHandles(body.invite_handles)
   if (!inviteHandles) {
-    throw createError({ statusCode: 400, statusMessage: 'Invite up to three different passport handles' })
+    throw createError({ statusCode: 400, statusMessage: 'Invite one teammate by passport handle' })
   }
-  const revokeHandles = validInviteHandles(body.revoke_handles)
+  // Leads can still withdraw multiple pending invites from an older roster.
+  const revokeHandles = validInviteHandles(body.revoke_handles, 3)
   if (!revokeHandles) {
     throw createError({ statusCode: 400, statusMessage: 'Revoke up to three pending invites by passport handle' })
   }

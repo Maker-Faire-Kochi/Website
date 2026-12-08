@@ -5,7 +5,7 @@ type ParticipantVisibility = Pick<ParticipantRow, 'under18' | 'public_listing_co
 type PassportParticipant = Pick<ParticipantRow, 'id' | 'name' | 'city' | 'district' | 'handle' | 'passport_number'> & ParticipantVisibility
 type EntryVisibility = Pick<EntryRow, 'id' | 'lead_id' | 'status' | 'public_listing_consent'>
 type PublicationMember = Pick<EntryMemberRow, 'entry_id' | 'participant_id' | 'state'> & ParticipantVisibility
-type PassportEntry = EntryVisibility & Pick<EntryRow, 'week' | 'on_time'>
+type PassportEntry = EntryVisibility & Pick<EntryRow, 'week'>
 type PassportGroup = { entry: PassportEntry, members: readonly PublicationMember[], stamp: PassportStamp | null }
 
 export function isParticipantPublic(participant: ParticipantVisibility): boolean {

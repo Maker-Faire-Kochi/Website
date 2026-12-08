@@ -1,4 +1,5 @@
-// Run against local D1 and `NUXT_PUBLIC_MWM_ACCOUNTS=true NUXT_MWM_REPO_CHECK=off npm run dev`.
+// Run during an open submission window against local D1 and
+// `NUXT_PUBLIC_MWM_ACCOUNTS=true NUXT_MWM_REPO_CHECK=off npm run dev`.
 // a maker signs in by email code, registers and submits; an organizer requests access, is approved in local D1,
 // accepts the entry; the maker sees the stamp. Clerk dev test users (+clerk_test, code 424242) and every row are removed.
 //   node --env-file=.env scripts/check-mwm-e2e.mjs
@@ -84,11 +85,11 @@ try {
     if (rows[0].n !== 1) throw new Error('expected exactly one admin_users row (the organizer), got ' + rows[0].n)
     d1(`UPDATE admin_users SET organizer = 1, decided_by = 'e2e' WHERE email = 'mwm-e2e-${RUN}-org+clerk_test@example.com'`)
     await a.goto(BASE + '/admin/makewithmakey', { waitUntil: 'networkidle' })
-    await a.getByRole('button', { name: 'Review me build' }).first().click({ timeout: 20000 })
+    await a.getByRole('button', { name: 'Review Review me build', exact: true }).click({ timeout: 20000 })
   })
   await a.screenshot({ path: OUT + '/admin-drawer.png' })
   await step('organizer accepts the entry', async () => {
-    const sel = a.locator('.drawer select').first(); await sel.selectOption('accepted')
+    await a.locator('.drawer input[name="review-decision"][value="accepted"]').check()
     await a.locator('.drawer button[type="submit"]').click()
     await a.locator('.drawer').getByText('Repo check skipped in development').waitFor({ timeout: 20000 })
     const s = d1(`SELECT status, revision FROM mwm_entries WHERE project_title = 'Review me build'`)[0]
@@ -101,7 +102,7 @@ try {
     await p.goto(BASE + '/makewithmakey/passport', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500)
     await p.screenshot({ path: OUT + '/passport.png' })
     const t = await p.locator('main').innerText(); if (!/MWM-27-/.test(t)) throw new Error('no passport number')
-    await p.getByText(/Week \d+ · Stamped/).waitFor({ timeout: 20000 })
+    await p.locator('.stamp-status').filter({ hasText: /^Stamped$/i }).first().waitFor({ timeout: 20000 })
   })
   await step('maker signs out into a fresh sprint page', async () => {
     await Promise.all([

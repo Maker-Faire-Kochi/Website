@@ -1,9 +1,10 @@
-import { currentPhase, DOC_CHECKLIST, FINAL_DEADLINE, HARDWARE_CHECKLIST, isOnTime, REGISTRATION_OPENS, registrationIsOpen, REWARDS, WEEKS, weekIsOpen } from '../shared/mwm/schedule'
+import { BUILD_DAYS, currentPhase, DOC_CHECKLIST, FINAL_DEADLINE, HARDWARE_CHECKLIST, isOnTime, REGISTRATION_OPENS, registrationIsOpen, REWARDS, WEEKS, weekIsOpen } from '../shared/mwm/schedule'
 import { generateHandle, generatePassportNumber, githubRepository, HANDLE_RE, validateEntry, validateParticipant, validateRegistration, validateSubmission, validateUploadRequest } from '../shared/mwm/validate'
 import { registrationGoogleBody, submissionGoogleBody } from '../shared/mwm/googleForm'
 import { isEntryPublic, isParticipantCounted, ownPassport, publicEntry, publicPassport } from '../shared/mwm/publish'
 import { rewardsFor } from '../shared/mwm/rewards'
 import type { EntryInput, EntryRow, HardwareCheck, ParticipantInput, ParticipantRow } from '../shared/mwm/types'
+import { mwmChallenge } from '../server/utils/mwmChallenge'
 import { testMwmRuntime } from './test-mwm-runtime'
 
 let failed = 0
@@ -17,41 +18,34 @@ function assert(cond: boolean, msg: string) {
 }
 
 const ist = (s: string) => new Date(`${s}+05:30`)
-const [w0, w1, w2, , w4] = WEEKS as [typeof WEEKS[0], typeof WEEKS[0], typeof WEEKS[0], typeof WEEKS[0], typeof WEEKS[0]]
 
-// Schedule shape: Tuesdays, Monday deadlines, one week apart.
-for (const w of WEEKS.slice(1)) {
-  const day = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'Asia/Kolkata' })
-  assert(day.format(w.opens) === 'Tue', `week ${w.id} drops on a Tuesday (IST)`)
-  const lastHalfSecond = new Date(w.onTimeEnds!.getTime() - 500)
-  assert(day.format(lastHalfSecond) === 'Mon', `week ${w.id} includes the whole of Monday (IST)`)
-  assert(w.onTimeEnds!.getTime() - w.opens.getTime() === 7 * 864e5
-    && isOnTime(w, lastHalfSecond) && !isOnTime(w, w.onTimeEnds!), `week ${w.id} has an exclusive 7-day window`)
+// Every Monday drop remains open through the final minute in IST.
+const drops = ['2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04', '2027-01-11']
+const finalHalfSecond = ist('2027-01-20T23:59:59.500')
+assert(FINAL_DEADLINE.toISOString() === '2027-01-20T18:30:00.000Z', 'deadline is 21 Jan midnight IST')
+for (const [index, week] of WEEKS.entries()) {
+  const opens = ist(drops[index] + 'T00:00:00')
+  assert(+week.opens === +opens && !weekIsOpen(week, new Date(+opens - 1)) && weekIsOpen(week, opens),
+    `week ${week.id} opens at midnight IST on ${drops[index]}`)
+  assert(weekIsOpen(week, finalHalfSecond) && !weekIsOpen(week, FINAL_DEADLINE),
+    `week ${week.id} accepts builds until the shared deadline`)
+  assert(isOnTime(week, finalHalfSecond) === (week.id !== 0), `week ${week.id} uses the shared deadline for the legacy timing flag`)
+  const preview = mwmChallenge(week, new Date(+opens - 1))
+  const released = mwmChallenge(week, opens)
+  assert(Object.keys(preview).sort().join(',') === 'dropsAt,id,label' && 'mustHave' in released,
+    `week ${week.id} releases its requirements only at the scheduled instant`)
 }
-
-// Phases at the edges.
-assert(currentPhase(ist('2026-11-27T23:59:59')).kind === 'before', 'before kick-off')
-const p0 = currentPhase(ist('2026-11-28T00:00:00'))
+assert(BUILD_DAYS.map(({ iso }) => iso).join(',') === '2026-12-14,2026-12-26,2027-01-02,2027-01-09,2027-01-16',
+  'kick-off and Maker Corners dates match the brief')
+assert(currentPhase(ist('2026-12-13T23:59:59')).kind === 'before', 'before kick-off')
+const p0 = currentPhase(ist('2026-12-14T00:00:00'))
 assert(p0.kind === 'week' && p0.week.id === 0 && p0.next?.id === 1, 'kick-off is week 0, next week 1')
-const p1 = currentPhase(ist('2026-12-07T23:59:59.500'))
-assert(p1.kind === 'week' && p1.week.id === 1, 'last second of week 1 is week 1')
-const p2 = currentPhase(ist('2026-12-08T00:00:00'))
-assert(p2.kind === 'week' && p2.week.id === 2, 'Tue 8 Dec 00:00 IST is week 2')
-// 7 Dec 18:30 UTC is 8 Dec 00:00 IST: time zone must not shift the boundary.
-const p2utc = currentPhase(new Date('2026-12-07T18:30:00Z'))
-assert(p2utc.kind === 'week' && p2utc.week.id === 2, 'UTC instant maps to IST week 2')
-assert(currentPhase(ist('2026-12-29T00:00:00')).kind === 'catchup', 'catch-up after week 4')
-assert(currentPhase(ist('2027-01-03T23:59:59.500')).kind === 'catchup', 'final second still catch-up')
-assert(currentPhase(ist('2027-01-04T00:00:00')).kind === 'judging', 'judging after final deadline')
-assert(currentPhase(ist('2027-01-18T00:00:00')).kind === 'announced', 'winners announced 18 Jan')
-
-// On time.
-assert(isOnTime(w1, ist('2026-12-07T23:59:59.500')), 'week 1 on time at Mon 23:59:59.500')
-assert(!isOnTime(w1, ist('2026-12-08T00:00:00')), 'week 1 late at Tue 00:00')
-assert(!isOnTime(w0, ist('2026-11-28T12:00:00')), 'week 0 is never on time (no window)')
-const finalHalfSecond = ist('2027-01-03T23:59:59.500')
-assert(weekIsOpen(w4, finalHalfSecond) && !weekIsOpen(w4, FINAL_DEADLINE), 'submissions close at the exclusive final deadline')
-assert(!weekIsOpen(w2, ist('2026-12-07T23:59:59')), 'week 2 not open before its drop')
+const p2 = currentPhase(new Date('2026-12-27T18:30:00Z'))
+assert(p2.kind === 'week' && p2.week.id === 2, 'UTC instant maps to the week 2 drop in IST')
+const p4 = currentPhase(finalHalfSecond)
+assert(p4.kind === 'week' && p4.week.id === 4, 'week 4 remains current to the deadline')
+assert(currentPhase(FINAL_DEADLINE).kind === 'judging'
+  && currentPhase(ist('2027-01-31T00:00:00')).kind === 'judging', 'no announcement scheduled without a confirmed date')
 
 // Registration.
 assert(!registrationIsOpen(new Date(REGISTRATION_OPENS.getTime() - 1)) && registrationIsOpen(REGISTRATION_OPENS)
@@ -69,7 +63,7 @@ assert(adult.ok && !adult.data.guardian_consent, 'guardian consent only stored f
 assert(!validateRegistration({ ...reg, name: 'x'.repeat(121) }).ok, 'name cap')
 
 // Submission.
-const now = ist('2026-12-10T12:00:00')
+const now = ist('2026-12-30T12:00:00')
 const key = 'proof/w2/0b7e7c1e-5f2a-4c7e-9d3b-1a2b3c4d5e6f.mp4'
 const sub = {
   email: 'ada@example.com', week: 2 as const, projectName: 'Air box', team: 'Ada', city: 'Kochi',
@@ -134,7 +128,7 @@ const entryProof = 'proof/w2/0b7e7c1e-5f2a-4c7e-9d3b-1a2b3c4d5e6f/0b7e7c1e-5f2a-
 const build: EntryInput = {
   week: 2, team_name: 'Air Makers', project_title: 'Air box', summary: 'A box that measures indoor air quality.',
   repo_url: 'https://github.com/ada-maker/air_2.git/tree/main#readme', build_type: 'software',
-  proof_video_key: entryProof, bom_cost_inr: 2400, ai_used: false,
+  video_url: 'https://youtu.be/example', proof_video_key: entryProof, bom_cost_inr: 2400, ai_used: false,
   checklist: [DOC_CHECKLIST[0].id], feature_consent: false, public_listing_consent: true, invite_handles: [' Ada-1 '],
 }
 const validBuild = validateEntry(build, now)
@@ -171,8 +165,10 @@ for (const check of [
     `rejects invalid ${check.id} decision`)
 }
 assert(!validateEntry({ ...build, checklist: hardware }, now).ok, 'software accepts only the software checklist')
-assert(!validateEntry({ ...build, invite_handles: ['ada', 'ADA'] }, now).ok
-  && !validateEntry({ ...build, invite_handles: ['ada', 'bob', 'eve', 'dan'] }, now).ok, 'invites are unique and capped at three')
+assert(!validateEntry({ ...build, invite_handles: ['ada', 'bob'] }, now).ok, 'a duo can invite only one teammate')
+assert(!validateEntry({ ...build, video_url: null }, now).ok
+  && validateEntry({ ...build, week: 0, proof_video_key: null, video_url: null }, now).ok,
+'working demo links are required for Weeks 1–4 and optional for the warm-up')
 assert(!validateEntry({ ...build, proof_video_key: key }, now).ok
   && !validateEntry({ ...build, proof_video_key: entryProof.replace('/w2/', '/w1/') }, now).ok, 'new proof keys carry the target and matching week')
 assert(validateEntry({ ...build, bom_cost_inr: 10_000_000 }, finalHalfSecond).ok
@@ -246,20 +242,21 @@ assert(publicPassport({ ...maker, under18: 1 }, passportEntries) === null
   && publicPassport({ ...maker, disqualified: true }, passportEntries) === null, 'ineligible participants have no public passport')
 assert(publicPassport({ ...maker, id: 'unrelated' }, passportEntries)?.stamps.length === 0, 'public passports only include their own entries')
 
-// Rewards use the first submission's on-time flag, and only weeks 1–4 count toward finishing.
-assert(rewardsFor([]).rewards[0] === REWARDS[0], 'registration earns the starter badge')
-const warmup = rewardsFor([{ week: 0, status: 'rejected', on_time: 0 }])
-assert(warmup.helloMaker && warmup.rewards.includes(REWARDS[1]) && warmup.acceptedBuilds === 0, 'a submitted warm-up earns Hello Maker regardless of review')
-const partial = rewardsFor([accepted, { week: 1, status: 'pending_review', on_time: 1 }, { week: 3, status: 'accepted', on_time: 0 }])
-assert(partial.acceptedBuilds === 2 && partial.stickerWeeks.join(',') === '2' && partial.rewards.includes(REWARDS[4]) && !partial.finisher,
-  'late accepted builds count toward milestones, and only on-time accepted builds earn stickers')
-const finished = WEEKS.map(({ id }) => ({ week: id, status: 'accepted' as const, on_time: 1 as const }))
+// Only accepted challenge builds earn weekly stickers, regardless of the legacy timing flag.
+assert(rewardsFor([]).rewards.length === 0, 'registering alone earns no physical reward')
+const warmup = rewardsFor([{ week: 0, status: 'rejected' }])
+assert(warmup.helloMaker && warmup.rewards.includes(REWARDS[0]) && warmup.acceptedBuilds === 0, 'a submitted warm-up earns the Getting started sticker')
+const legacyAccepted = { week: 3, status: 'accepted', on_time: 0 } as const
+const partial = rewardsFor([accepted, { week: 1, status: 'pending_review' }, legacyAccepted])
+assert(partial.acceptedBuilds === 2 && partial.stickerWeeks.join(',') === '2,3' && partial.rewards.includes(REWARDS[2]) && !partial.finisher,
+  'all accepted challenge builds earn stickers, including older builds outside the previous weekly window')
+const finished = WEEKS.map(({ id }) => ({ week: id, status: 'accepted' as const }))
 for (const { count, badges, stickerWeeks, disqualified } of [
-  { count: 0, badges: [0, 1], stickerWeeks: '', disqualified: false },
-  { count: 1, badges: [0, 1, 3], stickerWeeks: '1', disqualified: false },
-  { count: 2, badges: [0, 1, 3, 4], stickerWeeks: '1,2', disqualified: false },
-  { count: 3, badges: [0, 1, 3, 4], stickerWeeks: '1,2,3', disqualified: false },
-  { count: 4, badges: [0, 1, 3, 4, 5], stickerWeeks: '1,2,3,4', disqualified: false },
+  { count: 0, badges: [0], stickerWeeks: '', disqualified: false },
+  { count: 1, badges: [0], stickerWeeks: '1', disqualified: false },
+  { count: 2, badges: [0, 2], stickerWeeks: '1,2', disqualified: false },
+  { count: 3, badges: [0, 2, 3], stickerWeeks: '1,2,3', disqualified: false },
+  { count: 4, badges: [0, 2, 3, 4], stickerWeeks: '1,2,3,4', disqualified: false },
   { count: 4, badges: [], stickerWeeks: '', disqualified: true },
 ]) {
   const rewards = rewardsFor(finished.slice(0, count + 1), disqualified)

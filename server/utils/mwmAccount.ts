@@ -109,6 +109,7 @@ type RosterMember = Omit<EntryMemberRow, 'week'> & Pick<ParticipantRow, 'handle'
   disqualified: 0 | 1
 }
 type JoinedEntry = EntryRow & {
+  review_requested_at: string | null
   stamp_entry_id: string | null
   stamped_at: string | null
   member_id: string | null
@@ -144,6 +145,11 @@ export async function loadMwmEntries(db: D1Database, scope?: EntryScope) {
             p.handle AS member_handle, p.name AS member_name, p.district AS member_district,
             p.under18 AS member_under18, p.public_listing_consent AS member_consent,
             (d.participant_id IS NOT NULL) AS member_disqualified,
+            ${scope ? 'NULL AS review_requested_at' : `
+              CASE WHEN e.status = 'pending_review' THEN COALESCE((
+                SELECT MAX(log.created_at) FROM mwm_review_log log
+                WHERE log.entry_id = e.id AND log.new_status = 'pending_review'
+              ), e.submitted_at) END AS review_requested_at`},
             ${participantId === null ? 'NULL AS stamp_entry_id, NULL AS stamped_at' : 's.entry_id AS stamp_entry_id, s.stamped_at'}
      FROM mwm_entries e LEFT JOIN mwm_entry_members m ON m.entry_id = e.id
      LEFT JOIN mwm_participants p ON p.id = m.participant_id
@@ -153,17 +159,19 @@ export async function loadMwmEntries(db: D1Database, scope?: EntryScope) {
      ORDER BY e.submitted_at DESC, e.id, m.role, p.handle`,
   ).bind(...args).all<JoinedEntry>()
 
-  const entries = new Map<string, { entry: EntryRow, members: RosterMember[], stamp: PassportStamp | null }>()
+  const entries = new Map<string, {
+    entry: EntryRow, members: RosterMember[], stamp: PassportStamp | null, reviewRequestedAt: string | null
+  }>()
   for (const row of results) {
     const {
       member_id, member_role, member_state, member_handle, member_name, member_district,
-      member_under18, member_consent, member_disqualified, stamp_entry_id, stamped_at, ...entry
+      member_under18, member_consent, member_disqualified, stamp_entry_id, stamped_at, review_requested_at, ...entry
     } = row
     let group = entries.get(entry.id)
     if (!group) {
       const stamp = stamp_entry_id === null ? null
         : { entry_id: stamp_entry_id, week: entry.week, stamped_at, on_time: entry.week !== 0 && entry.on_time === 1 }
-      group = { entry, members: [], stamp }
+      group = { entry, members: [], stamp, reviewRequestedAt: review_requested_at }
       entries.set(entry.id, group)
     }
     if (member_id !== null) group.members.push({

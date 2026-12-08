@@ -11,15 +11,15 @@ export const MWM_BRIEFS: Record<WeekId, MwmBrief> = {
       'Documented with the template and submitted through the same flow as the real challenges.',
     ],
     stretch: [],
-    startingPoints: 'Any board you have. Mentors at the kick-off cover ESP32 and sensor basics.',
+    startingPoints: 'Any board you have. The kick-off covers ESP32 and sensors, open-source contributions, how to document a build, and how to get started with hardware and makerspaces.',
     whyHere:
-      'Everyone learns the submission flow before the real challenges start. It levels up your badge but does not count towards the four challenges.',
+      'Everyone learns the submission flow before the real challenges start. Submitting the warm-up earns the Getting started sticker. The four challenge builds count toward Finisher status.',
   },
   1: {
     summary:
       'Talks, meetups and late-night discussions happen around us every day, and almost none of it is recorded. Build a cheap, easy way to capture a discussion and turn it into something people can read later.',
     mustHave: [
-      'Records a real discussion of 5 minutes or more with several speakers and produces a readable record (transcript or timestamped summary).',
+      'Records a real discussion of 2 minutes or more with several speakers and produces a readable record (transcript or timestamped summary).',
       'A finished, usable tool: a packaged device or an app someone else can install, not a loose script.',
       'An organiser who is not technical can set it up in under 5 minutes.',
       'Everyone being recorded can see it is on and has agreed to it.',
@@ -40,11 +40,10 @@ export const MWM_BRIEFS: Record<WeekId, MwmBrief> = {
     summary:
       'Air quality is a growing concern across India, and Kochi is no exception. Build a complete, low-cost air quality monitor that can be installed at a home, school or street corner and left running, with readings people can trust and act on.',
     mustHave: [
-      'A complete unit that is ready to install, not a breadboard demo.',
-      'Measures PM2.5 and PM10 with a real particulate sensor, plus temperature and humidity.',
+      'A finished unit ready to install. A perforated board or a custom PCB can both be used in the finished unit.',
+      'Measures at least one of PM2.5, PM10, nitrogen dioxide, sulphur dioxide, carbon monoxide, ground-level ozone, ammonia or lead, plus temperature and humidity. Use a sensor designed for the pollutant you measure.',
       'An enclosure suited to where it is mounted (weatherproof if outdoors) and its own power supply.',
       'Publishes readings online to a dashboard or map.',
-      'Has run unattended at its installed spot for at least 72 hours, shown with photos of the installation and its data.',
     ],
     stretch: [
       'A sanity check against the nearest public monitoring station',
@@ -88,11 +87,9 @@ export const MWM_BRIEFS: Record<WeekId, MwmBrief> = {
       'Bird-song recognition',
       'AR overlays',
       'Works offline',
-      'Contributes sightings to citizen-science projects such as iNaturalist or eBird',
-      'A Malayalam-first interface',
     ],
     startingPoints:
       'Existing identification models or APIs are allowed, as long as the entry adds its own layer (local species data, the game, the hardware). Software-only entries are welcome.',
-    whyHere: 'Week 4 runs online over Christmas: there is no build day on 26 December.',
+    whyHere: 'Help people recognise local plants and birds and learn what makes each species distinctive.',
   },
 }

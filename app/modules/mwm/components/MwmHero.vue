@@ -98,7 +98,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="hero-words" data-mwm-keep-out>
           <p class="lede hero-pitch">
-            A free online build sprint: one real-world problem a week. Build it, document it in the open,
+            A free four-week online build sprint with one real-world problem a week. Build it, document it in the open,
             and the best builds are shown at Maker Faire Kochi,
             <span class="nowrap"><time :datetime="EVENT.rangeStart.iso">{{ EVENT.rangeStart.label }}</time>–<time :datetime="EVENT.rangeEnd.iso">{{ EVENT.rangeEnd.label }}</time></span>.
           </p>
