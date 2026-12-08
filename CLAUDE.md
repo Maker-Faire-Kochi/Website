@@ -409,6 +409,17 @@ in `app/composables/useCountdown.ts`.
   submission. `mwm-drop` sits on the latest dropped challenge card that's still open for entries and
   offers replay. `mwm-drop-locked` sits on the first sealed card. `app/three/robots/makey/acts.ts`
   layers timed, blended gestures over the gait while preserving foot placement.
+- **Load cost (2026-12).** Makey posters are sized to their slot: `<ThreeSceneSlot sizes>` adds 768w to
+  the wide srcset (only valid where the 768 poster is the same drawing, i.e. the square `mwm-*` scenes and
+  `mwm-hero`; homepage chapters pass no `sizes` and are unchanged), `MwmMakey` sends
+  `(min-width: 1920px) max(19vw, 22rem), 22rem` and `MwmHero` its workbench widths, in rem (in `sizes` and
+  media queries rem is the visitor's DEFAULT font size, so a raised text setting gets a larger poster). Desktop landing posters went
+  192 KB → 81 KB. `npm run check:mwm-posters` (server running) fails if a poster is soft or oversized at
+  320..3840 (plus a 24px default font: sharp only). Phones keep the art-directed 768 file on purpose. The hero's ticking figures live in
+  `MwmHeroCountdown.vue` (the 1 s clock patches only them; the phase line follows the minute clock), and
+  the sprint clock stops while the tab is hidden. Deferring clerk-js on the landing for returning browsers
+  was tried and dropped: a revoked session, unsaved passport toggles and the task pages' loading state all
+  raced the late Clerk start. Revisit only with a signed-in D1 test (`check-mwm-e2e.mjs`).
 - **Signals and posters.** `app/three/core/signal.ts` carries versioned `mwmSignal` moods (`idle`, `wave`,
   `typing`, `celebrate`, `oops`) from forms to `app/three/scenes/mwm/buddy.ts`. `mwmKeepOut` carries
   normalized rectangles from `[data-mwm-keep-out]` in `app/modules/mwm/components/MwmHero.vue` so

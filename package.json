@@ -21,6 +21,7 @@
     "shot": "node scripts/shot.mjs",
     "test:contrast": "npx --yes tsx scripts/contrast-audit.ts",
     "check:overflow": "node scripts/check-overflow.mjs",
+    "check:mwm-posters": "node scripts/check-mwm-posters.mjs",
     "posters": "node scripts/render-poster.mjs",
     "test:collisions": "npx --yes tsx scripts/test-collisions.ts",
     "migrate:supabase": "node --env-file-if-exists=.env scripts/migrate-supabase-to-d1.mjs"
