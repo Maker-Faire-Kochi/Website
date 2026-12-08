@@ -15,6 +15,7 @@ import { AWARDS, REMIX_BONUS, RUBRIC, SPRINT_NAME } from '~~/shared/mwm/schedule
       <div class="rw-grid">
         <div>
           <h3 class="display-3 rw-sub">Awards</h3>
+          <p>Judging follows the sprint. We’ll share the winners’ announcement date once it’s confirmed.</p>
           <ul class="awards">
             <li v-for="a in AWARDS" :key="a.title" class="award">
               <h4 class="award-title">{{ a.title }}</h4>
@@ -22,7 +23,7 @@ import { AWARDS, REMIX_BONUS, RUBRIC, SPRINT_NAME } from '~~/shared/mwm/schedule
             </li>
           </ul>
           <p class="rw-claim">
-            Stickers, passes and prizes are claimed in person at Maker Faire Kochi,
+            Physical rewards are claimed in person at Maker Faire Kochi,
             <time :datetime="EVENT.rangeStart.iso">{{ EVENT.rangeStart.label }}</time>–<time :datetime="EVENT.rangeEnd.iso">{{ EVENT.rangeEnd.label }}</time>,
             in the {{ SPRINT_NAME }} zone.
           </p>

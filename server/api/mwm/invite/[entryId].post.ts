@@ -1,3 +1,5 @@
+import { WEEKS, weekIsOpen, type WeekId } from '../../../../shared/mwm/schedule'
+
 export default defineEventHandler(async (event) => {
   const { db, participant } = await requireMwmParticipant(event, false)
   const body = await readJsonBodyLimited<{ action?: unknown }>(event, 1024)
@@ -9,11 +11,17 @@ export default defineEventHandler(async (event) => {
   if (action === 'accept') await assertMwmActive(db, participant.id)
 
   const entry = await db.prepare(
-    `SELECT e.revision, e.status FROM mwm_entries e JOIN mwm_entry_members m ON m.entry_id = e.id
+    `SELECT e.revision, e.status, e.week FROM mwm_entries e JOIN mwm_entry_members m ON m.entry_id = e.id
      WHERE e.id = ? AND m.participant_id = ? AND m.state = 'invited'`,
-  ).bind(id, participant.id).first<{ revision: number, status: string }>()
+  ).bind(id, participant.id).first<{ revision: number, status: string, week: WeekId }>()
   if (!entry) throw mwmNotFound()
   if (entry.status === 'accepted') throw mwmConflict('The accepted entry roster is locked')
+  if (action === 'accept') {
+    const week = WEEKS.find(item => item.id === entry.week)
+    if (!week || !weekIsOpen(week, mwmSubmissionTime())) {
+      throw createError({ statusCode: 400, statusMessage: 'This challenge week has not opened' })
+    }
+  }
 
   const state = action === 'accept' ? 'confirmed' : 'declined'
   const eligibility = action === 'accept' ? `AND ${mwmActiveGuard([participant.id])}` : ''

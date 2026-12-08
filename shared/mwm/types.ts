@@ -242,8 +242,12 @@ export interface PassportStamp {
 export type OwnParticipant = Omit<ParticipantRow, 'clerk_user_id'>
 
 export interface MwmAdminData {
+  asOf: string
   participants: (OwnParticipant & { disqualified: number })[]
-  entries: (EntryRow & { roster: Pick<EntryMemberRow, 'participant_id' | 'role' | 'state'>[] })[]
+  entries: (EntryRow & {
+    roster: Pick<EntryMemberRow, 'participant_id' | 'role' | 'state'>[]
+    review_due_at: string | null
+  })[]
   findings: FindingRow[]
   legacyCounts: { registrations: number, submissions: number }
 }

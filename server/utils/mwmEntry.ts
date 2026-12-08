@@ -111,8 +111,8 @@ export function rethrowMwmEntryWrite(error: unknown) {
   if (message.includes('UNIQUE constraint failed: mwm_entry_members.week, mwm_entry_members.participant_id')) {
     throw mwmConflict('You are already on a team for this week')
   }
-  if (message.includes('An entry can have at most four members')) {
-    throw mwmConflict('An entry can have at most four members')
+  if (message.includes('An entry can have at most two members')) {
+    throw mwmConflict('An entry can have at most two members')
   }
   throw error
 }

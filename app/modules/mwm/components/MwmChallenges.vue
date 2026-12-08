@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import MwmMakey from './MwmMakey.vue'
-import { computed, onMounted, onUnmounted, watch } from 'vue'
-import { FINAL_DEADLINE, WEEKS } from '~~/shared/mwm/schedule'
-import { FINAL_LABEL, FINAL_MINUTE, istIso, weekState } from '../composables/phase'
+import { computed } from 'vue'
+import { FINAL_LABEL, FINAL_MINUTE, WEEKS } from '~~/shared/mwm/schedule'
+import { istIso } from '../composables/phase'
 import { useChallengeFeed } from '../composables/useChallengeFeed'
-import { useSprintClock } from '../composables/useSprintClock'
+import { useMwmAccount } from '../composables/useMwmAccount'
 
-const { now } = useSprintClock()
+const { openWeeks } = useMwmAccount()
 // Built from parts: Node and browsers disagree on the day period's case ("AM" / "am"), which breaks hydration.
 const dropParts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true })
 const dropTime = (d: Date) => {
@@ -24,22 +24,16 @@ const cards = computed(() => WEEKS.map((week) => {
     label: info?.label ?? week.title,
     dropsAt: info?.dropsAt ?? istIso(week.opens),
     brief: info && 'summary' in info ? info : null,
-    // The first render can say the brief was released without using the visitor's clock.
-    state: now.value ? weekState(week, now.value) : null,
+    state: !openWeeks.value ? null : openWeeks.value.at(-1) === week.id
+      ? 'current' : openWeeks.value.includes(week.id) ? 'open' : 'closed',
   }
 }))
 
 // Use the same public cards as the section, including the warm-up before week 1.
-const dropWeek = computed(() => error.value ? undefined : cards.value.findLast(c => c.brief && c.state?.kind !== 'closed')?.week.id)
+const dropWeek = computed(() => error.value ? undefined : cards.value.findLast(c => c.brief && c.state !== 'closed')?.week.id)
 const lockedWeek = computed(() => error.value || !data.value ? undefined : cards.value.find(c => !c.brief)?.week.id)
 
 const update = () => { void refresh({ dedupe: 'defer' }) }
-const boundaries = [...WEEKS.map(({ opens }) => opens.getTime()), FINAL_DEADLINE.getTime()]
-watch(now, (current, previous) => {
-  if (current && previous && boundaries.some((time) => +previous < time && time <= +current)) update()
-})
-onMounted(() => window.addEventListener('focus', update))
-onUnmounted(() => window.removeEventListener('focus', update))
 </script>
 
 <template>
@@ -48,8 +42,8 @@ onUnmounted(() => window.removeEventListener('focus', update))
       <div class="ch-head" data-reveal>
         <div class="hbox"><h2 id="challenges-title" class="display-2">The challenges</h2></div>
         <p class="copy">
-          One drops every Tuesday. Each stays open until the final deadline,
-          <time :datetime="istIso(FINAL_MINUTE)">{{ FINAL_LABEL }}</time>. Submit within the challenge week to be on time.
+          One drops every Monday. Each stays open until the final deadline,
+          <time :datetime="istIso(FINAL_MINUTE)">{{ FINAL_LABEL }}</time>.
         </p>
       </div>
 
@@ -65,7 +59,7 @@ onUnmounted(() => window.removeEventListener('focus', update))
           :id="`week-${w.id}`"
           class="ch-card mwm-anchor"
           :data-has-crate="w.id === dropWeek || w.id === lockedWeek ? '' : undefined"
-          :class="{ 'is-warmup': w.id === 0, 'is-current': brief && state?.kind === 'current' }"
+          :class="{ 'is-warmup': w.id === 0, 'is-current': brief && state === 'current' }"
           :aria-labelledby="showSkeletons ? undefined : `week-${w.id}-title`"
           :aria-hidden="showSkeletons || undefined"
         >
@@ -82,9 +76,9 @@ onUnmounted(() => window.removeEventListener('focus', update))
             <div class="ch-top">
               <span class="label ch-week">{{ w.id === 0 ? 'Week 0 · warm-up' : `Week ${w.id}` }}</span>
               <span v-if="!brief" class="ch-badge is-soon">{{ error ? 'Unavailable' : 'Locked' }}</span>
-              <span v-else-if="state?.kind === 'current'" class="ch-badge is-open">Open now</span>
-              <span v-else-if="state?.kind === 'open'" class="ch-badge">{{ w.onTimeEnds ? 'Open for late entries' : 'Open' }}</span>
-              <span v-else-if="state?.kind === 'closed'" class="ch-badge">Submissions closed</span>
+              <span v-else-if="state === 'current'" class="ch-badge is-open">Open now</span>
+              <span v-else-if="state === 'open'" class="ch-badge">Open</span>
+              <span v-else-if="state === 'closed'" class="ch-badge">Submissions closed</span>
               <span v-else class="ch-badge">Brief released</span>
             </div>
             <h3 :id="`week-${w.id}-title`" class="ch-title">{{ label }}</h3>
@@ -92,10 +86,6 @@ onUnmounted(() => window.removeEventListener('focus', update))
               <div>
                 <dt>Opens</dt>
                 <dd><time :datetime="dropsAt">{{ w.opensLabel }} · {{ dropTime(w.opens) }} IST</time></dd>
-              </div>
-              <div v-if="brief && w.onTimeEnds && w.onTimeLabel">
-                <dt>On time until</dt>
-                <dd><time :datetime="w.onTimeEnds.toISOString()">{{ w.onTimeLabel }}</time></dd>
               </div>
             </dl>
             <p v-if="brief" class="ch-summary">{{ brief.summary }}</p>

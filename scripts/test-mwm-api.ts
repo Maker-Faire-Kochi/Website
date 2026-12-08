@@ -12,8 +12,8 @@ import type { D1Database, D1Statement } from '../server/utils/d1'
 import { KERALA_DISTRICTS } from '../shared/mwm/places'
 import type { ownPassport, publicPassport } from '../shared/mwm/publish'
 import type { rewardsFor } from '../shared/mwm/rewards'
-import { FINAL_DEADLINE, HARDWARE_CHECKLIST, REGISTRATION_OPENS, WEEKS, weekIsOpen, type WeekId } from '../shared/mwm/schedule'
-import type { EntryCreateInput, EntryMemberRow, EntryRow, HardwareCheck, MwmInvitation, OwnParticipant, ParticipantInput } from '../shared/mwm/types'
+import { FINAL_DEADLINE, HARDWARE_CHECKLIST, REGISTRATION_OPENS, REVIEW_HOURS, WEEKS, weekIsOpen, type WeekId } from '../shared/mwm/schedule'
+import type { EntryCreateInput, EntryMemberRow, EntryRow, HardwareCheck, MwmAdminData, MwmChallenge, MwmInvitation, OwnParticipant, ParticipantInput } from '../shared/mwm/types'
 import { HANDLE_RE } from '../shared/mwm/validate'
 
 type Route = readonly [path: string, body?: object]
@@ -190,7 +190,7 @@ const consents = (listing: boolean, feature = false) => ({ public_listing_consen
 const submission = (week: WeekId, invite_handles: string[] = []): EntryCreateInput => ({
   week, invite_handles, team_name: 'API test team', project_title: 'API test project',
   summary: 'Synthetic project for the API smoke test.', repo_url: 'https://github.com/example/test-build', build_type: 'software',
-  bom_cost_inr: 0, ai_used: false, checklist: ['header'], feature_consent: false, public_listing_consent: true,
+  video_url: 'https://youtu.be/example', bom_cost_inr: 0, ai_used: false, checklist: ['header'], feature_consent: false, public_listing_consent: true,
 })
 
 async function makeEntry(session: string, week: WeekId, handles: string[] = []) {
@@ -232,10 +232,15 @@ async function checkReviewRoutes() {
   let github: 'public' | 'private' | 'missing-repo' | 'missing-readme' | 'limited' | 'offline' = 'public'
   let afterReadme = () => {}
   const githubCalls: string[] = []
+  const proofObjects = new Map<string, HeadersInit>()
   // Only the in-process review fixture calls the GitHub check. The external
   // smoke suite uses local D1 to seed accepted entries.
   const githubFetch = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
-    const url = String(input)
+    const url = input instanceof Request ? input.url : String(input)
+    if (url.startsWith('https://fixture.r2.cloudflarestorage.com/')) {
+      const headers = proofObjects.get(new URL(url).pathname)
+      return new Response(null, headers ? { headers } : { status: 404 })
+    }
     const repoUrl = 'https://api.github.com/repos/example/test-build'
     if (url !== repoUrl && url !== `${repoUrl}/readme`) {
       throw new Error('Unexpected upstream request in the review tests')
@@ -287,7 +292,7 @@ async function checkReviewRoutes() {
   }
   try {
     const migrate = (name: string) => sqlite.exec(readFileSync(new URL(`../server/database/migrations/${name}.sql`, import.meta.url), 'utf8'))
-    for (const name of ['0003_admin_users', '0004_mwm_accounts', '0005_admin_bootstrap']) migrate(name)
+    for (const name of ['0001_make_with_makey', '0002_interest_responses', '0003_admin_users', '0004_mwm_accounts', '0005_admin_bootstrap']) migrate(name)
     sqlite.exec(`INSERT INTO mwm_participants (id, clerk_user_id, email, name, handle, passport_number, city, district,
       buildathon, under18, guardian_consent, public_listing_consent, feature_consent)
       VALUES ('existing', 'existing', 'existing@example.com', 'Existing', 'existing', 'MWM-27-AAAAA',
@@ -311,28 +316,62 @@ async function checkReviewRoutes() {
       throws(() => sqlite.exec("UPDATE mwm_participants SET designation = 'unknown'"), /CHECK constraint failed/)
       throws(() => sqlite.exec("UPDATE mwm_entries SET build_type = 'unknown'"), /CHECK constraint failed/)
     })
+    const addMember = sqlite.prepare(`INSERT INTO mwm_entry_members (entry_id, week, participant_id, role, state)
+      VALUES ('legacy', 1, ?, 'member', 'invited')`)
+    const seedMember = sqlite.prepare(`INSERT INTO mwm_participants (id, clerk_user_id, email, name, handle,
+      passport_number, city, district, buildathon, under18, guardian_consent, public_listing_consent, feature_consent)
+      VALUES (?, ?, ?, 'Legacy teammate', ?, ?, 'Kochi', 'Ernakulam', 'online', 0, 0, 0, 0)`)
+    for (const suffix of ['B', 'C', 'D']) {
+      const id = 'roster-' + suffix.toLowerCase()
+      seedMember.run(id, id, id + '@example.com', id, 'MWM-27-AAAA' + suffix)
+      if (suffix !== 'D') addMember.run(id)
+    }
+    migrate('0008_mwm_duos')
+    await check('Migration 0008 preserves existing invitations and caps new roster places at two', () => {
+      const change = sqlite.prepare("UPDATE mwm_entry_members SET state = ? WHERE entry_id = 'legacy' AND participant_id = ?")
+      const states = () => sqlite.prepare("SELECT state FROM mwm_entry_members WHERE entry_id = 'legacy' ORDER BY participant_id").all()
+      requireThat(states().map(row => row.state).join(',') === 'confirmed,invited,invited', 'migration changed existing roster')
+      change.run('confirmed', 'roster-b')
+      throws(() => addMember.run('roster-d'), /at most two members/)
+      change.run('revoked', 'roster-c')
+      throws(() => change.run('invited', 'roster-c'), /at most two members/)
+    })
+    sqlite.exec("DELETE FROM mwm_entry_members WHERE participant_id LIKE 'roster-%'; DELETE FROM mwm_participants WHERE id LIKE 'roster-%'")
     const siteUrl = 'http://review.test'
     Object.assign(globalThis, h3, {
       useRuntimeConfig: () => ({
         adminOwnerEmail: ownerEmail, clerk: { secretKey: 'test' }, githubToken: '',
-        public: { siteUrl, clerk: { publishableKey: 'test' }, mwm: { accounts: true } },
+        r2AccountId: 'fixture', r2AccessKeyId: 'test', r2SecretAccessKey: 'test', r2Bucket: 'proofs',
+        public: { siteUrl, clerk: { publishableKey: 'test' }, mwm: { accounts: true, uploads: true } },
       }),
     },
     await import('../server/utils/adminOwner'), await import('../server/utils/clerkAuth'),
     await import('../server/utils/d1'), await import('../server/utils/mwmAccount'), await import('../server/utils/mwmEntry'),
-    await import('../server/utils/readJsonBody'), await import('../server/utils/rateLimit'))
+    await import('../server/utils/readJsonBody'), await import('../server/utils/rateLimit'), await import('../server/utils/edgeLimit'))
     const organizers = '/api/admin/organizers'
     const decide = '/api/admin/mwm/decide'
     const map = '/api/mwm/map'
     const csp = '/api/csp-report'
+    const challenges = '/api/mwm/challenges'
+    const adminData = '/api/admin/mwm/data'
+    const adminExport = '/api/admin/mwm/export?kind=entries'
+    const adminVideo = '/api/admin/mwm/video'
     const router = h3.createRouter()
       .get(organizers, (await import('../server/api/admin/organizers/index.get')).default)
       .post(`${organizers}/decide`, (await import('../server/api/admin/organizers/decide.post')).default)
+      .get(adminData, (await import('../server/api/admin/mwm/data.get')).default)
+      .get('/api/admin/mwm/export', (await import('../server/api/admin/mwm/export.get')).default)
+      .get(adminVideo, (await import('../server/api/admin/mwm/video.get')).default)
       .post(decide, (await import('../server/api/admin/mwm/decide.post')).default)
       .post(register, (await import('../server/api/mwm/register.post')).default)
       .post(profile, (await import('../server/api/mwm/profile.post')).default)
       .post(create, (await import('../server/api/mwm/entry.post')).default)
+      .post(uploadUrl, (await import('../server/api/mwm/upload-url.post')).default)
+      .get(`${create}/:id`, (await import('../server/api/mwm/entry/[id].get')).default)
       .post(`${create}/:id`, (await import('../server/api/mwm/entry/[id].post')).default)
+      .post('/api/mwm/invite/:entryId', (await import('../server/api/mwm/invite/[entryId].post')).default)
+      .get(challenges, (await import('../server/api/mwm/challenges.get')).default)
+      .get(`${challenges}/:week`, (await import('../server/api/mwm/challenges/[week].get')).default)
       .get(me[0], (await import('../server/api/mwm/me.get')).default)
       .post(consent, (await import('../server/api/mwm/consent.post')).default)
       .get(map, (await import('../server/api/mwm/map.get')).default)
@@ -342,11 +381,15 @@ async function checkReviewRoutes() {
     app.use(h3.defineEventHandler((event) => { event.context.cloudflare = { env: { DB: db } } }))
     app.use(router)
     const handler = h3.toWebHandler(app)
-    async function request<T = unknown>([path, body]: Route, id = 'lead', status = 200, message?: string, headers?: HeadersInit) {
-      const response = await handler(new Request(siteUrl + path, {
+    function rawRequest([path, body]: Route, id = '', headers?: HeadersInit) {
+      return handler(new Request(siteUrl + path, {
         method: body === undefined ? 'GET' : 'POST', body: JSON.stringify(body),
         headers: { 'Content-Type': 'application/json', Origin: siteUrl, Authorization: id, ...headers },
       }))
+    }
+    async function request<T = unknown>(route: Route, id = 'lead', status = 200, message?: string, headers?: HeadersInit) {
+      const response = await rawRequest(route, id, headers)
+      const [path] = route
       requireThat(response.status === status, `${path}: expected HTTP ${status}, got ${response.status}`)
       const data = await response.json() as T
       if (message) requireThat((data as { statusMessage?: string }).statusMessage === message, `expected "${message}"`)
@@ -409,7 +452,7 @@ async function checkReviewRoutes() {
       await request([path, { revision: 0, invite_handles: [minor.handle] }], 'existing')
       await request([path, { revision: 1, revoke_handles: [minor.handle] }], 'existing')
       await request([path, { revision: 2, project_title: 'A new title' }], 'existing', 400, 'Validation failed')
-      await request([path, { revision: 2, repo_url: submission(1).repo_url, build_type: 'software' }], 'existing')
+      await request([path, { revision: 2, repo_url: submission(1).repo_url, video_url: submission(1).video_url, build_type: 'software' }], 'existing')
       const row = sqlite.prepare("SELECT build_type, revision FROM mwm_entries WHERE id = 'legacy'").get()
       requireThat(row?.build_type === 'software' && row.revision === 3, 'legacy content was not upgraded')
     })
@@ -488,6 +531,117 @@ async function checkReviewRoutes() {
       } finally {
         beforePrepare = () => {}
       }
+    })
+    await check('Every release opens its own brief and submission, then all writes close at the deadline', async () => {
+      mock.timers.setTime(+REGISTRATION_OPENS - 1)
+      const upcoming = await rawRequest([challenges])
+      requireThat(upcoming.headers.get('X-Mwm-Registration-Phase') === 'upcoming'
+        && upcoming.headers.get('X-Mwm-Submission-Phase') === 'upcoming'
+        && upcoming.headers.get('X-Mwm-Open-Weeks') === '', 'incorrect pre-registration state')
+      mock.timers.setTime(+REGISTRATION_OPENS)
+      await request([register, registration('Release verifier')], 'phase-maker')
+      const builds: Revision[] = []
+      for (const week of WEEKS) {
+        mock.timers.setTime(+week.opens - 250)
+        const before = await rawRequest([challenges])
+        const previews = await before.json() as MwmChallenge[]
+        requireThat(before.headers.get('X-Mwm-Refresh-In') === '250'
+          && before.headers.get('Cache-Control') === 'public, max-age=0'
+          && !('mustHave' in previews[week.id]!), 'challenge data could remain cached across release or leak early')
+        const detail = await rawRequest([`${challenges}/${week.slug}`])
+        requireThat(detail.headers.get('X-Mwm-Refresh-In') === '250'
+          && detail.headers.get('Cache-Control') === 'public, max-age=0'
+          && !('mustHave' in await detail.json()), 'detail route could remain cached across release or leak early')
+        await request([create, submission(week.id)], 'phase-maker', 400, 'Validation failed')
+        mock.timers.setTime(+week.opens)
+        const after = await rawRequest([challenges])
+        requireThat(after.headers.get('X-Mwm-Registration-Phase') === 'open'
+          && after.headers.get('X-Mwm-Submission-Phase') === 'open'
+          && after.headers.get('X-Mwm-Open-Weeks') === WEEKS.slice(0, week.id + 1).map(item => item.id).join(','),
+        'open selection missed an earlier challenge or included a sealed one')
+        const brief = await request<MwmChallenge>([`${challenges}/${week.slug}`], '')
+        requireThat('mustHave' in brief, 'released brief did not reach the detail route')
+        builds.push(await request<Revision>([create, submission(week.id)], 'phase-maker'))
+      }
+      mock.timers.setTime(+FINAL_DEADLINE)
+      const closed = await rawRequest([challenges])
+      requireThat(closed.headers.get('X-Mwm-Registration-Phase') === 'closed'
+        && closed.headers.get('X-Mwm-Submission-Phase') === 'closed'
+        && closed.headers.get('X-Mwm-Open-Weeks') === '', 'closed schedule still offers submissions')
+      await request([entry(builds[0]!.id), { revision: 0, project_title: 'Too late' }], 'phase-maker', 400, 'The final deadline has passed')
+      const account = await request<Me>(me, 'phase-maker')
+      requireThat(account.entries?.length === 5 && account.rewards?.helloMaker, 'read access or warm-up reward disappeared at close')
+    })
+    await check('Reviewers see due times, can request changes and award all milestones after close', async () => {
+      mock.timers.setTime(+WEEKS[0]!.opens)
+      const { participant: teammate } = await request<Registration>([register, registration('Pending teammate')], 'phase-teammate')
+      const account = await request<Me>(me, 'phase-maker')
+      const maker = account.participant
+      requireThat(maker && account.entries?.length === 5, 'missing phase fixture')
+      const lookup = async () => (await request<MwmAdminData>([adminData], 'owner')).entries.filter(row => row.lead_id === maker.id)
+      await request([adminData], '', 401, 'Sign in required')
+      await request([adminData], 'phase-maker', 403, 'Organizer access required')
+      const adminEntries = await lookup()
+      const first = adminEntries.find(row => row.week === 1)
+      requireThat(first && Date.parse(first.review_due_at!) - Date.parse(first.submitted_at) === REVIEW_HOURS * 3_600_000,
+        'first review due time must be based on submission')
+      await request([entry(first.id), { revision: first.revision, invite_handles: [teammate.handle] }], 'phase-maker')
+      requireThat((await lookup()).find(row => row.id === first.id)?.review_due_at === first.review_due_at,
+        'inviting a teammate reset the review timer')
+
+      mock.timers.setTime(+WEEKS[4]!.opens)
+      const changed = await request<Revision>([decide, { id: first.id, revision: first.revision + 1, decision: 'requires_action', note: 'Show the complete demo' }], 'owner')
+      const reply = await request<Me>(me, 'phase-maker')
+      requireThat(reply.passport?.states.some(state => state.week === 1 && state.status === 'requires_action'), 'maker did not receive the decision')
+      await request([entry(first.id), { revision: changed.revision, project_title: 'Updated demo build' }], 'phase-maker')
+      const latest = (await lookup()).find(row => row.id === first.id)
+      const log = sqlite.prepare(`SELECT created_at FROM mwm_review_log WHERE entry_id = ? AND new_status = 'pending_review'`).get(first.id)
+      requireThat(latest && log && latest.status === 'pending_review'
+        && Date.parse(latest.review_due_at!) - Date.parse(String(log.created_at)) === REVIEW_HOURS * 3_600_000,
+      'resubmission did not return to review with a new due time')
+
+      mock.timers.setTime(+FINAL_DEADLINE)
+      await request([invite(first.id), { action: 'accept' }], 'phase-teammate', 400, 'The final deadline has passed')
+      await request([invite(first.id), { action: 'decline' }], 'phase-teammate')
+      github = 'public'
+      for (const row of await lookup()) {
+        await request([decide, { id: row.id, revision: row.revision, decision: 'accepted' }], 'owner')
+      }
+      requireThat((await lookup()).every(row => row.status === 'accepted' && row.review_due_at === null),
+        'accepted builds still show as due')
+      const passport = await request<Me>(me, 'phase-maker')
+      requireThat(passport.rewards?.finisher && passport.rewards.stickerWeeks.join(',') === '1,2,3,4'
+        && passport.passport?.stamps.length === 5, 'accepted challenges did not award the finisher and stamps')
+    })
+    await check('Private proof is validated, consumed once and only exported as an organizer’s signed link', async () => {
+      mock.timers.setTime(+WEEKS[2]!.opens - 1)
+      await request([register, registration('Proof verifier')], 'proof-maker')
+      const attachment: Route = [uploadUrl, { week: 2, contentType: 'video/mp4', size: 1024 }]
+      await request(attachment, 'proof-maker', 400, 'Choose an open challenge week')
+      mock.timers.setTime(+WEEKS[2]!.opens)
+      const pending = await request<{ url: string, key: string, draftId: string, headers: Record<string, string> }>(
+        attachment, 'proof-maker',
+      )
+      const put = new URL(pending.url)
+      requireThat(put.searchParams.get('X-Amz-Expires') === '900' && pending.headers['If-None-Match'] === '*',
+        'proof upload does not have the create-only 15-minute grant')
+      const body = { ...submission(2), project_title: '=Local proof demo', proof_video_key: pending.key, draftId: pending.draftId }
+      await request([create, body], 'proof-maker', 400, 'Upload the proof video again')
+      proofObjects.set(put.pathname, { 'Content-Length': '1024', 'Content-Type': 'video/mp4' })
+      const build = await request<Revision>([create, body], 'proof-maker')
+      await request([create, body], 'proof-maker', 409, 'The entry or upload changed. Refresh and try again.')
+
+      const video: Route = [`${adminVideo}?id=${build.id}`]
+      await request(video, 'proof-maker', 403, 'Organizer access required')
+      const { url } = await request<{ url: string }>(video, 'owner')
+      requireThat(new URL(url).searchParams.get('X-Amz-Expires') === '600', 'proof view grant is not limited to ten minutes')
+      await request([decide, { id: build.id, revision: build.revision, decision: 'accepted' }], 'owner')
+      const published = await request<Record<string, unknown>>([entry(build.id)], '')
+      requireThat(published.video_url === body.video_url && !('proof_video_key' in published), 'public build leaked private proof')
+      const exported = await rawRequest([adminExport], 'owner')
+      const csv = await exported.text()
+      requireThat(exported.ok && csv.includes('"\'=Local proof demo"') && !csv.includes(pending.key),
+        'CSV exported a formula or private proof key')
     })
     await check('Only the authenticated bootstrap owner is protected from revocation', async () => {
       sqlite.prepare('INSERT INTO admin_users (clerk_user_id, email, organizer) VALUES (?, ?, 1)').run('former', ownerEmail)
@@ -654,11 +808,11 @@ async function main() {
   })
   await check('Self-invite returns 400', () => api([create, submission(week, [pa.handle])],
     { session: a, status: 400, message: 'You cannot invite yourself' }))
-  await check('Fifth team member returns 400', () => validation(
-    [create, submission(week, [pb.handle, pc.handle, pd.handle, pe.handle])], a, 'Invite up to three different passport handles'))
-  const team = await check('A creates an entry for the current open week with three invitations', () =>
-    makeEntry(a, week, [pb.handle, pc.handle, pd.handle]))
-  if (team) await checkTeam(team, week, { a, b, c, d }, pa, pb, pd.handle)
+  await check('Third team member returns 400', () => validation(
+    [create, submission(week, [pb.handle, pc.handle])], a, 'Invite one teammate by passport handle'))
+  const team = await check('A creates an entry for the current open week with one invitation', () =>
+    makeEntry(a, week, [pb.handle]))
+  if (team) await checkTeam(team, week, { a, b, c, d }, pa, pb, pc.handle)
   await check('Two spam findings disqualify E and a stale review writes no finding', () => checkFindings(e, pe.id, week, open[0]!.id))
   await check('Public rate limiting leaves authenticated /me and writes available', async () => {
     let blocked = false
@@ -682,26 +836,24 @@ async function main() {
 async function checkTeam(team: Revision, week: WeekId, { a, b, c, d }: Record<'a' | 'b' | 'c' | 'd', string>,
   lead: OwnParticipant, member: OwnParticipant, revokedHandle: string) {
   let revision = team.revision
-  await check('An invitee gets only the invitation summary', async () => {
+  const route = entry(team.id)
+  await check('A second pending teammate exceeds capacity', () => api(
+    [route, { revision, invite_handles: [revokedHandle] }],
+    { session: a, status: 409, message: 'An entry can have at most two members' },
+  ))
+  await check('The lead can replace one pending invite and replace it back', async () => {
+    const first = await api<Revision>([route, { revision, revoke_handles: [member.handle], invite_handles: [revokedHandle] }], { session: a })
     const { data } = await api<Me>(me, { session: c })
     const summary = data.invites?.[0]
     requireThat(data.entries?.length === 0 && data.invites?.length === 1 && summary, 'unexpected entry or invite count')
     sameKeys(summary, ['entryId', 'week', 'team_name', 'project_title', 'leadName'])
     requireThat(summary.entryId === team.id && summary.leadName === lead.name, 'unexpected invitation summary')
+    const second = await api<Revision>([route, { revision: first.data.revision, revoke_handles: [revokedHandle], invite_handles: [member.handle] }], { session: a })
+    revision = second.data.revision
   })
-  for (const [session, action, state, label] of [
-    [b, 'accept', 'confirmed', 'B'], [c, 'decline', 'declined', 'C'],
-  ] as const) {
-    await check(`${label} can ${action} the invitation`, async () => {
-      const { data } = await api<{ ok: true, revision: number, state: EntryMemberRow['state'] }>([invite(team.id), { action }], { session })
-      requireThat(data.ok && data.state === state && data.revision === revision + 1, 'unexpected invitation response')
-      revision = data.revision
-    })
-  }
-  const route = entry(team.id)
-  await check('A revokes D’s pending invitation', async () => {
-    const { data } = await api<Revision>([route, { revision, revoke_handles: [revokedHandle] }], { session: a })
-    requireThat(data.revision === revision + 1, 'unexpected revision after revoking invite')
+  await check('B can accept the invitation', async () => {
+    const { data } = await api<{ ok: true, revision: number, state: EntryMemberRow['state'] }>([invite(team.id), { action: 'accept' }], { session: b })
+    requireThat(data.ok && data.state === 'confirmed' && data.revision === revision + 1, 'unexpected invitation response')
     revision = data.revision
   })
   const conflict = { status: 409, message: 'You are already on a team for this week' }

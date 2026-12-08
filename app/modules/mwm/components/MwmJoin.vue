@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { EVENT } from '~/composables/useCountdown'
-import { SPRINT_NAME } from '~~/shared/mwm/schedule'
+import { REVIEW_HOURS, SPRINT_NAME } from '~~/shared/mwm/schedule'
 import MwmMakey from './MwmMakey.vue'
 import { PASSPORT_LINK, REGISTER_LINK, SUBMIT_LINK, useMwmAccount } from '../composables/useMwmAccount'
+import { useMwmWindows } from '../composables/useChallengeFeed'
 import { useMwmConfig } from '../composables/useMwmConfig'
 
 const { account, enabled } = useMwmAccount()
+const windows = useMwmWindows()
 const { chatUrl } = useMwmConfig()
 </script>
 
@@ -22,17 +24,18 @@ const { chatUrl } = useMwmConfig()
           <div class="field-paper mwm-join-panel" data-reveal>
             <h3 id="join-register-title" class="mwm-join-h">Register</h3>
             <p v-if="account?.registered">You're in: passport <strong>{{ account.participant.passport_number }}</strong>.</p>
+            <p v-else-if="windows?.registration === 'closed'">Registration has closed. Registered makers can sign in to see their passport.</p>
             <p v-else>Sign in with Google or an email code, add your details and get a maker passport. Free, and it covers every challenge.</p>
             <NuxtLink v-if="account?.registered" :to="PASSPORT_LINK" class="key">Your passport</NuxtLink>
-            <NuxtLink v-else :to="REGISTER_LINK" class="key key-red">Register</NuxtLink>
+            <NuxtLink v-else :to="REGISTER_LINK" class="key key-red">{{ windows?.registration === 'closed' ? 'Sign in' : 'Register' }}</NuxtLink>
           </div>
         </article>
         <article id="submit" class="mwm-join-card" aria-labelledby="join-submit-title">
           <MwmMakey scene="mwm-builddays" class="mwm-join-makey" />
           <div class="field-paper mwm-join-panel" data-reveal>
             <h3 id="join-submit-title" class="mwm-join-h">Submit a build</h3>
-            <p>Link your build's public GitHub repository, pick the challenge week and invite up to three teammates. A reviewer answers within 72 hours.</p>
-            <NuxtLink :to="SUBMIT_LINK" class="key key-red">Submit a build</NuxtLink>
+            <p>Link your build's public GitHub repository, pick the challenge week and invite one teammate if you’re building as a duo. A reviewer responds within {{ REVIEW_HOURS }} hours.</p>
+            <NuxtLink :to="SUBMIT_LINK" class="key key-red">{{ windows?.submissions === 'closed' ? 'View your entries' : 'Submit a build' }}</NuxtLink>
           </div>
         </article>
       </div>

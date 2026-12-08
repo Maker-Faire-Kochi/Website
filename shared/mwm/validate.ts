@@ -1,4 +1,4 @@
-import { DOC_CHECKLIST, HARDWARE_CHECKLIST, PROOF_VIDEO, SOFTWARE_CHECKLIST, WEEKS, weekIsOpen, type WeekId } from './schedule'
+import { DOC_CHECKLIST, HARDWARE_CHECKLIST, MAX_TEAM_SIZE, PROOF_VIDEO, SOFTWARE_CHECKLIST, WEEKS, weekIsOpen, type WeekId } from './schedule'
 import { KERALA_DISTRICTS } from './places'
 import { BUILDATHON, BUILD_TYPES, DESIGNATIONS, type RegistrationInput, type RegistrationRow, type SubmissionInput, type SubmissionRow } from './types'
 import type { BuildType, ChecklistId, Designation, EntryChecklist, EntryDetails, EntryInput, HardwareCheck, ParticipantDetails, ParticipantInput, ProfileDetails, ProfileInput } from './types'
@@ -272,9 +272,9 @@ function validateChecklist(raw: unknown, hardware: boolean, errors: string[]): E
   return [...items, ...checks.values()]
 }
 
-export function validInviteHandles(raw: unknown) {
+export function validInviteHandles(raw: unknown, maxHandles = MAX_TEAM_SIZE - 1) {
   if (raw === undefined) return []
-  if (!Array.isArray(raw) || raw.length > 3) return null
+  if (!Array.isArray(raw) || raw.length > maxHandles) return null
   const handles = raw.map((handle) => trim(handle).toLowerCase())
   return handles.every((handle) => HANDLE_RE.test(handle)) && new Set(handles).size === handles.length ? handles : null
 }
@@ -316,6 +316,7 @@ export function validateEntry(
       checkText(url, 1, MAX_LEN.url, label, errors)
     }
   }
+  if (week && week.id !== 0 && !videoUrl) errors.push('Video link is required for challenge builds')
   if (proofKey && (proofKey.length > MAX_LEN.proof || !ENTRY_PROOF_KEY_RE.test(proofKey)
     || (week && !proofKey.startsWith(`proof/w${week.id}/`)))) {
     errors.push('The proof video upload is not valid; upload it again')
@@ -325,7 +326,7 @@ export function validateEntry(
   }
   if (typeof raw.ai_used !== 'boolean') errors.push('Confirm whether you used AI')
   if (aiUsed) checkText(disclosure, 1, MAX_LEN.long, 'AI disclosure', errors)
-  if (!handles) errors.push('Invite up to three different passport handles')
+  if (!handles) errors.push('Invite one teammate by passport handle')
 
   if (!repo || !handles || errors.length) return { ok: false, errors }
   return {

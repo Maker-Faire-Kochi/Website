@@ -102,7 +102,7 @@ const builders = [
           <NuxtLink to="/media-pack" class="contact-email">Media pack: share card &amp; logos</NuxtLink>
 
           <h2 class="label col-title builders-title">Build before the Faire</h2>
-          <NuxtLink to="/makewithmakey" class="contact-email">Make with Makey: the December build sprint</NuxtLink>
+          <NuxtLink to="/makewithmakey" class="contact-email">Make with Makey online build sprint</NuxtLink>
 
           <h2 class="label col-title builders-title">Collectively building</h2>
           <ul class="builder-list">

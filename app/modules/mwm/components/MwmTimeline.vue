@@ -3,7 +3,7 @@ import MwmMakey from './MwmMakey.vue'
 import { computed } from 'vue'
 import { EVENT, EVENT_START } from '~/composables/useCountdown'
 import { TIMELINE } from '~~/shared/mwm/schedule'
-import { istIso, TIMELINE_STARTS } from '../composables/phase'
+import { istIso } from '../composables/phase'
 import { useSprintClock } from '../composables/useSprintClock'
 
 const { now } = useSprintClock()
@@ -11,9 +11,9 @@ const { now } = useSprintClock()
 /** The row whose stretch we are in: the last one already started. -1 before mount. */
 const current = computed(() => {
   const n = now.value
-  if (!n || !TIMELINE_STARTS) return -1
+  if (!n) return -1
   if (n >= EVENT_START) return TIMELINE.length
-  return TIMELINE_STARTS.findLastIndex((d) => n >= d)
+  return TIMELINE.findLastIndex(({ at }) => n >= at)
 })
 </script>
 
@@ -35,8 +35,7 @@ const current = computed(() => {
           :aria-current="current === i ? 'step' : undefined"
         >
           <span class="tl-when">
-            <time v-if="TIMELINE_STARTS" :datetime="istIso(TIMELINE_STARTS[i]!)">{{ t.when }}</time>
-            <template v-else>{{ t.when }}</template>
+            <time :datetime="istIso(t.at)">{{ t.when }}</time>
           </span>
           <span class="tl-what">{{ t.label }}</span>
           <span v-if="current === i" class="tl-tag">Now</span>

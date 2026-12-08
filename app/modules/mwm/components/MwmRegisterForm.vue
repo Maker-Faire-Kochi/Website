@@ -4,17 +4,22 @@ import MwmSteps, { MwmFormSections } from './MwmSteps.vue'
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import LoadingSkeleton from '~/components/LoadingSkeleton.vue'
 import { KERALA_DISTRICTS } from '~~/shared/mwm/places'
+import { FINAL_LABEL, REGISTRATION_OPENS, istDay } from '~~/shared/mwm/schedule'
 import { BUILDATHON, DESIGNATIONS } from '~~/shared/mwm/types'
 import { MAX_LEN, needsOrganisation } from '~~/shared/mwm/validate'
 import { clerkAppearance } from '~/composables/useClerkLazy'
 import InterestField from '~/modules/interest/components/InterestField.vue'
 import InterestSection from '~/modules/interest/components/InterestSection.vue'
 import { PASSPORT_LINK, REGISTER_LINK, SUBMIT_LINK, useMwmAccount } from '../composables/useMwmAccount'
+import { useChallengeFeed, useMwmWindows } from '../composables/useChallengeFeed'
 import { setMwmMood, useMwmMood } from '../composables/useMwmMood'
 import { useRegisterForm } from '../composables/useRegisterForm'
 
 const { account, enabled, busy, errors: accountErrors, authBusy, authErrors, signInOpen, refresh, signIn, signOut } = useMwmAccount()
 const { form, submitting, saved, errors, validationErrors, completeProfile, submit } = useRegisterForm()
+const windows = useMwmWindows()
+const { pending: scheduleLoading, refresh: refreshSchedule } = useChallengeFeed()
+const registration = computed(() => windows.value?.registration)
 const typing = useMwmMood()
 const ClerkSignIn = defineAsyncComponent(() => import('@clerk/vue').then((clerk) => clerk.SignIn))
 const ClerkSignUp = defineAsyncComponent(() => import('@clerk/vue').then((clerk) => clerk.SignUp))
@@ -101,6 +106,7 @@ function fieldA11y(id: string, hasHint = false) {
 }
 
 async function submitRegistration() {
+  if (!completeProfile.value && registration.value !== 'open') return
   await submit()
   await nextTick()
   detailsForm.value?.form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
@@ -125,18 +131,35 @@ async function submitRegistration() {
     <div class="field field-paper at-body">
       <div class="wrap">
         <div v-if="!enabled" class="register-panel">
-          <h2 class="register-heading">Registration opens soon</h2>
-          <p>Explore the challenges while you wait for registration to open.</p>
+          <h2 class="register-heading">Registration is unavailable</h2>
+          <p>See the sprint schedule and challenge briefs.</p>
           <NuxtLink to="/makewithmakey/challenges/0" class="key">Explore challenges</NuxtLink>
         </div>
         <template v-else>
-          <MwmSteps :steps="['Sign in', 'Your details', 'Passport issued']" :current="step" label="Registration steps" />
+          <MwmSteps v-if="registration === 'open' || account?.registered"
+            :steps="['Sign in', 'Your details', 'Passport issued']" :current="step" label="Registration steps" />
           <span class="visually-hidden" role="status">{{ busy && !account ? 'Checking your account' : '' }}</span>
           <div v-if="accountErrors.length || authErrors.length || accountRetry === 'error'" class="at-errors" role="alert">
             <p v-for="error in [...accountErrors, ...authErrors]" :key="error">{{ error }}</p>
             <button v-if="accountErrors.length || accountRetry === 'error'" type="button" class="key request-key"
               :disabled="busy || accountRetry === 'error'" :aria-busy="accountRetry === 'error'" @click="retryAccount('error')">Check again</button>
           </div>
+
+          <section v-if="!account?.registered && !saved && registration !== 'open'" class="register-panel">
+            <template v-if="registration === 'upcoming'">
+              <h2 class="register-heading">Registration opens {{ istDay(REGISTRATION_OPENS) }}</h2>
+              <p>See the challenge release dates and get ready for the sprint.</p>
+            </template>
+            <template v-else-if="registration === 'closed'">
+              <h2 class="register-heading">Registration has closed</h2>
+              <p>The sprint closed on {{ FINAL_LABEL }}. If you registered, sign in to view your passport and review results.</p>
+            </template>
+            <h2 v-else-if="scheduleLoading" class="register-heading" role="status">Checking the registration schedule…</h2>
+            <template v-else>
+              <h2 class="register-heading">Couldn’t check registration</h2>
+              <button type="button" class="key" @click="refreshSchedule({ dedupe: 'defer' })">Try again</button>
+            </template>
+          </section>
 
           <div v-if="account?.registered && !completeProfile" class="mwm-issued">
             <div class="field-blue mwm-passport-card" :class="{ 'is-issuing': issuing }">
@@ -176,7 +199,7 @@ async function submitRegistration() {
             <MwmMakey scene="mwm-stamp" class="mwm-issued-makey" />
           </div>
 
-          <div v-else-if="!account" id="sign-up" class="mwm-anchor register-sign-in" @input="typing">
+          <div v-else-if="!account && registration !== 'upcoming'" id="sign-up" class="mwm-anchor register-sign-in" @input="typing">
             <section class="register-panel register-auth" :aria-busy="busy"
               :aria-label="busy ? 'Registration account' : undefined" :aria-labelledby="busy ? undefined : 'register-auth-title'">
               <div v-if="busy" class="register-auth-skeleton">
@@ -187,13 +210,13 @@ async function submitRegistration() {
               </div>
               <div class="register-auth-content" :class="{ 'is-checking': busy }" :inert="busy">
                 <h2 id="register-auth-title" ref="authHeading" class="register-heading" tabindex="-1">
-                  {{ signInOpen && signingUp ? 'Create an account' : 'Sign in to register' }}
+                  {{ registration === 'closed' ? 'Sign in to view your passport' : signInOpen && signingUp ? 'Create an account' : 'Sign in to register' }}
                 </h2>
                 <p>Use Google or get a one-time code by email.</p>
                 <div v-if="!busy && signInOpen" class="register-clerk">
                   <ClientOnly>
                     <ClerkSignUp
-                      v-if="signingUp"
+                      v-if="signingUp && registration !== 'closed'"
                       routing="hash"
                       oauth-flow="popup"
                       :sign-in-url="REGISTER_LINK"
@@ -205,8 +228,8 @@ async function submitRegistration() {
                       v-else
                       routing="hash"
                       oauth-flow="popup"
-                      with-sign-up
-                      :sign-up-url="signUpUrl"
+                      :with-sign-up="registration !== 'closed'"
+                      :sign-up-url="registration === 'closed' ? undefined : signUpUrl"
                       :fallback-redirect-url="REGISTER_LINK"
                       :sign-up-fallback-redirect-url="REGISTER_LINK"
                       :appearance="clerkAppearance"
@@ -219,7 +242,7 @@ async function submitRegistration() {
                 </div>
                 <ul id="register-benefits-title" class="register-benefits" aria-label="Registration benefits">
                   <li>Free, one-time registration</li>
-                  <li>Your own maker passport and starter badge</li>
+                  <li>Your own maker passport</li>
                   <li>A stamp for every accepted build</li>
                 </ul>
               </div>
@@ -232,12 +255,12 @@ async function submitRegistration() {
             <button v-if="(!busy || accountRetry === 'saved') && !accountErrors.length" class="key request-key" type="button"
               :disabled="busy || accountRetry === 'saved'" :aria-busy="accountRetry === 'saved'" @click="retryAccount('saved')">Check again</button>
           </div>
-          <div v-else-if="!account.email" class="register-panel">
+          <div v-else-if="account && !account.email && registration === 'open'" class="register-panel">
             <h2 class="register-heading">Verify your email</h2>
             <p>Verify your email with your sign-in provider, then sign out and sign in again to continue.</p>
             <button class="key request-key" type="button" :disabled="authBusy" :aria-busy="authBusy" @click="signOut">Sign out</button>
           </div>
-          <MwmFormSections v-if="!saved && (completeProfile || (account?.email && !account.registered))"
+          <MwmFormSections v-if="!saved && (completeProfile || (registration === 'open' && account?.email && !account.registered))"
             ref="detailsForm" class="register-details" tabindex="-1"
             :aria-label="completeProfile ? 'Complete your profile' : 'Your registration details'"
             novalidate data-clarity-mask="true" @input="typing" @submit.prevent="submitRegistration">
