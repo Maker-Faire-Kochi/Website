@@ -35,7 +35,7 @@ const props = withDefaults(defineProps<{
 }>(), { posterAlt: '', priority: false, phoneMedia: '(max-width: 767px)', posterPosition: '50% 50%' })
 
 /** 'unavailable': this visitor will only ever see the poster (Save-Data, no WebGL, build failed). */
-const emit = defineEmits<{ unavailable: [] }>()
+const emit = defineEmits<{ unavailable: [], playable: [value: boolean] }>()
 
 const root = ref<HTMLElement | null>(null)
 const showPoster = ref(true)
@@ -239,12 +239,14 @@ async function build() {
     isCancelled: () => cancelled || reduced(),
     onFirstFrame: () => {
       showPoster.value = false
+      emit('playable', true)
       if (posterMode) requestAnimationFrame(() => requestAnimationFrame(() => {
         (window as any).__posterReady = true
       }))
     },
     onFail: () => {
       showPoster.value = true
+      emit('playable', false)
     },
   })
   if (!added) {
@@ -264,6 +266,7 @@ async function detach() {
   handle.remove()
   handle = null
   showPoster.value = true
+  emit('playable', false)
   const { releaseStageIfIdle } = await import('~/three/core/stage')
   releaseStageIfIdle()
 }

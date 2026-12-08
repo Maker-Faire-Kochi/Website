@@ -43,7 +43,7 @@ export function useScheduledRefresh(at: Ref<number | null>, update: () => void) 
  * clock, so the submit form only offers weeks the entry route will accept.
  * Used by the challenges section and by /makewithmakey/submit.
  */
-export function useChallengeFeed() {
+export function useChallengeFeed({ lazy, timeout }: { lazy?: boolean, timeout?: number } = {}) {
   const { openWeeks } = useMwmAccount()
   const windows = useMwmWindows()
   const refreshAt = useState<number | null>('mwm-window-refresh-at', () => null)
@@ -51,6 +51,8 @@ export function useChallengeFeed() {
     key: 'mwm-challenges',
     credentials: 'omit',
     cache: 'no-cache',
+    lazy,
+    timeout,
     onResponse({ response }) {
       if (!response.ok) return
       const registration = readPhase(response.headers.get('X-Mwm-Registration-Phase'))
