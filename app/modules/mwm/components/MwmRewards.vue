@@ -5,9 +5,9 @@ import MwmMakey from './MwmMakey.vue'
 
 const { account } = useMwmAccount()
 
-const sampleWeeks: readonly { week: number, status?: 'Submitted' | 'Accepted', onTime?: boolean }[] = [
+const sampleWeeks: readonly { week: number, status?: 'Submitted' | 'Accepted' }[] = [
   { week: 0, status: 'Submitted' },
-  { week: 1, status: 'Accepted', onTime: true },
+  { week: 1, status: 'Accepted' },
   { week: 2, status: 'Accepted' },
   { week: 3 },
   { week: 4 },
@@ -30,7 +30,7 @@ const sampleWeeks: readonly { week: number, status?: 'Submitted' | 'Accepted', o
                 <li v-for="week in sampleWeeks" :key="week.week" class="passport-week">
                   <span class="label"><span class="visually-hidden">Week </span><span aria-hidden="true">W</span>{{ week.week }}</span>
                   <template v-if="week.status">
-                    <span>{{ week.status }}<template v-if="week.onTime"> · On time</template></span>
+                    <span>{{ week.status }}</span>
                     <span class="stamp" :class="{ 'stamp-accepted': week.status === 'Accepted' }" :style="{ '--reveal-i': week.week }" aria-hidden="true">{{ week.status }}</span>
                   </template>
                 </li>

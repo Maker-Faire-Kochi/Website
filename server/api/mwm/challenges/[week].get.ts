@@ -1,5 +1,5 @@
-import { WEEKS } from '../../../../shared/mwm/schedule'
-import { mwmChallenge } from '../../../utils/mwmChallenge'
+import { FINAL_DEADLINE, WEEKS, sprintWindows } from '../../../../shared/mwm/schedule'
+import { mwmChallenge, setMwmReleaseCache } from '../../../utils/mwmChallenge'
 
 export default defineEventHandler(async (event) => {
   await limitMwmRead(event)
@@ -7,6 +7,9 @@ export default defineEventHandler(async (event) => {
   const week = WEEKS.find((item) => String(item.id) === param || item.slug === param)
   if (!week) throw mwmNotFound()
 
-  setResponseHeader(event, 'Cache-Control', 'public, max-age=60')
-  return mwmChallenge(week, new Date())
+  const now = new Date()
+  const next = now < week.opens ? week.opens : now < FINAL_DEADLINE ? FINAL_DEADLINE : undefined
+  setMwmReleaseCache(event, now, next)
+  setResponseHeader(event, 'X-Mwm-Submission-Phase', sprintWindows(now).submissions)
+  return mwmChallenge(week, now)
 })

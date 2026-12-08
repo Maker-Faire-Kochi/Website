@@ -16,7 +16,7 @@ import { HACKTOBERFEST, WEEKLY_RHYTHM } from '~~/shared/mwm/schedule'
       </div>
 
       <article id="hacktoberfest" class="how-block" aria-labelledby="hf-title">
-        <div class="hbox"><h2 id="hf-title" class="display-3 block-title">What we borrow from Hacktoberfest</h2></div>
+        <div class="hbox"><h2 id="hf-title" class="display-3 block-title">Hacktoberfest and Make with Makey</h2></div>
         <table class="mwm-table" aria-labelledby="hf-title">
           <thead>
             <tr>
@@ -33,6 +33,7 @@ import { HACKTOBERFEST, WEEKLY_RHYTHM } from '~~/shared/mwm/schedule'
             </tr>
           </tbody>
         </table>
+        <p><a href="https://hacktoberfest.com/activities">Hacktoberfest 2026 activities</a></p>
       </article>
     </div>
   </section>

@@ -263,7 +263,9 @@ in `app/composables/useCountdown.ts`.
   the issued passport card with an "Issued" rubber-stamp press and `mwm-stamp` beside it) and
   `app/pages/makewithmakey/submit.vue` (`MwmSubmitForm`: steps Sign in → Register → Your build → In review,
   an "In review" panel with `mwm-stamp` after saving). The submit page loads the open weeks itself through
-  `useChallengeFeed()` (shared key `mwm-challenges`, the `X-Mwm-Open-Weeks` header). The landing keeps only the
+  `useChallengeFeed()` (shared key `mwm-challenges`, server-provided phase and open-week headers).
+  Registration, submission and challenge pages revalidate after hydration, on focus and at release or deadline boundaries.
+  The landing keeps only the
   "Join the sprint" cards (`MwmJoin.vue`, ids `#register` / `#submit` so old anchors still land). Links use
   `REGISTER_LINK` / `SUBMIT_LINK` from `useMwmAccount.ts`. **Clerk redirects late:** after sign-in it pushes its
   fallback URL (the register page) after a delay; `follow()` in `useClerkLazy.ts` drops a Clerk push to
@@ -298,15 +300,15 @@ in `app/composables/useCountdown.ts`.
   default designation and no description can complete their profile once via `POST /api/mwm/profile`.
   The route updates the new fields plus city, district and build-a-thon.
   New builds and content edits require a GitHub repository URL and a build type (software, hardware
-  or both). Older entries show “Not set” until classified. Roster-only edits can still be saved.
+  or both). Weeks 1–4 also require a working demo video URL. Older entries show “Not set” until classified. Roster-only edits can still be saved.
   Hardware and mixed builds must confirm a BOM and photos in the repo and either include design files
-  and a schematic or explain why each does not apply. Team names and city are optional in the README.
-  A project alias is fine. Keep reviewer-only proof video out of the public repository.
-- **Teams follow the published rules.** One entry per team per week, up to four makers including the lead.
-  The lead invites up to three registered passport handles. Each invitee accepts or declines through
+  and a schematic or explain why each does not apply. Include the team and city in the README where
+  privacy and consent allow. A project alias is fine. Keep reviewer-only proof video out of the public repository.
+- **Teams follow the published rules.** One entry per team per week, solo or duo.
+  The lead can invite one registered maker by passport handle. Invitees accept or decline through
   `server/api/mwm/invite/[entryId].post.ts`. The partial unique index on `(week, participant_id)` covers
   `confirmed` rows only, so pending invites can overlap. D1 batches the entry and lead insert.
-  Triggers cap invited + confirmed at four and lock roster writes while the entry is accepted.
+  Triggers cap new places at two, preserve existing rosters and lock them after acceptance.
 - **Revision guard and review history.** `server/api/mwm/entry/[id].post.ts` lets the lead edit the roster
   or resubmit a non-accepted build until the final deadline. Resubmission resets to `pending_review`.
   Roster edits, invite replies, resubmissions and organizer decisions check and bump the entry revision
@@ -326,10 +328,9 @@ in `app/composables/useCountdown.ts`.
   `server/utils/mwmEntry.ts` HEADs the object to match size/type and the entry write rechecks the intent.
   SQLite consumes it only when the attachment write succeeds, so a stale edit leaves the intent usable.
 - **Rewards use confirmed membership.** `shared/mwm/rewards.ts` follows `REWARDS` in the schedule.
-  Register for the starter badge. Submit Week 0 for Hello Maker at any review status. Weeks 1–4 each
-  earn a sticker for an on-time accepted build. Distinct accepted weeks 1–4 count even if late:
-  1 levels up the badge, 2 earns the sticker pack, 4 earns Finisher. `mwm_stamps` derives accepted
-  weeks from confirmed members. Week 0 can get a stamp and does not count toward these milestones.
+  Submitting Week 0 earns the Getting started sticker. Each distinct accepted challenge week earns
+  its sticker. Two accepted challenge builds earn the Round Badge, three the PCB Badge and four the
+  Finisher T-shirt. `mwm_stamps` derives accepted weeks from confirmed members.
   The owner passport also shows decision states and withheld rewards. The stamp press runs once per
   page load for stamps from the past seven days and follows reduced motion and Pause.
 - **One publication rule.** `isEntryPublic()` in `shared/mwm/publish.ts` gates entry pages, passport
@@ -350,15 +351,16 @@ in `app/composables/useCountdown.ts`.
 - **Organizer review lives in `/admin/makewithmakey`.** `GET /api/admin/session` reads access state
   for ordinary users. Only explicit `POST /api/admin/enroll` requests access, with the verified bootstrap
   owner as the automatic enrolment exception. `server/utils/adminOwner.ts` gates the review routes in
-  `server/api/admin/mwm/`: `data.get.ts` supplies the queue, `decide.post.ts` records a revision-guarded
-  decision, `finding/[id]/supersede.post.ts` records who cleared a finding and when, and `video.get.ts`
+  `server/api/admin/mwm/`: `data.get.ts` supplies the queue and 48-hour review due times, starting at the
+  first submission or latest resubmission. Pending builds sort earliest due first. `decide.post.ts` records a
+  revision-guarded decision, `finding/[id]/supersede.post.ts` records who cleared a finding and when, and `video.get.ts`
   grants a 10-minute signed GET for the entry's attached proof. `export.get.ts` quotes participant and
   entry CSV cells and prefixes formula starters (`=`, `+`, `-`, `@`, tab, CR) with `'`.
   The admin Participants download builds the expanded, formula-safe CSV from a fresh authorized
   `GET /api/admin/mwm/data` response in `app/modules/admin/composables/useMwmAdmin.ts`.
   On acceptance, `server/utils/mwmGithub.ts` checks that the submitted GitHub repo is public and
   has a README. `NUXT_GITHUB_TOKEN` is optional and server-only. Reviewers may override a GitHub
-  outage or rate limit, which is recorded in the review note. Organizers select the Community choice award.
+  outage or rate limit, which is recorded in the review note. Organizers record the Community Choice winner using GitHub stars.
 - **Rate limits and CSP.** `server/utils/edgeLimit.ts` uses `MWM_LIMITER` (60/min per Clerk user)
   for signed-in `/me` and writes, and `MWM_PUBLIC_LIMITER` (120/min per IP) for public reads and
   guest `/me`. The isolate-local fallback uses the same limits. Site-wide HTML CSP is report-only in

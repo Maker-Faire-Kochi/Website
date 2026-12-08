@@ -1,22 +1,26 @@
 /**
  * Make with Makey — the online build sprint before Maker Faire Kochi.
- * The public schedule and rules come from here (brief: "Make with Make: Online
- * Build Sprint", renamed by the owner). Instants are explicit IST (+05:30), so
- * no deadline ever depends on the visitor's or the server's time zone.
- *
- * The Faire's own dates are NOT here: they come from `EVENT` in useCountdown.ts
- * (the brief said 6–7 Feb; the owner confirmed the site's 5–6 Feb).
+ * The sprint brief owns this schedule. The Faire dates come from EVENT in useCountdown.ts.
  */
 
 export const SPRINT_NAME = 'Make with Makey'
+export const REVIEW_HOURS = 48
+export const MAX_TEAM_SIZE = 2
 
-const ist = (s: string) => new Date(`${s}+05:30`)
+const ist = (s: string) => new Date(s + '+05:30')
+const istDayFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short',
+})
 
+export const istDay = (date: Date) => istDayFormatter.format(date).replace(',', '')
 export const REGISTRATION_OPENS = ist('2026-11-20T00:00:00')
-// Deadlines are exclusive, at the end of the published 23:59 minute.
-export const FINAL_DEADLINE = ist('2027-01-04T00:00:00')
-export const JUDGING_ENDS = ist('2027-01-18T00:00:00')
-export const WINNERS_ANNOUNCED = ist('2027-01-18T00:00:00')
+// The entire published 23:59 minute is included.
+export const FINAL_DEADLINE = ist('2027-01-21T00:00:00')
+export const FINAL_MINUTE = new Date(FINAL_DEADLINE.getTime() - 60_000)
+export const FINAL_LABEL = istDay(FINAL_MINUTE) + ', 23:59 IST'
+const FINAL_DATE_LONG = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+}).format(FINAL_MINUTE)
 
 export type WeekId = 0 | 1 | 2 | 3 | 4
 
@@ -26,104 +30,59 @@ export interface Week {
   title: string
   short: string
   opens: Date
-  /** Exclusive end of the on-time window. Week 0 has no on-time window. */
-  onTimeEnds: Date | null
-  /** Human labels, kept beside the instants so the two never drift apart. */
   opensLabel: string
-  onTimeLabel: string | null
 }
 
-export const WEEKS: readonly Week[] = [
-  {
-    id: 0,
-    slug: 'hello-maker',
-    title: 'Hello Maker',
-    short: 'Warm-up',
-    opens: ist('2026-11-28T00:00:00'),
-    onTimeEnds: null,
-    opensLabel: 'Sat 28 Nov',
-    onTimeLabel: null,
-  },
-  {
-    id: 1,
-    slug: 'capture-the-conversation',
-    title: 'Capture the conversation',
-    short: 'Conversations',
-    opens: ist('2026-12-01T00:00:00'),
-    onTimeEnds: ist('2026-12-08T00:00:00'),
-    opensLabel: 'Tue 1 Dec',
-    onTimeLabel: 'Mon 7 Dec, 23:59 IST',
-  },
-  {
-    id: 2,
-    slug: 'breathe-easy',
-    title: 'Breathe easy',
-    short: 'Air quality',
-    opens: ist('2026-12-08T00:00:00'),
-    onTimeEnds: ist('2026-12-15T00:00:00'),
-    opensLabel: 'Tue 8 Dec',
-    onTimeLabel: 'Mon 14 Dec, 23:59 IST',
-  },
-  {
-    id: 3,
-    slug: 'desk-buddy',
-    title: 'Build a desk buddy',
-    short: 'Desk buddy',
-    opens: ist('2026-12-15T00:00:00'),
-    onTimeEnds: ist('2026-12-22T00:00:00'),
-    opensLabel: 'Tue 15 Dec',
-    onTimeLabel: 'Mon 21 Dec, 23:59 IST',
-  },
-  {
-    id: 4,
-    slug: 'know-your-neighbours',
-    title: 'Know your neighbours',
-    short: 'Plants and birds',
-    opens: ist('2026-12-22T00:00:00'),
-    onTimeEnds: ist('2026-12-29T00:00:00'),
-    opensLabel: 'Tue 22 Dec',
-    onTimeLabel: 'Mon 28 Dec, 23:59 IST',
-  },
+export const WEEKS: readonly Week[] = ([
+  { id: 0, slug: 'hello-maker', title: 'Hello Maker', short: 'Warm-up', date: '2026-12-14' },
+  { id: 1, slug: 'capture-the-conversation', title: 'Capture the conversation', short: 'Conversations', date: '2026-12-21' },
+  { id: 2, slug: 'breathe-easy', title: 'Breathe easy', short: 'Air quality', date: '2026-12-28' },
+  { id: 3, slug: 'desk-buddy', title: 'Build a desk buddy', short: 'Desk buddy', date: '2027-01-04' },
+  { id: 4, slug: 'know-your-neighbours', title: 'Know your neighbours', short: 'Plants and birds', date: '2027-01-11' },
+] as const).map(({ date, ...week }) => {
+  const opens = ist(date + 'T00:00:00')
+  return { ...week, opens, opensLabel: istDay(opens) }
+})
+
+const sprintDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric',
+})
+export const SPRINT_DATES = sprintDate.format(WEEKS[1]!.opens) + ' to ' + sprintDate.format(FINAL_MINUTE)
+
+export const TIMELINE = [
+  { label: 'Registration opens', when: istDay(REGISTRATION_OPENS), at: REGISTRATION_OPENS },
+  ...WEEKS.map((week) => ({
+    label: week.id === 0 ? 'Kick-off and Week 0' : 'Week ' + week.id + ' · ' + week.short,
+    when: week.opensLabel,
+    at: week.opens,
+  })),
+  { label: 'Final submission deadline', when: FINAL_LABEL, at: FINAL_MINUTE },
+  { label: 'Review and judging · winners’ announcement date to be confirmed', when: 'After the sprint', at: FINAL_DEADLINE },
 ]
 
-/** The timeline as the brief draws it, in order. */
-export const TIMELINE = [
-  { label: 'Registration open', when: '20 Nov to 3 Jan' },
-  { label: 'Kick-off and Week 0', when: 'Sat 28 Nov' },
-  { label: 'Week 1: Conversations', when: '1 to 7 Dec' },
-  { label: 'Week 2: Air quality', when: '8 to 14 Dec' },
-  { label: 'Week 3: Desk buddy', when: '15 to 21 Dec' },
-  { label: 'Week 4: Plants and birds', when: '22 to 28 Dec' },
-  { label: 'Catch-up, final deadline', when: '29 Dec to 3 Jan' },
-  { label: 'Review and judging', when: '4 to 17 Jan' },
-  { label: 'Winners announced', when: '18 Jan' },
-] as const
-
 export const HACKTOBERFEST = [
-  { row: 'Window', theirs: 'Register 15 Sep to 31 Oct; contributions 1 to 31 Oct', ours: 'Register from 20 November; builds 1 December to 3 January' },
-  { row: 'Unit of work', theirs: 'A pull request to an opted-in open-source repo', ours: 'A documented build for one of the four challenges' },
-  { row: 'Finish line', theirs: '6 accepted pull requests', ours: '4 accepted builds, one per challenge' },
-  { row: 'What counts', theirs: 'Only work a maintainer accepts', ours: 'Only builds our reviewers accept against the documentation checklist' },
-  { row: 'Quality control', theirs: 'Maintainers label spam or invalid entries', ours: 'Reviewers can mark an entry needs changes or not accepted' },
-  { row: 'Rewards', theirs: 'A digital badge that levels up with each accepted PR', ours: 'A badge that levels up per build, stickers, and a Maker Faire showcase spot' },
+  { row: 'When', theirs: 'October 2026', ours: SPRINT_DATES },
+  { row: 'How to take part', theirs: 'In-person Fests and online open-source AI activities', ours: 'Four weekly challenges online, with build days in Kochi and Calicut' },
+  { row: 'What earns rewards', theirs: 'Collect virtual stickers by taking part in activities', ours: 'Submit the warm-up and earn a weekly sticker for each accepted challenge build' },
+  { row: 'Physical rewards', theirs: 'Qualifying online participants get swag by mail', ours: 'Claim earned rewards in person at Maker Faire Kochi' },
 ] as const
 
 export const STEPS = [
-  { title: 'Register', text: 'Sign in, then share your name, designation, city, district and where you will build. You get a starter badge.' },
-  { title: 'Build', text: 'One challenge drops every Tuesday. Build a finished product people can actually use, not a breadboard demo.' },
-  { title: 'Document', text: 'A public project page a stranger could follow to rebuild it: a GitHub repo whose README follows the template.' },
-  { title: 'Submit', text: 'Submit your build here and invite any teammates by their passport handles. A reviewer answers within 72 hours.' },
+  { title: 'Register', text: 'Sign in and register once to get your maker passport. Build solo or with one registered teammate.' },
+  { title: 'Build', text: 'One challenge drops every Monday. Build a finished product people can install and use.' },
+  { title: 'Document', text: 'Use the README template in a public GitHub repository so someone else can rebuild your project.' },
+  { title: 'Submit', text: 'Send one entry per challenge, with your repo, demo video and total build cost. Invite your teammate by passport handle. A reviewer responds within ' + REVIEW_HOURS + ' hours.' },
 ] as const
 
 export const SOFTWARE_CHECKLIST = [
-  { id: 'header', section: 'Header', needs: 'Project name and challenge week. A project alias is fine. Team names and city are optional.' },
+  { id: 'header', section: 'Header', needs: 'Project name, challenge week, team member names and city. Use maker handles or omit identifying details where privacy or consent requires it.' },
   { id: 'problem', section: 'The problem', needs: "2 to 3 sentences in your own words: who it's for and why it matters" },
   { id: 'demo', section: 'Demo', needs: 'A 60 to 120 second video of it working, plus at least 3 photos: the finished build, work in progress, the insides' },
   { id: 'how_it_works', section: 'How it works', needs: 'A block diagram or sketch of the parts and how they connect' },
   { id: 'bom', section: 'Bill of materials', needs: 'Every part with quantity, cost in ₹ and where to buy it; the total cost' },
   { id: 'build_steps', section: 'Build steps', needs: 'Numbered steps with photos, detailed enough to reproduce' },
   { id: 'code_and_files', section: 'Code and files', needs: 'Source code and applicable design files under an open licence' },
-  { id: 'proof_it_works', section: 'Proof it works', needs: 'Evidence that your build meets the challenge brief. Keep reviewer-only proof videos out of the public repo.' },
+  { id: 'proof_it_works', section: 'Proof it works', needs: 'Evidence that meets the challenge brief, such as a transcript shared with consent or installation photos and air-quality readings collected over 72 hours. Keep reviewer-only proof videos private.' },
   { id: 'what_we_learned', section: 'What we learned', needs: "What broke, what you'd change, what's next" },
   { id: 'credits_and_ai', section: 'Credits and AI use', needs: 'Libraries, tutorials and people you built on; which AI tools you used and for what' },
 ] as const
@@ -139,10 +98,10 @@ export const DOC_CHECKLIST = [...SOFTWARE_CHECKLIST, ...HARDWARE_CHECKLIST] as c
 
 export const README_SKELETON = `# <Project name>
 Challenge: Week <n>
-Team: <names, optional> · City: <city, optional>
+Team: <names or maker handles> · City: <city>
 
-A project alias is fine. You may omit identifying details, including
-those of minors or teammates who did not consent.
+A project alias is fine. Use maker handles or omit identifying details when privacy
+or consent requires it, especially for minors.
 
 ## The problem
 ## Demo (video link + photos)
@@ -168,19 +127,19 @@ LICENSE
 LICENSES/ (hardware: ${LICENCES.hardware})`
 
 export const REWARDS = [
-  { milestone: 'Register', reward: 'Digital starter badge' },
-  { milestone: 'Week 0 warm-up submitted', reward: 'Badge levels up to Hello Maker' },
-  { milestone: 'Each on-time build', reward: "That week's sticker (four designs, one per challenge)" },
-  { milestone: '1 accepted build', reward: 'Badge levels up' },
-  { milestone: '2 accepted builds', reward: 'Make with Makey sticker pack' },
-  { milestone: '4 accepted builds (Finisher)', reward: 'Finisher badge, name on the Finishers wall, a Maker Faire Kochi pass, and a demo spot in the Make with Makey zone' },
+  { milestone: 'Week 0 warm-up submitted', reward: 'Getting started sticker' },
+  { milestone: 'Each accepted challenge build', reward: "That week’s sticker (one design per challenge)" },
+  { milestone: '2 accepted builds', reward: 'Round Badge' },
+  { milestone: '3 accepted builds', reward: 'PCB Badge' },
+  { milestone: '4 accepted builds (Finisher)', reward: 'Make with Makey T-shirt' },
 ] as const
 
 export const AWARDS = [
-  { title: 'Best build', text: 'For each of the four challenges: a showcase table at Maker Faire Kochi and a prize.' },
-  { title: 'Best documentation', text: 'The entry that is easiest to rebuild.' },
-  { title: 'Community choice', text: 'Chosen by the community at Maker Faire Kochi.' },
-  { title: 'Best first-time maker', text: 'For someone building their first project.' },
+  { title: 'Best Project', text: 'Receives a prize and is featured at Maker Faire Kochi.' },
+  { title: 'Community Choice', text: 'The eligible entry with the most GitHub stars is featured at Maker Faire Kochi.' },
+  { title: 'Best build in each challenge', text: 'The top entry in each of the four challenges receives a sponsor coupon.' },
+  { title: 'Best documentation', text: 'The project that is easiest to rebuild receives a sponsor coupon.' },
+  { title: 'Make with Makey zone', text: 'Finishers and award winners demo their builds in a dedicated area at Maker Faire Kochi.' },
 ] as const
 
 export const RUBRIC = [
@@ -193,32 +152,29 @@ export const RUBRIC = [
 
 export const REMIX_BONUS = 10
 
-export const BUILD_DAYS = [
-  { date: 'Sat 28 Nov', iso: '2026-11-28', event: 'Kick-off and Week 0', what: 'The Week 0 warm-up, plus ESP32 and sensor basics, a 3D-printing intro and how to document a build with the template' },
-  { date: 'Sat 5 Dec', iso: '2026-12-05', event: 'Build day', what: 'Week 1, Capture the conversation; mentors on hand' },
-  { date: 'Sat 12 Dec', iso: '2026-12-12', event: 'Build day', what: 'Week 2, Air quality; sensors available to borrow and test' },
-  { date: 'Sat 19 Dec', iso: '2026-12-19', event: 'Build day', what: 'Week 3, Desk buddy; enclosure printing and fabrication' },
-  { date: 'Sat 26 Dec', iso: '2026-12-26', event: 'No build day', what: 'Week 4 runs online over Christmas' },
-  { date: 'Sat 2 Jan', iso: '2027-01-02', event: 'Documentation sprint and demo evening', what: 'Help finishing write-ups before the final deadline; quick demos' },
-] as const
+export const BUILD_DAYS = ([
+  { iso: '2026-12-14', event: 'Kick-off and Week 0', what: 'Hello Maker warm-up, ESP32 and sensor basics, 3D printing, open-source contributions, project documentation and an introduction to makerspaces' },
+  { iso: '2026-12-26', event: 'Capture the conversation', what: 'Week 1 build day, with mentors on hand' },
+  { iso: '2027-01-02', event: 'Breathe easy', what: 'Week 2 build day, with sensors to borrow and test' },
+  { iso: '2027-01-09', event: 'Build a desk buddy', what: 'Week 3 build day, with enclosure printing and fabrication' },
+  { iso: '2027-01-16', event: 'Know your neighbours', what: 'Week 4 build day on plants and birds' },
+] as const).map(day => ({ ...day, date: istDay(ist(day.iso + 'T00:00:00')) }))
 
 export const WEEKLY_RHYTHM = [
-  { day: 'Tuesday', text: 'Challenge drop, with a live session explaining the brief.' },
-  { day: 'Thursday', text: 'Spotlight on the best work in progress shared in the community chat.' },
-  { day: 'Saturday', text: 'Build days in Kochi and Calicut.' },
-  { day: 'Monday', text: 'On-time deadline; recap of accepted builds and the leaderboard.' },
+  { day: 'Monday', text: 'Challenge drop, with a live session explaining the brief.' },
+  { day: 'Saturday', text: 'Maker Corners build days in Kochi and Calicut.' },
+  { day: FINAL_LABEL, text: 'Final submissions close, followed by a recap of accepted builds and the leaderboard.' },
 ] as const
 
 export const RULES = [
-  'Anyone can enter, from anywhere. Teams of up to 4; a person can be on one team per challenge.',
-  'One entry per team per challenge.',
-  'Build it during the sprint. Reusing your own earlier code or parts is fine if you say so.',
-  'AI tools are allowed, as long as you disclose them in the write-up.',
-  'Everything for your build lives in its public GitHub repository: the README written to the documentation checklist, code, and for hardware the design files, schematic, BOM and photos. Submissions link the repo. Keep reviewer-only proof video out of the public repository.',
-  "Under-18s need a parent or guardian's consent to take part and claim rewards.",
-  'Copied or spam entries are marked not accepted. Two of them disqualify the participant.',
-  'On time means submitted within its challenge week, by Monday 23:59 IST after the drop. Every challenge stays open until Sunday 3 January 2027, 23:59 IST.',
-  'Every submission gets a pass or needs changes decision within 72 hours. You can fix and resubmit as often as you like before the final deadline.',
+  'Anyone can enter, from anywhere. Enter solo or as a duo. Each person can be on one team per challenge.',
+  'Submit one build per team per challenge. Build it during the sprint and document any reuse of your earlier code or parts.',
+  'AI tools are allowed. Name the tools and explain how you used them in your write-up.',
+  'For Weeks 1–4, submit a public GitHub repository, a working demo video link, a live demo link where applicable, your team details and total BOM cost. Choose whether we may feature your build at Maker Faire Kochi.',
+  'Keep private proof videos out of your public repository. Under-18s need permission from a parent or guardian to enter and claim rewards.',
+  'Copied or spam entries are marked not accepted. Two such entries disqualify the participant.',
+  'All challenges stay open after release until ' + FINAL_DATE_LONG + ' at 23:59 IST.',
+  'A reviewer checks your build against the brief and documentation checklist and responds within ' + REVIEW_HOURS + ' hours. If it needs changes, revise and resubmit before the final deadline.',
 ] as const
 
 export const GUIDELINES = [
@@ -255,7 +211,7 @@ export const GUIDELINES = [
   {
     title: 'Videos and photos',
     points: [
-      'The demo video is 60 to 120 seconds and shows the build working, not slides.',
+      'Link a 60 to 120 second demo video that shows your finished build working. Week 0 uses the warm-up instructions.',
       'When proof uploads are enabled, you can attach an MP4, WebM or MOV up to 500 MB.',
       'Keep faces and voices of people who have not agreed out of the frame.',
     ],
@@ -270,7 +226,7 @@ export const GUIDELINES = [
   {
     title: 'Your data',
     points: [
-      'We keep your registration and submissions to run the sprint and hand out rewards, and we do not sell or share them.',
+      'We use your registration and submissions to run the sprint and hand out rewards. Public listings are opt-in. Makers under 18 can appear in anonymous district totals with consent.',
       'Uploaded proof videos are private to the review team. Your build is featured at Maker Faire only if you give permission.',
       'Under-18s take part with a parent or guardian\'s consent.',
     ],
@@ -294,23 +250,32 @@ export function registrationIsOpen(now: Date): boolean {
   return now >= REGISTRATION_OPENS && now < FINAL_DEADLINE
 }
 
+export type WindowPhase = 'upcoming' | 'open' | 'closed'
+
+export function sprintWindows(now: Date) {
+  const phase = (opens: Date): WindowPhase =>
+    now < opens ? 'upcoming' : now < FINAL_DEADLINE ? 'open' : 'closed'
+  return {
+    registration: phase(REGISTRATION_OPENS),
+    submissions: phase(WEEKS[0]!.opens),
+  }
+}
+
+/** Compatibility flag for stored entries and older API clients. */
 export function isOnTime(week: Week, at: Date): boolean {
-  return week.onTimeEnds !== null && at >= week.opens && at < week.onTimeEnds
+  return week.id !== 0 && weekIsOpen(week, at)
 }
 
 export type Phase =
   | { kind: 'before'; next: Week }
   | { kind: 'week'; week: Week; next: Week | null }
-  | { kind: 'catchup' }
   | { kind: 'judging' }
-  | { kind: 'announced' }
 
 /** Where the sprint is at `now`. The latest dropped challenge is "the week". */
 export function currentPhase(now: Date): Phase {
   if (now < WEEKS[0]!.opens) return { kind: 'before', next: WEEKS[0]! }
-  if (now >= FINAL_DEADLINE) return now >= WINNERS_ANNOUNCED ? { kind: 'announced' } : { kind: 'judging' }
+  if (now >= FINAL_DEADLINE) return { kind: 'judging' }
   const i = WEEKS.findLastIndex((w) => now >= w.opens)
   const week = WEEKS[i]!
-  if (week.onTimeEnds && now >= week.onTimeEnds && i === WEEKS.length - 1) return { kind: 'catchup' }
   return { kind: 'week', week, next: WEEKS[i + 1] ?? null }
 }

@@ -28,10 +28,11 @@ has no D1, so the Make with Makey and interest forms answer 500 there.
 - `mwm_entries` stores builds and their review state. An entry's revision changes on a resubmission,
   roster change, invitation response, or decision. Its initial submission time and on-time flag are fixed.
   Migration `0007` leaves older builds with a NULL build type. Creates and content edits require a
-  build type and a GitHub repository URL. Hardware checklist decisions are stored as objects in
+  build type and a GitHub repository URL. Challenge entries also require a working demo video URL. Hardware checklist decisions are stored as objects in
   the existing checklist JSON. Roster-only updates work on unclassified entries.
 - `mwm_entry_members` stores each entry's roster. A partial unique index limits each participant to
-  one confirmed team per week. Triggers cap confirmed and invited members at four and lock accepted rosters.
+  one confirmed team per week. Migration `0008` caps new confirmed and invited places at two.
+  Pre-existing rosters and invitations are preserved. Accepted rosters are locked.
 - `mwm_upload_intents` stores expiring authorization for one draft or entry. SQLite consumes the intent
   when a guarded write attaches the proof.
 - `mwm_review_log` records status writes. Reviews for copied or spam entries create `mwm_findings`
@@ -65,7 +66,7 @@ anonymous district totals. Under-18s can opt in to the district count. The conse
 public listing for under-18s and preserves the saved map choice when the map flag is omitted.
 Withdrawing listing consent hides the public passport and affected team builds as caches expire
 within 60 seconds.
-Public passports derive stamps, dates, on-time stickers and milestones from published entries only.
+Public passports derive stamps, dates, weekly stickers and milestones from published entries only.
 WhatsApp phone is visible to the participant and organizers.
 
 Organizers use `GET /api/admin/mwm/data` for participants, entries and rosters, active and superseded

@@ -1,14 +1,24 @@
 <script setup lang="ts">
-import { WEEKS } from '~~/shared/mwm/schedule'
+import { FINAL_LABEL, FINAL_MINUTE, WEEKS } from '~~/shared/mwm/schedule'
 import type { MwmChallenge } from '~~/shared/mwm/types'
 import MwmSprintNav from '~/modules/mwm/components/MwmSprintNav.vue'
-import { FINAL_LABEL, FINAL_MINUTE } from '~/modules/mwm/composables/phase'
+import { scheduleRefreshAt, useScheduledRefresh } from '~/modules/mwm/composables/useChallengeFeed'
 
 definePageMeta({ layout: 'form', key: route => route.path })
 
 const param = encodeURIComponent(String(useRoute().params.week))
-const request = useLazyFetch<MwmChallenge>(`/api/mwm/challenges/${param}`, { credentials: 'omit' })
+const refreshAt = ref<number | null>(null)
+const closed = useState(`mwm-challenge-closed-${param}`, () => false)
+const request = useLazyFetch<MwmChallenge>(`/api/mwm/challenges/${param}`, {
+  credentials: 'omit', cache: 'no-cache',
+  onResponse({ response }) {
+    if (!response.ok) return
+    closed.value = response.headers.get('X-Mwm-Submission-Phase') === 'closed'
+    if (import.meta.client) refreshAt.value = scheduleRefreshAt(response.headers)
+  },
+})
 const { data, error, status, refresh } = request
+useScheduledRefresh(refreshAt, () => { void refresh({ dedupe: 'defer' }) })
 const missing = computed(() => error.value?.statusCode === 404)
 const loading = computed(() => !data.value && status.value !== 'error')
 
@@ -91,11 +101,8 @@ useSeoMeta({
             </section>
           </div>
           <div class="sheet-ruled">
-            <p v-if="week?.onTimeEnds">
-              On-time deadline <time :datetime="week.onTimeEnds.toISOString()">{{ week.onTimeLabel }}</time>
-            </p>
             <p>Final deadline <time :datetime="FINAL_MINUTE.toISOString()">{{ FINAL_LABEL }}</time></p>
-            <NuxtLink to="/makewithmakey/submit" class="key key-red">Submit a build</NuxtLink>
+            <NuxtLink to="/makewithmakey/submit" class="key key-red">{{ closed ? 'View your entries' : 'Submit a build' }}</NuxtLink>
           </div>
         </template>
         <nav class="sheet-actions" aria-label="Challenge weeks">
