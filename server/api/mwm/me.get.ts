@@ -1,7 +1,6 @@
 import { rewardsFor } from '../../../shared/mwm/rewards'
 import { ownPassport } from '../../../shared/mwm/publish'
 import type { MwmInvitation } from '../../../shared/mwm/types'
-import { presignGet, r2Configured } from '../../utils/r2'
 
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
@@ -34,8 +33,9 @@ export default defineEventHandler(async (event) => {
        WHERE m.participant_id = ? AND m.state = 'invited'
        ORDER BY e.submitted_at DESC, e.id`,
     ).bind(participant.id).all<MwmInvitation>(),
-    // Private, owner-only: a 10-minute signed GET. Never add the photo to a public DTO.
-    participant.photo_key && r2Configured() ? presignGet(participant.photo_key) : null,
+    // Private, owner-only: the same-origin photo route (it reads only the caller's own row).
+    // The version busts the browser cache after a change. Never add the photo to a public DTO.
+    participant.photo_key ? `/api/mwm/photo?v=${encodeURIComponent(participant.photo_updated_at || '')}` : null,
   ])
   // Full details only for confirmed members; invitees get the summary above, former invitees nothing.
   const confirmed = groups.filter(({ members }) =>

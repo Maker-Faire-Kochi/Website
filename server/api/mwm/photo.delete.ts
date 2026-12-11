@@ -1,4 +1,4 @@
-import { r2Configured, r2Delete } from '../../utils/r2'
+import { deletePhoto, photoBucket } from '../../utils/photoStore'
 
 /** Remove the caller's own passport photo. */
 export default defineEventHandler(async (event) => {
@@ -9,6 +9,6 @@ export default defineEventHandler(async (event) => {
     'UPDATE mwm_participants SET photo_key = NULL, photo_updated_at = NULL WHERE id = ? AND photo_key = ?',
   ).bind(participant.id, key).run()
   if (!meta.changes) throw mwmConflict('Your photo changed in another tab. Refresh and try again.')
-  if (r2Configured()) await r2Delete(key)
+  await deletePhoto(photoBucket(event), key)
   return { ok: true }
 })

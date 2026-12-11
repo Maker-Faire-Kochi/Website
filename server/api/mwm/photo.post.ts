@@ -1,21 +1,23 @@
-import { isOwnPhotoKey, PASSPORT_PHOTO, validatePhotoUpload } from '../../../shared/mwm/photo'
-import { r2Configured, r2Delete, r2ObjectExists } from '../../utils/r2'
+import { photoKeyPrefix, PASSPORT_PHOTO, sniffPhotoType } from '../../../shared/mwm/photo'
+import { deletePhoto, photoBucket } from '../../utils/photoStore'
 
-/** Attach an uploaded photo to the caller's passport after checking the stored object. */
+/**
+ * Save the caller's passport photo. The browser sends the cropped WebP/JPEG (<= 2 MB) as the raw
+ * body; the Worker checks its real format and writes it through the R2 binding.
+ */
 export default defineEventHandler(async (event) => {
   const { db, participant } = await requireMwmParticipant(event, false)
-  if (!r2Configured()) throw createError({ statusCode: 503, statusMessage: 'Photo upload is not available' })
-  const { key } = await readJsonBodyLimited<{ key?: unknown }>(event, 1024) || {}
-  if (!isOwnPhotoKey(key, participant.id)) throw createError({ statusCode: 400, statusMessage: 'Invalid photo' })
-  if (key === participant.photo_key) return { ok: true }
-
-  const stored = await r2ObjectExists(key, { metadata: true })
-  if (!stored) throw createError({ statusCode: 400, statusMessage: 'Upload the photo before saving it' })
-  const checked = validatePhotoUpload(stored)
-  if (!checked.ok || !key.endsWith(`.${PASSPORT_PHOTO.types[stored.contentType]}`)) {
-    await r2Delete(key)
-    throw createError({ statusCode: 400, statusMessage: checked.ok ? 'Invalid photo' : checked.error })
+  const bucket = photoBucket(event)
+  const declared = (getRequestHeader(event, 'content-type') || '').split(';')[0]!.trim().toLowerCase()
+  if (!Object.hasOwn(PASSPORT_PHOTO.types, declared)) {
+    throw createError({ statusCode: 415, statusMessage: 'Upload a WebP or JPEG photo' })
   }
+  const bytes = await readBodyBytesLimited(event, PASSPORT_PHOTO.maxBytes)
+  if (!bytes.length) throw createError({ statusCode: 400, statusMessage: 'The photo is empty' })
+  if (sniffPhotoType(bytes) !== declared) throw createError({ statusCode: 400, statusMessage: 'That file is not a WebP or JPEG photo' })
+
+  const key = `${photoKeyPrefix(participant.id)}${crypto.randomUUID()}.${PASSPORT_PHOTO.types[declared]}`
+  await bucket.put(key, bytes, { httpMetadata: { contentType: declared } })
 
   // Guard on the previous key so two tabs cannot orphan each other's upload.
   const { meta } = await db.prepare(
@@ -23,9 +25,9 @@ export default defineEventHandler(async (event) => {
      WHERE id = ? AND photo_key IS ?`,
   ).bind(key, participant.id, participant.photo_key).run()
   if (!meta.changes) {
-    await r2Delete(key)
+    await deletePhoto(bucket, key)
     throw mwmConflict('Your photo changed in another tab. Refresh and try again.')
   }
-  if (participant.photo_key) await r2Delete(participant.photo_key)
+  if (participant.photo_key) await deletePhoto(bucket, participant.photo_key)
   return { ok: true }
 })
