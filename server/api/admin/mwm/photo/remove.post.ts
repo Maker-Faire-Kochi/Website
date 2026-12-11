@@ -1,4 +1,4 @@
-import { r2Configured, r2Delete } from '../../../../utils/r2'
+import { deletePhoto, photoBucket } from '../../../../utils/photoStore'
 
 /** Organizers only: remove an inappropriate passport photo. */
 export default defineEventHandler(async (event) => {
@@ -17,6 +17,6 @@ export default defineEventHandler(async (event) => {
     'UPDATE mwm_participants SET photo_key = NULL, photo_updated_at = NULL WHERE id = ? AND photo_key = ?',
   ).bind(participant, row.photo_key).run()
   if (!meta.changes) throw mwmConflict('This photo changed. Refresh and try again.')
-  if (r2Configured()) await r2Delete(row.photo_key)
+  await deletePhoto(photoBucket(event), row.photo_key)
   return { ok: true }
 })

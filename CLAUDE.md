@@ -338,14 +338,18 @@ in `app/composables/useCountdown.ts`.
   a public DTO, the public passport (`[handle].vue` passes no photo), entries, the map, SSR metadata or a CSV.
   Migration `0010` adds `photo_key` / `photo_updated_at` to `mwm_participants`. The browser crops to 35:45 at
   600x771 and re-encodes WebP (JPEG fallback) through a canvas, which strips EXIF/GPS
-  (`app/modules/mwm/composables/usePassportPhoto.ts`), then `POST /api/mwm/photo-url` (WebP/JPEG <= 2 MB, key
-  `mwm/photos/<participant>/<uuid>.<ext>`, create-only PUT; needs R2, not the uploads flag) → PUT → `POST
-  /api/mwm/photo` (HEADs type/size, guarded swap, deletes the old object) or `DELETE /api/mwm/photo`. `/me`
-  adds `hasPhoto` + a 10-minute `photoUrl`; `ownParticipant()` strips `photo_key`. Organizers get `has_photo`
-  in `/api/admin/mwm/data`, `GET /api/admin/mwm/photo?participant=` (signed GET) and `POST
+  (`app/modules/mwm/composables/usePassportPhoto.ts`), then POSTs the bytes to the site itself: `POST
+  /api/mwm/photo` (raw body, WebP/JPEG <= 2 MB, real format checked by `sniffPhotoType()`, stored as
+  `mwm/photos/<participant>/<uuid>.<ext>` through the Worker's R2 BINDING `MWM_BUCKET` in wrangler.jsonc;
+  guarded swap, deletes the old object) or `DELETE /api/mwm/photo`. **No presigned URL, CORS or S3 keys for
+  photos (2026-12-12):** the first live upload failed because R2 refused the browser's presigned PUT, and an R2
+  error carries no CORS headers, so the browser only saw "network error". `/me` adds `hasPhoto` + `photoUrl`
+  = `/api/mwm/photo?v=<updated_at>` (same-origin, owner-only, `private, no-store`); `ownParticipant()` strips
+  `photo_key`. Organizers get `has_photo` in `/api/admin/mwm/data`, `GET /api/admin/mwm/photo?participant=`
+  (the bytes, loaded as a blob URL) and `POST
   /api/admin/mwm/photo/remove`. `MwmPhotoUpload.vue` sits on the private passport (`#photo`, the book's
   `add-photo`), inline and skippable on "Passport issued", and a session-dismissible nudge on submit.
-  Validators in `shared/mwm/photo.ts` are covered by `npm run test:mwm`. CSP `img-src` includes the R2 origin.
+  `sniffPhotoType()` is covered by `npm run test:mwm`; the signed-in round trip by `npm run test:mwm-api`.
 - **Download passport (2026-12-12, owner).** `PassportDownload.vue` on the private passport draws the open book
   straight onto a canvas (`composables/drawPassport.ts`, self-contained, small per-page functions): Passport
   2000x1300 or Story 1080x1920, preview = the PNG, `toBlob` + `<a download>`, plus Web Share "Share image" where

@@ -1,9 +1,9 @@
 import { PASSPORT_PHOTO } from '../../../shared/mwm/photo'
-import { r2Configured, r2GetObject } from '../../utils/r2'
+import { photoBucket } from '../../utils/photoStore'
 
 /**
  * The caller's OWN passport photo bytes, same-origin, so the private passport can draw it onto a
- * canvas without tainting it (a signed R2 URL is cross-origin). No participant id or key is read
+ * canvas without tainting it. Also the <img> source for the passport book (`/me` returns this URL). No participant id or key is read
  * from the request: the key comes only from the signed-in caller's own row.
  *
  * Not `requireMwmParticipant`: that guard is for writes and demands an `Origin` header, which
@@ -21,12 +21,11 @@ export default defineEventHandler(async (event) => {
   const participant = await getParticipantByClerk(useD1(event), userId)
   if (!participant) throw createError({ statusCode: 403, statusMessage: 'Register for Make with Makey first' })
   if (!participant.photo_key) throw createError({ statusCode: 404, statusMessage: 'No passport photo' })
-  if (!r2Configured()) throw createError({ statusCode: 503, statusMessage: 'Photo storage is not configured' })
-
-  const object = await r2GetObject(participant.photo_key)
+  const object = await photoBucket(event).get(participant.photo_key)
   if (!object) throw createError({ statusCode: 404, statusMessage: 'No passport photo' })
+  const contentType = object.httpMetadata?.contentType || ''
   setResponseHeader(event, 'Content-Type',
-    Object.hasOwn(PASSPORT_PHOTO.types, object.contentType) ? object.contentType : 'application/octet-stream')
-  if (object.size) setResponseHeader(event, 'Content-Length', Number(object.size))
+    Object.hasOwn(PASSPORT_PHOTO.types, contentType) ? contentType : 'application/octet-stream')
+  setResponseHeader(event, 'Content-Length', object.size)
   return sendStream(event, object.body)
 })
