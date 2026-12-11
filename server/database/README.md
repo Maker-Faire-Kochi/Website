@@ -51,8 +51,8 @@ has no D1, so the Make with Makey and interest forms answer 500 there.
 | `POST /api/mwm/entry/:id` | Lead resubmits or edits the roster using `revision`, `invite_handles`, and `revoke_handles` |
 | `POST /api/mwm/invite/:entryId` | Accept or decline a pending invitation |
 | `POST /api/mwm/upload-url` | Request a proof upload for a draft or an existing entry |
-| `POST /api/mwm/photo-url` | Request a create-only PUT for your passport photo (WebP/JPEG, up to 2 MB) |
-| `POST /api/mwm/photo` | Attach an uploaded photo (`key` under your own `mwm/photos/<id>/`) and delete the previous one |
+| `POST /api/mwm/photo` | Save your passport photo: raw WebP/JPEG body, up to 2 MB, stored through the R2 binding; deletes the previous one |
+| `GET /api/mwm/photo` | Your own photo bytes (private, no-store) |
 | `DELETE /api/mwm/photo` | Remove your passport photo |
 
 Writes require the accounts flag, a Clerk session with a verified email, and an allowed origin.
@@ -84,9 +84,9 @@ organizer. The override is stored in the review note and history.
 `NUXT_MWM_REPO_CHECK=off` skips the check only in dev. Use it for the local browser smoke test.
 The API script exercises GitHub response handling through an in-process fetch stub.
 `POST /api/admin/mwm/finding/:id/supersede` records who superseded a finding and when.
-`GET /api/admin/mwm/photo?participant=…` returns a 10-minute signed link to a participant's passport photo and
+`GET /api/admin/mwm/photo?participant=…` returns a participant's passport photo bytes and
 `POST /api/admin/mwm/photo/remove` deletes an inappropriate one. Photos are private to the participant and
-organizers: `/me` carries a signed `photoUrl`, and no public response or CSV export includes a photo.
+organizers: `/me` carries a same-origin `photoUrl`, and no public response or CSV export includes a photo.
 `GET /api/admin/mwm/export?kind=participants` and `?kind=entries` download formula-neutralized CSVs.
 The admin Participants download also includes the profile fields from its authorized data response.
 
@@ -166,8 +166,9 @@ the single-use intent, which expires 24 hours after it is issued. Organizers wat
    ```
 4. Bucket **Settings → Object lifecycle rules**: delete objects with prefix `proof/` after 120 days.
    Do not add a rule for `mwm/photos/`: passport photos live as long as the account keeps them.
-5. Passport photos use the same bucket and CORS rule (PUT with `Content-Type` / `If-None-Match`). They need
-   R2 configured but not `NUXT_PUBLIC_MWM_UPLOADS`. The page shows them from a signed GET, so CORS needs no GET.
+5. Passport photos use the same bucket through the Worker's R2 binding (`MWM_BUCKET` in `wrangler.jsonc`):
+   the Worker receives each photo (<= 2 MB) and writes it itself, so photos need no CORS rule and no
+   `NUXT_R2_*` keys. Only proof videos use the presigned PUT, the CORS rule and the keys.
 
 The endpoint issues new intents only when `NUXT_PUBLIC_MWM_UPLOADS` is enabled and R2 is configured.
 Verify the browser PUT with the flag enabled locally before enabling it for participants. For the local
