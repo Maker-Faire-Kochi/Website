@@ -11,6 +11,18 @@
  *   +680 ms   drop ends; the layer goes `visibility: hidden` (so gone by 1880 ms at worst)
  * The home headline rises at 1050 ms (`Hero.vue`, SplitText delay) under the falling panel.
  */
+/*
+ * Only on a fresh document (server render + hydration): the curtain is there from the first paint, so
+ * the order is always "loading, then the page". On a client-side navigation to the homepage the page is
+ * already on screen, and a curtain mounting then would play OVER it (page, loader, page again), so it is
+ * not rendered; the route bar in app.vue covers that case.
+ */
+const firstDocumentRender = import.meta.server || useNuxtApp().isHydrating
+/* Gone for good once it has dropped. The CSS deadline hides it by 1880 ms after first paint, and mount
+ * is after first paint, so 2200 ms after mount is always later. Leaving a finished curtain in the DOM let
+ * a stylesheet swap on a later navigation restart its animations and put it back over the page. */
+const gone = ref(false)
+
 const props = withDefaults(defineProps<{
   label?: string
   posterSelector?: string
@@ -25,8 +37,10 @@ const ready = ref(false)
 const panel = ref<HTMLElement>()
 let disposed = false
 let opening: ReturnType<typeof setTimeout> | undefined
+let removal: ReturnType<typeof setTimeout> | undefined
 
 onMounted(() => {
+  removal = setTimeout(() => { gone.value = true }, 2200)
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
   const poster = document.querySelector<HTMLImageElement>(props.posterSelector)
@@ -48,11 +62,12 @@ onMounted(() => {
 onBeforeUnmount(() => {
   disposed = true
   clearTimeout(opening)
+  clearTimeout(removal)
 })
 </script>
 
 <template>
-  <div class="loader-deadline" :class="{ 'is-ready': ready }" aria-hidden="true">
+  <div v-if="firstDocumentRender && !gone" class="loader-deadline" :class="{ 'is-ready': ready }" aria-hidden="true">
     <div ref="panel" class="loader">
       <div class="loader-card">
         <svg class="loader-makey" viewBox="24 0 252 216" focusable="false">

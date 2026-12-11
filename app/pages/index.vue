@@ -64,7 +64,6 @@ onUnmounted(() => io?.disconnect())
 </script>
 
 <template>
-  <PageLoader />
   <BitsClickSpark />
   <!-- NOT positioned: a positioned <main> would paint the fields' backgrounds
        over the 3D canvas (see .field in main.css). -->
