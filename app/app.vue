@@ -9,6 +9,11 @@ import { isMwmPath } from '~/utils/mwmPath'
 const route = useRoute()
 const isMwmDocument = isMwmPath(import.meta.server ? route.path : window.location.pathname)
 const { bannerOpen } = useConsent()
+// The loading curtain opens every directly loaded page (homepage, sprint pages, forms...), so a visit
+// always goes loading screen, then the page. Not on the SPA-only admin/lab pages, which render no HTML
+// on the server for it to be part of.
+const curtainLabel = ANALYTICS_EXCLUDED.test(route.path) ? '' : isMwmDocument ? 'Make with Makey' : 'Maker Faire Kochi'
+
 const showConsent = computed(() => !isMwmDocument && bannerOpen.value && !ANALYTICS_EXCLUDED.test(route.path))
 
 // Cloudflare Web Analytics: cookie-free, so no consent needed. Empty token = off.
@@ -31,6 +36,7 @@ if (cfToken && !isMwmDocument) {
     color="var(--field-blue)"
     error-color="var(--color-red-cta)"
   />
+  <PageLoader v-if="curtainLabel" :label="curtainLabel" />
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
@@ -42,6 +48,31 @@ if (cfToken && !isMwmDocument) {
 .nuxt-loading-indicator {
   height: 0.1875rem !important;
   box-shadow: 0 0.0625rem 0 var(--color-white);
+}
+
+/* Leaving for a page in another part of the site (a full load, mwm-isolation.client.ts):
+   a bar that creeps toward the end until the next page replaces this one. */
+html[data-leaving]::before {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 999999;
+  height: 0.1875rem;
+  background: var(--field-blue);
+  box-shadow: 0 0.0625rem 0 var(--color-white);
+  transform-origin: left;
+  animation: leaving-bar 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+  content: '';
+}
+
+@keyframes leaving-bar {
+  from { transform: scaleX(0.08); }
+  to { transform: scaleX(0.92); }
+}
+
+html:not([data-motion='running'])[data-leaving]::before { animation: none; transform: scaleX(0.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-leaving]::before { animation: none; transform: scaleX(0.6); }
 }
 
 html:not([data-motion='running']) .nuxt-loading-indicator {
