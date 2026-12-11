@@ -13,7 +13,7 @@ export const MWM_BRIEFS: Record<WeekId, MwmBrief> = {
     stretch: [],
     startingPoints: 'Any board you have. The kick-off covers ESP32 and sensors, open-source contributions, how to document a build, and how to get started with hardware and makerspaces.',
     whyHere:
-      'Everyone learns the submission flow before the real challenges start. Submitting the warm-up earns the Getting started sticker. The four challenge builds count toward Finisher status.',
+      'Everyone learns the submission flow before the real challenges start. Submitting the warm-up stamps your passport. Each accepted challenge build then earns the next reward: a sticker, a button badge, a PCB badge and the Finisher T-shirt.',
   },
   1: {
     summary:

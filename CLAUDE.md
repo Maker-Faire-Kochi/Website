@@ -16,7 +16,10 @@ Page order (`pages/index.vue`) — the rail's stations and the footer must follo
 Hero (`#top`, yellow) · What (`#about`, paper, one screen) · Kochi (`#kochi`, backwater chapter) ·
 Domains (`#categories`, the aisle) · Workshop (`#workshop`, carpenter chapter) · Bench (`#bench`,
 electronics chapter) · Noise (`#noise`, yellow chapter) · Take part (`#take-part`, blue, one
-screen) · When (`#countdown`, blue machines chapter) · Beyond (`#beyond`, yellow, one screen) · footer.
+screen) · Make with Makey (`#makewithmakey`, yellow, one screen: the sprint's swag checkpoints,
+`components/home/MakeWithMakey.vue`) · When (`#countdown`, blue machines chapter) · Beyond (`#beyond`, yellow, one screen) · footer.
+The rail also carries a yellow "Make with Makey" key (red pulsing dot; just "Makey" under 560px, no dot
+under 480px so it fits 44px at 320 wide) to `/makewithmakey`, before "Make your badge".
 
 - **Fields:** a `.field` section is NOT positioned, so its background paints BELOW the 3D canvas
   (fixed, z-index 0, first child of body); every direct child is `position: relative; z-index: 1`.
@@ -52,7 +55,7 @@ screen) · When (`#countdown`, blue machines chapter) · Beyond (`#beyond`, yell
   down the left 40% (a screen each) and the drawing right of them (`LANDSCAPE_FOCUS`). Short
   sections drop their one-screen minimum on phones. `node scripts/check-mobile-flow.mjs` checks
   every card at 320/390/430 wide and landscape: pinned, every line above the nav, on its step
-  (`data-step`), drawing >= 45% of the screen, page <= 25 screens, Read more, the Domains row.
+  (`data-step`), drawing >= 45% of the screen, page <= 28 screens (raised from 25 on 2026-12-12 for the Make with Makey section), Read more, the Domains row.
   The phone hero flattens its words block (`display: contents`) so the playground sits under
   the headline and facts, sized to the mat (`min(68svh, 80vw)`).
 - **Smoothness:** every scene builds once the page is idle, in page order, one at a time
@@ -270,8 +273,8 @@ in `app/composables/useCountdown.ts`.
   `REGISTER_LINK` / `SUBMIT_LINK` from `useMwmAccount.ts`. **Clerk redirects late:** after sign-in it pushes its
   fallback URL (the register page) after a delay; `follow()` in `useClerkLazy.ts` drops a Clerk push to
   `/makewithmakey/register` once the visitor has moved on, or it drags them back from `/submit` (admin pages are
-  exempt: their login card links to `/admin/sign-up`). **A Makey never goes inside an opaque panel** (the blue
-  passport card, the join cards): the shared canvas draws behind the page, so it stands beside the panel. The same route directory has
+  exempt: their login card links to `/admin/sign-up`). **A Makey never goes inside an opaque panel** (the sample
+  passport book, the join cards): the shared canvas draws behind the page, so it stands beside the panel. The same route directory has
   the private passport, public passport, entry, district map, challenge and host pages.
 - **Two-step launch.** Deploy A ships additive migration `0004` and the new code with
   `NUXT_PUBLIC_MWM_ACCOUNTS` unset/false. Public content stays up, participant sign-in UI stays hidden,
@@ -293,6 +296,10 @@ in `app/composables/useCountdown.ts`.
   `server/utils/mwmAccount.ts` is idempotent by `clerk_user_id`. `server/api/mwm/register.post.ts` sends
   welcome mail only on insert. `mwm_registrations` and `mwm_submissions` are empty legacy tables.
   Check both counts before deployment and keep the tables until a later migration.
+- **Production D1 state (2026-12-12):** migrations 0001-0010 are applied to the live `makerfaire-kochi`
+  (0008 duos, 0009 events, 0010 photos applied that day). The R2 bucket `mwm-proof` exists with the PUT/HEAD
+  CORS rule. Still to set in the Worker's Variables and Secrets (dashboard, Workers Builds): `NUXT_R2_ACCOUNT_ID`,
+  `NUXT_R2_ACCESS_KEY_ID`, `NUXT_R2_SECRET_ACCESS_KEY`, `NUXT_R2_BUCKET=mwm-proof`. `wrangler.jsonc` names no Worker.
 - **Profile fields and build types.** Apply additive migration `0007` before deploying. Registration
   requires a designation (student, professional, educator, hobbyist or other). Other requires a
   short description, and student, professional and educator require an organisation. WhatsApp
@@ -327,10 +334,32 @@ in `app/composables/useCountdown.ts`.
   with the flag enabled locally before enabling it for participants.
   `server/utils/mwmEntry.ts` HEADs the object to match size/type and the entry write rechecks the intent.
   SQLite consumes it only when the attachment write succeeds, so a stale edit leaves the intent usable.
+- **Passport photos are private (2026-12-12, owner).** Only the participant and organizers ever see one: never in
+  a public DTO, the public passport (`[handle].vue` passes no photo), entries, the map, SSR metadata or a CSV.
+  Migration `0010` adds `photo_key` / `photo_updated_at` to `mwm_participants`. The browser crops to 35:45 at
+  600x771 and re-encodes WebP (JPEG fallback) through a canvas, which strips EXIF/GPS
+  (`app/modules/mwm/composables/usePassportPhoto.ts`), then `POST /api/mwm/photo-url` (WebP/JPEG <= 2 MB, key
+  `mwm/photos/<participant>/<uuid>.<ext>`, create-only PUT; needs R2, not the uploads flag) → PUT → `POST
+  /api/mwm/photo` (HEADs type/size, guarded swap, deletes the old object) or `DELETE /api/mwm/photo`. `/me`
+  adds `hasPhoto` + a 10-minute `photoUrl`; `ownParticipant()` strips `photo_key`. Organizers get `has_photo`
+  in `/api/admin/mwm/data`, `GET /api/admin/mwm/photo?participant=` (signed GET) and `POST
+  /api/admin/mwm/photo/remove`. `MwmPhotoUpload.vue` sits on the private passport (`#photo`, the book's
+  `add-photo`), inline and skippable on "Passport issued", and a session-dismissible nudge on submit.
+  Validators in `shared/mwm/photo.ts` are covered by `npm run test:mwm`. CSP `img-src` includes the R2 origin.
+- **Download passport (2026-12-12, owner).** `PassportDownload.vue` on the private passport draws the open book
+  straight onto a canvas (`composables/drawPassport.ts`, self-contained, small per-page functions): Passport
+  2000x1300 or Story 1080x1920, preview = the PNG, `toBlob` + `<a download>`, plus Web Share "Share image" where
+  `canShare({ files })`. The photo comes from `GET /api/mwm/photo` (owner-only bytes streamed from R2 via
+  `r2GetObject`, same-origin so the canvas is not tainted; no id or key read from the request; 404 none, 503 no R2;
+  NOT `requireMwmParticipant`, whose Origin check a same-origin GET never passes). On failure Makey stands in.
+  Fonts: `loadPassportFonts()` waits for the print-swapped Google Fonts sheet first, or Dela falls back to Arial Black.
 - **Rewards use confirmed membership.** `shared/mwm/rewards.ts` follows `REWARDS` in the schedule.
-  Submitting Week 0 earns the Getting started sticker. Each distinct accepted challenge week earns
-  its sticker. Two accepted challenge builds earn the Round Badge, three the PCB Badge and four the
-  Finisher T-shirt. `mwm_stamps` derives accepted weeks from confirmed members.
+  One reward per accepted challenge build (owner, 2026-12-11): 1 = sticker, 2 = pin-back button
+  badge, 3 = PCB badge, 4 = Finisher T-shirt (`REWARDS[].builds`); the Week 0 warm-up stamps the
+  passport but earns no swag. On top, the organizing team picks a limited number of top projects for a
+  Raspberry Pi Pico (`TOP_PRIZE`, also in `AWARDS`). Each `REWARDS` entry carries `swag` (drawing kind for
+  `MwmSwag.vue`), `step`, `short` and `detail`; `CLAIM_NOTE` says swag is claimed in person at the Faire. The
+  landing's `#swag` section (`MwmSwagTrack.vue`, right after How) shows them up front. `mwm_stamps` derives accepted weeks from confirmed members.
   The owner passport also shows decision states and withheld rewards. The stamp press runs once per
   page load for stamps from the past seven days and follows reduced motion and Pause.
 - **One publication rule.** `isEntryPublic()` in `shared/mwm/publish.ts` gates entry pages, passport
@@ -368,9 +397,11 @@ in `app/composables/useCountdown.ts`.
   exercise sign-in, R2 and normal site pages before switching the header to `Content-Security-Policy`
   there. A document keeps its CSP through client navigation.
 - **Landing vs guide (2026-12).** `/makewithmakey` (`MwmPage.vue`) goes Hero (yellow), How (paper),
-  Timeline (blue), Challenges (paper), Your passport (yellow), Where (paper), Join (blue). The
-  challenge cards link to `/makewithmakey/challenges/[week]` for the full brief. Your passport pairs a
-  sample card with the rewards ladder. Where pairs the two build-day cities with the schedule and links
+  Rewards (`#swag`, paper: the four-round swag ladder with drawings, the Raspberry Pi Pico for top projects,
+  the claim note), Timeline (blue), Challenges (paper), Your passport (yellow), Where (paper), Join (blue). The
+  challenge cards link to `/makewithmakey/challenges/[week]` for the full brief. Your passport is an open
+  sample passport (identity page + stamp page, shared look in `passport-stamp.css`, also used by
+  `MakerPassportBook.vue`) whose stamps press in once on reveal (hover, strike, ink spread, page jolt). Where pairs the two build-day cities with the schedule and links
   to the maker map. Join includes the Faire dates and Interest/Volunteer links. Reference material
   stays visible and searchable on `/makewithmakey/guide`: `MwmDocument` (#document), `MwmGuideJudging`
   (#judging: awards, rubric, claim note, `mwm-rewards` scene), `MwmRules`, `MwmGuidelines`, `MwmGuideWeek`
@@ -390,6 +421,34 @@ in `app/composables/useCountdown.ts`.
   jump. `ClerkLoadingCard` (`useClerkLazy.ts`) frames Clerk's SignIn/SignUp with a skeleton until the
   card paints, with a Retry after 20 s. `<NuxtLoadingIndicator>` in `app.vue` is the 3px route bar.
   Request keys keep their label and show a spinner, disabled with `aria-busy`.
+  **The passport opens like a book** (`MwmRewards.vue`, `passport-stamp.css`): closed and tilted, the
+  cover turns 0 → -180deg on the spine over 800 ms (rotateX upward when the pages stack under 36rem;
+  perspective in `cqi` so it looks the same at any size) while the identity leaf turns in behind it, then
+  W0–W2 press (hover, strike, ink spread, 2px page dip), ~2.6 s in all, with a Replay text button
+  while motion runs. The section clips `overflow-x` so the turning leaf never scrolls the page.
+  The events list is a `TransitionGroup` (FLIP: motion-gated `:duration`, leaving cards pinned absolutely,
+  counts tick like an odometer only when they change); event cards pin in and their date flips like a
+  tear-off calendar; the sprint nav's current-page marker is one transformed bar that slides to the
+  hovered/focused link and carries over between pages; the request form has a 01–04 progress rail,
+  "Done" stamps, a once-per-attempt shake on invalid fields and a "RECEIVED" stamp on the thanks panel;
+  sealed challenge cards carry packing tape that peels off the newest dropped one; How draws a dashed
+  connector between steps. Hover effects only under `(hover: hover)`, focus-visible matches hover.
+  `MakerPassportBook.vue` uses the same cover turn while `opening`. Stamps sit in their own row under
+  the week + status labels so ink never covers words.
+  **The officer's punch (2026-12-12):** new stamps are punched by a hand-held rubber stamp
+  (`components/passport/StampTool.vue`, `InkPad.vue`, timing + seed + thunk in `passport/punch.ts`): it dabs a
+  two-colour pad, crosses the page and strikes (handle squash, 2px page dip, ink spread, specks); 650 ms each,
+  strike at 390 ms, next one starts 560 ms later. Angles (-7..+7deg), ink-noise offset and the lighter side are
+  seeded per stamp id, so SSR and client match. The thunk plays only through `soundContext()` (silent while the
+  sound switch is off). The closed cover is `PassportCover.vue` (linen board, foil crest, chip glyph), shown only
+  while opening. `trackNew` (the private passport passes it) keeps seen stamp ids in
+  `localStorage['mwm-seen-stamps:<handle>']`, read after mount; unseen ones get a red NEW tab and are punched once
+  the stamp page is 15% visible, then count as seen. The landing sample (`MwmRewards.vue`) uses the same punch.
+  The book's photo slot (`photoUrl`, `photoEditable`, emits `add-photo`) is passed ONLY by the private page.
+- **Top bar on sprint pages (2026-12-12).** `layouts/form.vue` gives `/makewithmakey/**` pages Home · Events ·
+  Map (`/makewithmakey/events/map`) · Interest · Volunteer; Interest and Volunteer carry `wide` (SheetBar
+  `is-wide`: hidden at <= 900px) so the links never crowd the logo on a tablet. `MwmSprintNav` lists Events and
+  Map right after Submit.
 - **Sprint chrome on phones.** At <= 640px, or a short touch screen (`(max-height: 520px) and (pointer:
   coarse)`), the account `SheetBar` is ONE 56px row (logo + account actions; program name and
   Interest/Volunteer hidden). `SheetBar` measures itself (ResizeObserver) into `--sheet-bar-h` on the
@@ -410,11 +469,12 @@ in `app/composables/useCountdown.ts`.
   offers replay. `mwm-drop-locked` sits on the first sealed card. `app/three/robots/makey/acts.ts`
   layers timed, blended gestures over the gait while preserving foot placement.
 - **Load cost (2026-12).** Makey posters are sized to their slot: `<ThreeSceneSlot sizes>` adds 768w to
-  the wide srcset (only valid where the 768 poster is the same drawing, i.e. the square `mwm-*` scenes and
-  `mwm-hero`; homepage chapters pass no `sizes` and are unchanged), `MwmMakey` sends
-  `(min-width: 1920px) max(19vw, 22rem), 22rem` and `MwmHero` its workbench widths, in rem (in `sizes` and
+  the wide srcset (only valid where the 768 poster is the same drawing, i.e. the square `mwm-*` scenes;
+  homepage chapters and `mwm-hero` pass no `sizes`), `MwmMakey` sends
+  `(min-width: 1920px) max(19vw, 22rem), 22rem`, in rem (in `sizes` and
   media queries rem is the visitor's DEFAULT font size, so a raised text setting gets a larger poster). Desktop landing posters went
-  192 KB → 81 KB. `npm run check:mwm-posters` (server running) fails if a poster is soft or oversized at
+  192 KB → 81 KB. `mwm-hero` passes NO `sizes` since the 2026-12-11 workshop redesign: its slot is full
+  bleed (100vw) and its 768 poster is the phone drawing, a different composition from 1440/2160. `npm run check:mwm-posters` (server running) fails if a poster is soft or oversized at
   320..3840 (plus a 24px default font: sharp only). Phones keep the art-directed 768 file on purpose. The hero's ticking figures live in
   `MwmHeroCountdown.vue` (the 1 s clock patches only them; the phase line follows the minute clock), and
   the sprint clock stops while the tab is hidden. Deferring clerk-js on the landing for returning browsers
@@ -422,17 +482,110 @@ in `app/composables/useCountdown.ts`.
   raced the late Clerk start. Revisit only with a signed-in D1 test (`check-mwm-e2e.mjs`).
 - **Signals and posters.** `app/three/core/signal.ts` carries versioned `mwmSignal` moods (`idle`, `wave`,
   `typing`, `celebrate`, `oops`) from forms to `app/three/scenes/mwm/buddy.ts`. `mwmKeepOut` carries
-  normalized rectangles from `[data-mwm-keep-out]` in `app/modules/mwm/components/MwmHero.vue` so
+  normalized rectangles (fractions of the slot) from `[data-mwm-keep-out]` in `app/modules/mwm/components/MwmHero.vue` so
   `app/three/scenes/mwm/hero.ts` keeps Makey clear of the copy. Run `npm run posters -- mwm-hero` (or
   the changed `mwm-*` scenes). The poster equals the first live frame so loading does not jump.
+- **The hero pitch highlights the rewards in the text (2026-12-12, owner: "not a card, just the text, highlighted").**
+  Two `.hero-mark` links to `#swag` in `MwmHero.vue`: blue-on-white "earn real swag for every accepted build: …"
+  and red-on-white "Top projects win a Raspberry Pi Pico." A white highlighter band sweeps in once (unscoped,
+  motion-gated `hero-mark-sweep`); both colours pass on white AND on bare yellow, so the text reads mid-sweep.
+  Do not put a rewards card in the hero. Keys: Register, Submit a build, Find an event (`/makewithmakey/events`),
+  then a quiet "No event in your district? Host one" line. The three keys fit one row at 1440 (534px column).
+- **The landing hero is Makey's workshop (2026-12-11, owner: "more immersive, more maker level").** From
+  `(min-width: 56.25rem) and (min-height: 35rem)` the slot fills `.hero-stage` edge to edge (about a screen
+  under the sheet bar; the controls strip, facts and status sit below it on the field) with
+  `data-focus="0.44 1 0 1"`; the copy column is sized to end before 44vw. `hero.ts` frames the whole rig
+  INSIDE the box and starts the plywood booth wall (rebuilt per layout, `heroWall`) at the box's left
+  edge, so the copy always sits on plain field yellow (blue/ink on yellow only); keep-out rects left of
+  the box are ignored (the frame already keeps the rig in the box: tested), rects reaching into it move
+  the rig. Below that it stacks: copy, a full-width square (`min(100vw, 72svh, 40rem)` tall, tray may run
+  off the left edge so Makey stays big), controls. World props are one assembly in
+  `app/three/scenes/mwm/hero-world.ts` (drawer cabinet, pegboard of tools, bin shelf, soldering station,
+  3D printer with a live carriage, kit rack, toolbox, crate). Loop `MWM_HERO_PERIOD` 36.9 s: six 5 s beats
+  (pick from the tray, carry, seat, then mallet x3 / soldering iron with flux puffs / screwdriver x2), power
+  on (LED), the robot drives 15 cm along the bench, turns its servo head to the visitor and shakes it while
+  Makey cheers, drives home, parts reset to the tray. Poster = mid-solder (`POSTER_T`). Budget: <= 90
+  drawables in the test (two idle tools included), stage 71 calls desktop / 70 phone, ~26k triangles.
+  `.hero-stage > .hero-art` carries two classes on purpose: SceneSlot's `.scene-slot { position: relative }`
+  otherwise wins on CSS load order and the slot collapses to 0 px.
   `scripts/render-poster.mjs` captures hero keep-out and renders both drop variants for weeks 0–4.
   Week 1 uses the base filename. The others use `-w0`, `-w2`, `-w3`, `-w4`.
+- **Community events (2026-12).** Anyone can request an event at `/makewithmakey/events/request`
+  (no sign-in; honeypot, edge + isolate rate limits, at most 5 pending per email). Rows live in
+  `mwm_events` (migration `0009`, caps match `EVENT_MAX` in `shared/mwm/events.ts`). Organizers approve,
+  reject or cancel at `/admin/events`; `server/api/admin/mwm/events/decide.post.ts` updates only
+  `WHERE id = ? AND status = <from>` (409 if someone decided first) and mails the requester.
+  `GET /api/mwm/events` lists approved, not-yet-ended events through `toPublicEvent()` (an allow-list:
+  contact fields never leave admin routes) for the landing's `#events` section (`MwmEvents.vue`), each
+  with a Google Maps link (`mapsLink()`: the requester's own maps link, else a keyless search URL).
+  The landing shows the next 3 (`MwmEventCard.vue`, shared with the list) and links to
+  `/makewithmakey/events`, the full list with type and district filters in the URL (`?type=&district=`);
+  the sprint nav's "Events" goes there and stays current on every `/makewithmakey/events/*` page.
+  `/makewithmakey/events/map` is the Community map: switchable layers (approved events, events in review,
+  registered makers and published builds from `/api/mwm/map`, so only consenting makers count) and a
+  district filter, both in the URL (`?show=&district=`); a district panel lists its events with Maps
+  buttons and "Host an event here" (`/events/request?district=` prefills the form). Each dot sits at a
+  seeded random point inside its district (`dotInDistrict()` in `shared/mwm/districtShapes.ts`, which
+  also feeds `KeralaDistrictMap.vue`); event seeds are a SHA-256 of the id, so dots stay put and reveal
+  no venue. While loading, the map shows the district outline with a north-to-south shade wave.
+  **The map is a camera** (`useMapCamera.ts`, 2026-12-11): one transform on one `<g>` in one rAF loop
+  (dots never re-render while moving), zoom 1–8x clamped to Kerala. Ctrl/⌘/pinch-wheel zooms at the
+  cursor; a plain wheel zooms only after the map was clicked (else a hint and the page scrolls); drag
+  pans with inertia; touch: pinch and two-finger pan always, one finger only once zoomed; double
+  click/tap zooms 2x; + − and "Show all of Kerala" buttons; keys + − arrows Escape. A district (tap,
+  select, URL) is a zoom-out-then-in flight with a ripple, and pushes a history entry so Back flies out.
+  Dots keep their screen size at every zoom; approved event dots open a card (title, date, venue, Maps)
+  on hover/focus, Enter pins it. Pause/reduced motion: instant camera, no pulse, zoom still works.
+  **map.seeed.cc-level upgrade (2026-12-12):** nearby dots merge into numbered bubbles (`clusterGrid()` in
+  `districtShapes.ts`, a map-fixed grid that changes only at half-power-of-two zoom steps once the camera settles,
+  so panning never regroups; a bubble's ring is split by layer; click zooms in at most ~3 steps). A synced
+  "in view" list (`map/MapSheet.vue`: a docked column from 60rem, a 3-height bottom sheet below, plus a List/Map
+  toggle on phones) highlights dots via DOM classes, never re-rendering them. Search is an ARIA 1.2 combobox
+  (`map/MapSearch.vue`, matching only `toPublicEvent()` fields); event cards (`map/MapEventDetail.vue`) deep-link
+  with `?event=<id>`; `?q=` holds the search. "Show my district" uses `navigator.geolocation` once, client-only,
+  mapped by `districtNear()` (nearest district HQ; a border town can land in the neighbour). The base map adds
+  coastline, sea contours, rivers and lakes (labels from 3x), an overview inset (`map/MapMinimap.vue`) and a
+  live region ("N events in view", after 1.2 s at rest). `?dots=N` adds synthetic dots in dev only. The old
+  `/makewithmakey/map` 301-redirects to `/makewithmakey/events/map?show=makers,builds` (keeps `?district=`).
+  Event times are entered as IST wall clock and stored as UTC ISO text. `npm run test:mwm-events`.
 - **Checks.** `npm run test:mwm` covers schedule edges, validation, rewards and publication.
   Run `npm run test:mwm-api` against `NUXT_PUBLIC_MWM_ACCOUNTS=true npm run dev` with local D1 and
   Clerk dev keys. `npm run test:mwm-scenes` checks grounding, joint limits, keep-out and poster parity.
   `node --env-file=.env scripts/check-mwm-e2e.mjs` drives sign-in, registration, submission, organizer review,
   passport stamping and sign-out in Chromium. Start the dev server with `NUXT_MWM_REPO_CHECK=off`
   for this fixture. The API test stubs GitHub for its review checks. Failed steps produce a nonzero exit status.
+
+## SEO, GEO and AEO (2026-12-12)
+
+- **Server routes, one source of facts.** `server/routes/sitemap.xml.get.ts`, `robots.txt.get.ts`,
+  `llms.txt.get.ts`, `llms-full.txt.get.ts` render pure helpers in `shared/seo/` (`sitemap.ts`, `robots.ts`,
+  `llms.ts`) from `EVENT`, the sprint schedule, `shared/seo/faq.ts` and `COMMUNITY_PARTNERS`. There is no
+  `public/robots.txt` (a static file would shadow the route). All answer `public, max-age=3600`.
+- **Sitemap:** `SITEMAP_PATHS` with `<lastmod>` = `runtimeConfig.siteBuiltAt` (build time), image entries for
+  the two share images, plus published builds and their confirmed makers' passports from D1, filtered by
+  `isEntryPublic()` (the One publication rule; passports with no published build are left out). Not
+  prerendered: it reads D1 per request and falls back to static pages if D1 fails.
+- **robots:** AI and answer-engine crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended...) are allowed
+  BY NAME on purpose (owner wants to be cited); every named group repeats the Disallow lines, because a bot
+  matching a named group ignores `*`. If Cloudflare's "Block AI bots" / managed robots.txt is on, it overrides this.
+- **noindex:** `X-Robots-Tag` route rules for `/admin/**`, `/lab/**`, `/makewithmakey/passport` (exact) and
+  `/makewithmakey/review`; robots meta on admin, lab, the private passport and `error.vue`.
+- **JSON-LD** comes only from `shared/seo/jsonld.ts` through `useJsonLd(key, nodes)` / `useBreadcrumbs(trail)`
+  (`app/composables/useJsonLd.ts`; `jsonLd()` escapes `<`). Home: Organization, WebSite, WebPage, Event (venue
+  PostalAddress + GeoCoordinates, partners as `contributor`), FAQPage. Sprint landing: sprint Event (online,
+  weeks as `subEvent`), HowTo, FAQPage. Events list: ItemList of Event from `toPublicEvent()` fields only.
+  Sub-pages: BreadcrumbList. FAQ questions in `shared/seo/faq.ts` must match `VisitFaq.vue` / `MwmPage.vue`
+  word for word (`npm run test:seo` checks, along with shapes and no private-field leaks).
+- **Meta:** `useSiteSeo` adds twitter:* and, on non-sprint pages, `geo.region` IN-KL, `geo.placename`,
+  `geo.position` / `ICBM` from `EVENT`. Descriptions 120–160 chars, answer-first; free text goes through
+  `clampDescription()`. Keyword map: `docs/seo-keywords.md`.
+- **Community partners are owner-confirmed (2026-12-12):** TinkerHub, TinkerSpace, MakerGram, Kerala Startup
+  Mission and Fab Lab Kerala, in ONE constant, `shared/partners.ts` (`<CommunityPartners>` on the homepage Visit
+  section and the sprint FAQ section, JSON-LD, llms.txt). Name only these; never as sponsor/funder, never in
+  titles or meta descriptions. No logos until the owner supplies them.
+- **The owner email equals the public contact address** (`CONTACT_EMAIL`), so the
+  `curl -s localhost:3000/ | grep -c <owner email>` check counts the public mailto; check instead that
+  `adminOwnerEmail` never appears in the HTML.
 
 ## Analytics (2026-11)
 
@@ -478,8 +631,12 @@ vector scene" below documents that retired scene — read it as history, not as 
 - **React Bits are hand-ported to Vue** in `app/components/bits/` (auto-imported as `Bits*`):
  `SplitText`, `DecryptedText`, `CountUp`, `ClickSpark`. No React dependency was added.
  All SSR-render final text (SEO / no-JS safe), and all skip under reduced motion.
-- **`PageLoader.vue`** is CSS-only (no JS gate), `pointer-events: none`, lifts at ~950ms.
- Hero entrance delays (1050–1800ms) are tuned to it — move them together.
+- **`PageLoader.vue`** (2026-12-11): Makey hammers a nail while a label-maker tape prints the label
+ and a ruler fills; then the panel DROPS away (lifts, falls with an ease-in, tilts 6°; Makey hops off).
+ JS starts the drop once the hero poster decodes (>= 560 ms); the CSS-only deadline starts it at 1200 ms
+ and hides the layer by 1880 ms at worst (`from, to { visibility: hidden }` fill forwards: a 1 ms step
+ animation never reaches hidden otherwise). `pointer-events: none`, `aria-hidden`; none under reduced
+ motion or Pause. The home headline (1050 ms) rises under the falling panel.
 - **Scroll reveal** lives in `pages/index.vue`; `.reveal` is added by JS only, and only to
  elements below the fold, so no-JS visitors and the first screen never start hidden.
 - **`--rail-h` is 58px** now (the nav keys grew with the reading type).
@@ -1403,10 +1560,9 @@ access setup: `server/database/README.md`. Validation smoke test: `npm run test:
 - **X and YouTube handles** — footer currently shows Instagram + email only.
 - **Registration.** `/interestform` gathers interest only; tickets / exhibitor registration are
   a separate, later flow and must not reuse `interest_responses`.
-- **The venue.** Then update `EVENT.venueLabel` and the JSON-LD `Place` (street, pincode, geo).
-- **A 1200x630 share image.** `twitter:card` is `summary_large_image`, which expects ~1.91:1,
-  but `og:image` is the **512x512 square** logo — previews crop badly or downgrade.
-- **A sitemap.** `robots.txt` allows everything and declares no `Sitemap:`; none exists.
+- (Resolved 2026-12-12: the venue with street, pincode and geo is in `EVENT` and the JSON-LD `Place`; the
+  1200x630 share images are `FAIRE_SOCIAL_IMAGE` / `SPRINT_SOCIAL_IMAGE`; the sitemap and robots are server
+  routes, see "SEO, GEO and AEO".)
 
 **Engineering:**
 

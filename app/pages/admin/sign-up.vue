@@ -9,7 +9,7 @@ definePageMeta({
   adminTitle: 'Create account',
 })
 
-useSeoMeta({ title: 'Create an admin account — Maker Faire Kochi' })
+useSeoMeta({ title: 'Create an admin account — Maker Faire Kochi', robots: 'noindex, nofollow' })
 
 const { ready, configured, available } = useAdminAuth()
 </script>

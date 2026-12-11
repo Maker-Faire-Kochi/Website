@@ -18,6 +18,9 @@ type Me = { enabled: false } | { enabled: true, signedIn: false } | ({
   disqualified: boolean
   entries: MwmEntry[]
   invites: MwmInvitation[]
+  /** Private passport photo: a 10-minute signed link, only ever in this owner-only response. */
+  hasPhoto: boolean
+  photoUrl: string | null
 } & (
   { registered: false, participant: null, rewards: null, passport: null }
   | { registered: true, participant: OwnParticipant, rewards: ReturnType<typeof rewardsFor>, passport: ReturnType<typeof ownPassport> }

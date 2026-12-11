@@ -3,11 +3,11 @@ import InterestForm from '~/modules/interest/components/InterestForm.vue'
 
 definePageMeta({ layout: 'form' })
 
-useSeoMeta({
-  title: 'Get Involved — Maker Faire Kochi',
-  description:
-    'Tell us how you’d like to be part of Maker Faire Kochi 2027, Kerala’s first licensed Maker Faire, built together by TinkerHub Foundation, MakerGram and Kerala Startup Mission. Interest form — not registration.',
-})
+useSiteSeo(
+  'Exhibit, Run a Workshop or Volunteer — Maker Faire Kochi',
+  'Exhibit your project, run a workshop, volunteer or partner at Maker Faire Kochi 2027, Kerala’s first licensed Maker Faire, on 5–6 February in Kochi.',
+)
+useBreadcrumbs([{ name: 'Get involved', path: '/interestform' }])
 </script>
 
 <template>

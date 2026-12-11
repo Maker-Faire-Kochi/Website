@@ -72,10 +72,13 @@ const update = () => { void refresh({ dedupe: 'defer' }) }
           :id="`week-${w.id}`"
           class="ch-card mwm-anchor"
           :data-has-crate="w.id === dropWeek || w.id === lockedWeek ? '' : undefined"
-          :class="{ 'is-warmup': w.id === 0, 'is-current': brief && state === 'current' }"
+          :class="{ 'is-warmup': w.id === 0, 'is-current': brief && state === 'current', 'is-released': brief }"
           :aria-labelledby="`week-${w.id}-title`"
         >
           <div class="ch-copy" data-reveal>
+            <!-- A sealed brief is taped shut; the newest dropped one has its tape peeled off as it comes into view. -->
+            <span v-if="!loadingDetails && !error && (!brief || w.id === dropWeek)" class="ch-seal"
+              :class="{ 'is-peel': brief }" aria-hidden="true" />
             <div class="ch-top">
               <span class="label ch-week">{{ w.id === 0 ? 'Week 0 · warm-up' : `Week ${w.id}` }}</span>
               <span v-if="loadingDetails" class="ch-badge is-soon">Checking status…</span>
@@ -156,6 +159,7 @@ const update = () => { void refresh({ dedupe: 'defer' }) }
 
 /* Size the heading to the text column, including when a crate sits beside it. */
 .ch-copy {
+  position: relative;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
@@ -191,6 +195,30 @@ const update = () => { void refresh({ dedupe: 'defer' }) }
 .ch-card.is-current {
   --mwm-card-border-color: var(--field-blue);
   --mwm-card-inset: inset 0 0.25rem 0 var(--field-blue);
+}
+
+/* Packing tape across the top edge of a sealed card. */
+.ch-seal {
+  position: absolute;
+  top: calc(-1 * clamp(1rem, 2vw, 1.5rem) - 0.75rem);
+  left: 50%;
+  z-index: 1;
+  width: 5rem;
+  height: 1.25rem;
+  translate: -50% 0;
+  rotate: -4deg;
+  border-inline: 0.0625rem dashed rgb(34 34 34 / 0.35);
+  background: repeating-linear-gradient(90deg, rgb(255 232 108 / 0.92) 0 0.3rem, rgb(250 218 70 / 0.92) 0.3rem 0.6rem);
+  box-shadow: 0 0.0625rem 0 rgb(34 34 34 / 0.25);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+
+/* The peeled tape is only ever seen leaving. */
+.ch-seal.is-peel { opacity: 0; }
+
+@media (forced-colors: active) {
+  .ch-seal { display: none; }
 }
 
 .ch-top {
@@ -280,5 +308,40 @@ const update = () => { void refresh({ dedupe: 'defer' }) }
 
 @media (max-width: 23rem) {
   .ch-card[data-has-crate] { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+
+<style>
+/*
+ * Motion (root state + reduced motion; card lift/shadow live in MwmPage.vue).
+ * - Sealed cards: the tape is pressed on when the status arrives.
+ * - The newest dropped card: still taped while below the fold, the tape peels away as it reveals.
+ * - Released cards without a crate tilt a touch on hover, like a card picked up off the table.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='running'] #challenges .ch-seal:not(.is-peel) { animation: ch-tape-on 320ms var(--ease-out) backwards; }
+
+  html[data-motion='running'] #challenges [data-reveal-state='pending'] > .ch-seal.is-peel { opacity: 1; }
+  html[data-motion='running'] #challenges [data-reveal-state='entered'] > .ch-seal.is-peel {
+    animation: ch-tape-peel 620ms var(--ease-out) calc(var(--mwm-reveal-delay, 0ms) + 360ms) backwards;
+  }
+
+  html[data-motion='running'] #challenges .ch-card.is-released:not([data-has-crate]) {
+    transition: rotate 200ms var(--ease-out);
+  }
+  @media (hover: hover) {
+    html[data-motion='running'] #challenges .ch-card.is-released:not([data-has-crate]):hover { rotate: -0.6deg; }
+  }
+}
+
+@keyframes ch-tape-on {
+  from { opacity: 0; scale: 1.25; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes ch-tape-peel {
+  0% { opacity: 1; transform: none; }
+  35% { opacity: 1; transform: translate(0.2rem, -0.3rem) rotate(-12deg); }
+  100% { opacity: 0; transform: translate(1.75rem, -1.5rem) rotate(-28deg); }
 }
 </style>

@@ -63,7 +63,7 @@ export const TIMELINE = [
 export const HACKTOBERFEST = [
   { row: 'When', theirs: 'October 2026', ours: SPRINT_DATES },
   { row: 'How to take part', theirs: 'In-person Fests and online open-source AI activities', ours: 'Four weekly challenges online, with build days in Kochi and Calicut' },
-  { row: 'What earns rewards', theirs: 'Collect virtual stickers by taking part in activities', ours: 'Submit the warm-up and earn a weekly sticker for each accepted challenge build' },
+  { row: 'What earns rewards', theirs: 'Collect virtual stickers by taking part in activities', ours: 'Each accepted challenge build moves you up the ladder: sticker, button badge, PCB badge, T-shirt' },
   { row: 'Physical rewards', theirs: 'Qualifying online participants get swag by mail', ours: 'Claim earned rewards in person at Maker Faire Kochi' },
 ] as const
 
@@ -126,16 +126,32 @@ bom.csv
 LICENSE
 LICENSES/ (hardware: ${LICENCES.hardware})`
 
+/**
+ * The swag ladder: one reward per accepted challenge round (owner, 2026-12-11). `builds` is the
+ * number of accepted challenge builds that earns it; `swag` picks the drawing (`MwmSwag.vue`);
+ * `step`, `short` and `detail` are display copy.
+ */
 export const REWARDS = [
-  { milestone: 'Week 0 warm-up submitted', reward: 'Getting started sticker' },
-  { milestone: 'Each accepted challenge build', reward: "That week’s sticker (one design per challenge)" },
-  { milestone: '2 accepted builds', reward: 'Round Badge' },
-  { milestone: '3 accepted builds', reward: 'PCB Badge' },
-  { milestone: '4 accepted builds (Finisher)', reward: 'Make with Makey T-shirt' },
+  { builds: 1, milestone: '1 accepted build', reward: 'Make with Makey sticker', swag: 'sticker', step: 'Round 1', short: 'Sticker', detail: 'Get your first challenge build accepted.' },
+  { builds: 2, milestone: '2 accepted builds', reward: 'Pin-back button badge', swag: 'button', step: 'Round 2', short: 'Button badge', detail: 'A round pin-back badge for your second accepted build.' },
+  { builds: 3, milestone: '3 accepted builds', reward: 'PCB badge', swag: 'pcb', step: 'Round 3', short: 'PCB badge', detail: 'A real circuit-board badge for your third accepted build.' },
+  { builds: 4, milestone: '4 accepted builds (Finisher)', reward: 'Make with Makey T-shirt', swag: 'tshirt', step: 'Round 4', short: 'Finisher T-shirt', detail: 'Get all four challenge builds accepted.' },
 ] as const
+/** On top of the ladder: a limited number of the top projects. */
+export const TOP_PRIZE = {
+  reward: 'Raspberry Pi Pico',
+  swag: 'pico',
+  text: 'The organizing team selects a limited number of top projects, and each wins a Raspberry Pi Pico.',
+  selection: 'A limited number, selected by the organizing team.',
+} as const
+export type SwagKind = (typeof REWARDS)[number]['swag'] | typeof TOP_PRIZE.swag
+
+/** How physical rewards reach makers. Shown wherever rewards are listed. */
+export const CLAIM_NOTE = 'Rewards are physical swag, claimed in person at Maker Faire Kochi in the Make with Makey zone. Under-18s need a parent or guardian’s permission to claim.'
 
 export const AWARDS = [
   { title: 'Best Project', text: 'Receives a prize and is featured at Maker Faire Kochi.' },
+  { title: 'Top projects', text: 'The organizing team selects a limited number of top projects; each wins a Raspberry Pi Pico.' },
   { title: 'Community Choice', text: 'The eligible entry with the most GitHub stars is featured at Maker Faire Kochi.' },
   { title: 'Best build in each challenge', text: 'The top entry in each of the four challenges receives a sponsor coupon.' },
   { title: 'Best documentation', text: 'The project that is easiest to rebuild receives a sponsor coupon.' },

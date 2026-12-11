@@ -307,8 +307,8 @@ export const mwmWelcome = mwmRegisteredMail
 export function mwmSubmittedMail(projectName: string, week: number) {
   const subject = `Received: ${projectName} (Week ${week})`
   const timing = week === 0
-    ? 'Submitting the Week 0 warm-up earns the Getting started sticker.'
-    : 'An accepted build earns the sticker for its challenge.'
+    ? 'The Week 0 warm-up stamps your passport. Swag starts with your first accepted challenge build.'
+    : 'Each accepted build moves you up the rewards: a sticker, a button badge, a PCB badge, then the Finisher T-shirt.'
   const review = `A reviewer will respond within ${REVIEW_HOURS} hours.`
   const text = [
     'Hello,',
@@ -332,6 +332,69 @@ export function mwmSubmittedMail(projectName: string, week: number) {
     status: 'Under review',
     body: [escapeHtml(timing), review],
     footnote: `This message was sent because you submitted a project at <a href="${MWM_URL}" style="color:#5A6169;text-decoration:underline;">makerfaire.in/makewithmakey</a>.`,
+  })
+  return { subject, text, html }
+}
+
+const EVENTS_URL = `${MWM_URL}#events`
+const eventWhen = (iso: string) => new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+}).format(new Date(iso)) + ' IST'
+
+/** Sent once when a community event request is saved. */
+export function mwmEventReceivedMail(contactName: string, title: string, startsAt: string) {
+  const first = greetingName(contactName)
+  const subject = `Received: ${title}`
+  const when = eventWhen(startsAt)
+  const review = 'An organizer will review your request and email you with the decision.'
+  const text = [
+    `Dear ${first},`, '',
+    `We have received your request to host "${title}" on ${when} as a Make with Makey community event.`, '',
+    review, '',
+    'Kind regards,', 'The Maker Faire Kochi Team', MWM_URL,
+  ].join('\n')
+  const html = sheetMail({
+    subject,
+    preheader: review,
+    greeting: `Dear ${escapeHtml(first)},`,
+    lead: [`We have received your request to host <strong>${escapeHtml(title)}</strong> on ${escapeHtml(when)} as a Make with Makey community event.`],
+    label: 'Event request',
+    status: 'In review',
+    body: [escapeHtml(review)],
+    footnote: `This message was sent because you requested an event at <a href="${MWM_URL}" style="color:#5A6169;text-decoration:underline;">makerfaire.in/makewithmakey</a>.`,
+  })
+  return { subject, text, html }
+}
+
+/** Sent when an organizer approves, rejects or cancels a community event. */
+export function mwmEventDecisionMail(contactName: string, title: string, decision: 'approved' | 'rejected' | 'cancelled', note: string | null) {
+  const first = greetingName(contactName)
+  const word = { approved: 'Approved', rejected: 'Not approved', cancelled: 'Cancelled' }[decision]
+  const subject = `${word}: ${title}`
+  const line = {
+    approved: `Your event "${title}" is approved and now listed on Make with Makey.`,
+    rejected: `Your event request "${title}" was not approved this time.`,
+    cancelled: `Your event "${title}" has been cancelled and is no longer listed.`,
+  }[decision]
+  const where = decision === 'approved' ? `See it at ${EVENTS_URL}` : 'Reply to this email if you have questions.'
+  const text = [
+    `Dear ${first},`, '', line, ...(note ? ['', `Note from the organizers: ${note}`] : []), '', where, '',
+    'Kind regards,', 'The Maker Faire Kochi Team', MWM_URL,
+  ].join('\n')
+  const html = sheetMail({
+    subject,
+    preheader: line,
+    greeting: `Dear ${escapeHtml(first)},`,
+    lead: [escapeHtml(line)],
+    label: 'Event request',
+    status: word,
+    body: [
+      ...(note ? [`<strong>Note from the organizers:</strong> ${escapeHtml(note)}`] : []),
+      decision === 'approved'
+        ? `See it at <a href="${EVENTS_URL}" style="color:#C4121A;">makerfaire.in/makewithmakey</a>.`
+        : escapeHtml(where),
+    ],
+    footnote: `This message was sent because you requested an event at <a href="${MWM_URL}" style="color:#5A6169;text-decoration:underline;">makerfaire.in/makewithmakey</a>.`,
   })
   return { subject, text, html }
 }

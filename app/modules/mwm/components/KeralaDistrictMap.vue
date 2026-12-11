@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { KeralaDistrict } from '~~/shared/mwm/places'
+import { DISTRICT_SHAPES } from '~~/shared/mwm/districtShapes'
 
 export interface DistrictCount {
   district: KeralaDistrict
@@ -15,23 +16,7 @@ const metric = ref<'participants' | 'entries'>('participants')
 const counts = computed(() => new Map(props.districts?.map(row => [row.district, row[metric.value]])))
 const band = (count: number) => count === 0 ? 'paper' : count < 5 ? 'yellow' : 'blue'
 
-// Coast at left, Western Ghats at right. Adjacent polygons share their border points.
-const districts = [
-  { name: 'Kasaragod', points: '24,20 47,27 56,48 67,57 61,71 41,79 32,57', anchor: [54, 48], y: 35 },
-  { name: 'Kannur', points: '41,79 61,71 67,57 92,72 103,96 113,108 95,122 77,115 59,131 47,105', anchor: [80, 96], y: 74 },
-  { name: 'Wayanad', points: '95,122 113,108 103,96 128,101 153,124 149,150 121,160 105,147', anchor: [133, 126], y: 116 },
-  { name: 'Kozhikode', points: '59,131 77,115 95,122 105,147 121,160 105,173 84,175 77,188 66,163', anchor: [90, 149], y: 151 },
-  { name: 'Malappuram', points: '77,188 84,175 105,173 121,160 149,150 155,174 181,192 175,206 137,207 125,229 93,232', anchor: [133, 190], y: 186 },
-  { name: 'Palakkad', points: '125,229 137,207 175,206 181,192 211,207 235,201 243,228 228,244 206,241 207,262 169,269 150,249 130,253', anchor: [201, 227], y: 226 },
-  { name: 'Thrissur', points: '93,232 125,229 130,253 150,249 169,269 207,262 201,280 172,294 146,285 116,299 108,269', anchor: [151, 271], y: 264 },
-  { name: 'Ernakulam', points: '116,299 146,285 172,294 201,280 196,312 210,327 185,344 161,337 144,353 132,345 127,322', anchor: [162, 318], y: 303 },
-  { name: 'Idukki', points: '196,312 201,280 230,290 246,319 245,355 259,370 243,394 215,392 194,408 188,372 185,344 210,327', anchor: [231, 345], y: 342 },
-  { name: 'Kottayam', points: '144,353 161,337 185,344 188,372 194,408 170,419 156,395 161,379', anchor: [175, 377], y: 379 },
-  { name: 'Alappuzha', points: '132,345 144,353 161,379 156,395 170,419 160,441 151,447 143,420 138,389', anchor: [149, 418], y: 417 },
-  { name: 'Pathanamthitta', points: '151,447 160,441 170,419 194,408 215,392 243,394 231,421 246,432 218,449 192,453 165,473', anchor: [202, 430], y: 455 },
-  { name: 'Kollam', points: '165,473 192,453 218,449 246,432 258,449 250,481 224,491 209,511 184,512 173,489', anchor: [223, 476], y: 495 },
-  { name: 'Thiruvananthapuram', points: '184,512 209,511 224,491 250,481 241,512 241,537 221,567 208,549 198,529', anchor: [222, 529], y: 538 },
-] as const
+const districts = DISTRICT_SHAPES
 
 const markers = computed(() => districts.filter(({ name }) => props.buildCities?.[name]))
 </script>

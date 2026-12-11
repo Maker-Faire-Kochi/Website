@@ -15,7 +15,7 @@ const buildCities = Object.fromEntries(inPerson.map((b) => [districts[b.value], 
       <div class="bd-map">
         <div class="hbox" data-reveal><h2 id="bd-title" class="display-2">Where</h2></div>
         <KeralaDistrictMap :build-cities="buildCities" />
-        <NuxtLink to="/makewithmakey/map" class="key" data-reveal>Explore the maker map</NuxtLink>
+        <NuxtLink to="/makewithmakey/events/map?show=makers,builds" class="key" data-reveal>Explore the maker map</NuxtLink>
       </div>
 
       <div class="bd-schedule">

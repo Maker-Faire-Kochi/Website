@@ -7,7 +7,7 @@ definePageMeta({
   adminTitle: 'Organizers',
 })
 
-useSeoMeta({ title: 'Organizers — admin' })
+useSeoMeta({ title: 'Organizers — admin', robots: 'noindex, nofollow' })
 </script>
 
 <template>

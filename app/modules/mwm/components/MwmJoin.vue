@@ -26,8 +26,8 @@ const { chatUrl } = useMwmConfig()
             <p v-if="account?.registered">You're in: passport <strong>{{ account.participant.passport_number }}</strong>.</p>
             <p v-else-if="windows?.registration === 'closed'">Registration has closed. Registered makers can sign in to see their passport.</p>
             <p v-else>Sign in with Google or an email code, add your details and get a maker passport. Free, and it covers every challenge.</p>
-            <NuxtLink v-if="account?.registered" :to="PASSPORT_LINK" class="key">Your passport</NuxtLink>
-            <NuxtLink v-else :to="REGISTER_LINK" class="key key-red">{{ windows?.registration === 'closed' ? 'Sign in' : 'Register' }}</NuxtLink>
+            <NuxtLink v-if="account?.registered" :to="PASSPORT_LINK" class="key mwm-join-go">Your passport<span class="mwm-join-arrow" aria-hidden="true">→</span></NuxtLink>
+            <NuxtLink v-else :to="REGISTER_LINK" class="key key-red mwm-join-go">{{ windows?.registration === 'closed' ? 'Sign in' : 'Register' }}<span class="mwm-join-arrow" aria-hidden="true">→</span></NuxtLink>
           </div>
         </article>
         <article id="submit" class="mwm-join-card" aria-labelledby="join-submit-title">
@@ -35,7 +35,7 @@ const { chatUrl } = useMwmConfig()
           <div class="field-paper mwm-join-panel" data-reveal>
             <h3 id="join-submit-title" class="mwm-join-h">Submit a build</h3>
             <p>Link your build's public GitHub repository, pick the challenge week and invite one teammate if you’re building as a duo. A reviewer responds within {{ REVIEW_HOURS }} hours.</p>
-            <NuxtLink :to="SUBMIT_LINK" class="key key-red">{{ windows?.submissions === 'closed' ? 'View your entries' : 'Submit a build' }}</NuxtLink>
+            <NuxtLink :to="SUBMIT_LINK" class="key key-red mwm-join-go">{{ windows?.submissions === 'closed' ? 'View your entries' : 'Submit a build' }}<span class="mwm-join-arrow" aria-hidden="true">→</span></NuxtLink>
           </div>
         </article>
       </div>
@@ -126,9 +126,23 @@ const { chatUrl } = useMwmConfig()
   gap: 0.625rem;
 }
 
+.mwm-join-arrow { display: inline-block; }
+
 @media (max-width: 23rem) {
   .mwm-join-card { grid-template-columns: minmax(0, 1fr); justify-items: center; }
   .mwm-join-card > .mwm-join-makey { max-width: 9rem; }
   .mwm-join-panel { justify-self: stretch; }
+}
+</style>
+
+<style>
+/* Motion (root state + reduced motion; the panel lift lives in MwmPage.vue): the action's arrow
+   nudges ahead when its panel is hovered or the key is focused. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='running'] .mwm-join .mwm-join-arrow { transition: translate 180ms var(--ease-out); }
+  html[data-motion='running'] .mwm-join .mwm-join-go:focus-visible .mwm-join-arrow { translate: 0.3rem 0; }
+  @media (hover: hover) {
+    html[data-motion='running'] .mwm-join .mwm-join-panel:hover .mwm-join-arrow { translate: 0.3rem 0; }
+  }
 }
 </style>

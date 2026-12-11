@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import MakerPassportBook from '~/modules/mwm/components/MakerPassportBook.vue'
+import MwmPhotoUpload from '~/modules/mwm/components/MwmPhotoUpload.vue'
 import MwmSprintNav from '~/modules/mwm/components/MwmSprintNav.vue'
+import PassportDownload from '~/modules/mwm/components/PassportDownload.vue'
 import PassportShareCard from '~/modules/mwm/components/PassportShareCard.vue'
 import { errorList } from '~/modules/mwm/composables/errors'
 import { PASSPORT_LINK, REGISTER_LINK, useMwmAccount } from '~/modules/mwm/composables/useMwmAccount'
@@ -69,6 +71,28 @@ async function saveConsent() {
   }
 }
 
+// The photo is private: only this owner-only page (and organizers) ever pass it to the book.
+const photoSection = ref<{ $el: HTMLElement } | null>(null)
+function openPhoto() {
+  const el = photoSection.value?.$el
+  if (!el) return
+  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+  el.querySelector<HTMLInputElement>('input[type=file]')?.focus({ preventScroll: true })
+}
+onMounted(() => {
+  if (location.hash !== '#photo') return
+  const stop = watch(() => account.value?.registered, (registered) => {
+    if (!registered) return
+    void nextTick(() => { openPhoto(); stop() })
+  }, { immediate: true })
+})
+
+const designation = computed(() => {
+  const maker = participant.value
+  if (!maker) return null
+  if (maker.designation === 'other') return maker.designation_other || null
+  return maker.designation.charAt(0).toUpperCase() + maker.designation.slice(1)
+})
 const stampedWeeks = computed(() => account.value?.passport?.stamps.map(({ week }) => week) ?? [])
 </script>
 
@@ -83,8 +107,11 @@ const stampedWeeks = computed(() => account.value?.passport?.stamps.map(({ week 
     <section class="field field-paper sheet-body" aria-label="Your passport details">
       <div class="wrap">
         <div v-if="loadingBook || account?.registered" class="passport-layout">
-          <MakerPassportBook v-bind="book" :loading="loadingBook" />
+          <MakerPassportBook v-bind="book" :loading="loadingBook" :photo-url="account?.photoUrl ?? null"
+            :photo-editable="!!account?.registered" track-new @add-photo="openPhoto" />
           <div v-if="account?.registered" class="passport-tools passport-tools-ready">
+            <MwmPhotoUpload id="photo" ref="photoSection" class="mwm-anchor"
+              :title="account.hasPhoto ? 'Passport photo' : 'Add your passport photo'" />
             <section class="settings">
               <h2 class="display-2">Sharing settings</h2>
               <p v-if="account.disqualified" class="listing-status">Public listing is unavailable while your account is disqualified.</p>
@@ -124,6 +151,11 @@ const stampedWeeks = computed(() => account.value?.passport?.stamps.map(({ week 
                 <p v-if="consentErrors.length" role="alert" class="consent-feedback">{{ consentErrors.join(' ') }}</p>
               </form>
             </section>
+            <PassportDownload v-if="!account.disqualified" :name="account.participant.name" :handle="account.participant.handle"
+              :passport-number="account.participant.passport_number" :issued="account.participant.created_at"
+              :designation="designation" :district="account.participant.district" :stamps="account.passport.stamps"
+              :milestone="account.passport.milestone" :finisher="account.passport.finisher"
+              :has-photo="account.hasPhoto" :photo-version="account.participant.photo_updated_at" />
             <PassportShareCard v-if="!account.disqualified" :name="account.participant.name" :handle="account.participant.handle"
               :passport-number="account.participant.passport_number" :stamped-weeks="stampedWeeks"
               :sticker-weeks="account.passport.stickerWeeks" :milestone="account.passport.milestone" />

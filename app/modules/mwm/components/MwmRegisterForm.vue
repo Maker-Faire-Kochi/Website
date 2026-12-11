@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MwmMakey from './MwmMakey.vue'
+import MwmPhotoUpload from './MwmPhotoUpload.vue'
 import MwmSteps, { MwmFormSections } from './MwmSteps.vue'
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import LoadingSkeleton from '~/components/LoadingSkeleton.vue'
@@ -38,6 +39,12 @@ const issuedHeading = ref<HTMLHeadingElement | null>(null)
 const { state: motion } = useMotion()
 const issuing = ref(false)
 let openedSignIn = false
+
+// Offer the optional photo once, when the passport is issued without one. Skipping hides it.
+const offerPhoto = ref<boolean | null>(null)
+watch(step, (current) => {
+  if (current === 2 && offerPhoto.value === null && account.value?.registered) offerPhoto.value = !account.value.hasPhoto
+}, { immediate: true })
 
 watch(issuedHeading, heading => { issuing.value = !!heading && motion.value === 'running' })
 watch(motion, value => { if (value !== 'running') issuing.value = false })
@@ -184,10 +191,7 @@ async function submitRegistration() {
               <div v-if="account.rewards.rewards.length" class="register-rewards">
                 <p id="register-rewards-label" class="label">Rewards earned</p>
                 <ul aria-labelledby="register-rewards-label">
-                  <li v-for="reward in account.rewards.rewards" :key="reward.reward + ('week' in reward ? reward.week : '')">
-                    <template v-if="'week' in reward">Week {{ reward.week }} sticker</template>
-                    <template v-else>{{ reward.reward }}</template>
-                  </li>
+                  <li v-for="reward in account.rewards.rewards" :key="reward.reward">{{ reward.reward }}</li>
                 </ul>
               </div>
               <div class="mwm-keys register-passport-actions">
@@ -197,6 +201,12 @@ async function submitRegistration() {
               </div>
             </div>
             <MwmMakey scene="mwm-stamp" class="mwm-issued-makey" />
+          </div>
+          <div v-if="account?.registered && !completeProfile && offerPhoto" class="register-panel register-photo">
+            <MwmPhotoUpload title="Add a passport photo (optional)" />
+            <button type="button" class="register-text-action" @click="offerPhoto = false">
+              {{ account.hasPhoto ? 'Done' : 'Skip for now' }}
+            </button>
           </div>
 
           <div v-else-if="!account && registration !== 'upcoming'" id="sign-up" class="mwm-anchor register-sign-in" @input="typing">
@@ -697,6 +707,9 @@ html:not([data-motion='running']) .register-sheet .key:is(:active, .is-down) {
   min-width: min(100%, 14rem);
   min-height: max(44px, 3.5rem);
 }
+
+.register-photo { display: grid; justify-items: start; gap: 0.5rem; }
+.register-photo > .mwm-photo { justify-self: stretch; }
 
 /* The card and Makey sit in sibling grid cells so the card never covers the scene. */
 .mwm-issued {

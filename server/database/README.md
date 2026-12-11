@@ -4,7 +4,9 @@ D1 holds the legacy Make with Makey tables (`0001`), the interest form's `intere
 (`0002`, moved from Supabase), Clerk organizer access in `admin_users` (`0003`), and
 Make with Makey accounts and review data (`0004`). Migration `0005` records which organizer grants
 came from bootstrap ownership. Migration `0006` adds a separate map count consent.
-Apply `0007` before deploying the profile and build-type changes. Migrations live in `migrations/`.
+Apply `0007` before deploying the profile and build-type changes. Migration `0009` adds
+`mwm_events` (community event requests). Migration `0010` adds private passport photo columns
+(`photo_key`, `photo_updated_at`) to `mwm_participants`. Migrations live in `migrations/`.
 
 ## D1 setup (once, on the Maker Faire Cloudflare account)
 
@@ -49,6 +51,9 @@ has no D1, so the Make with Makey and interest forms answer 500 there.
 | `POST /api/mwm/entry/:id` | Lead resubmits or edits the roster using `revision`, `invite_handles`, and `revoke_handles` |
 | `POST /api/mwm/invite/:entryId` | Accept or decline a pending invitation |
 | `POST /api/mwm/upload-url` | Request a proof upload for a draft or an existing entry |
+| `POST /api/mwm/photo-url` | Request a create-only PUT for your passport photo (WebP/JPEG, up to 2 MB) |
+| `POST /api/mwm/photo` | Attach an uploaded photo (`key` under your own `mwm/photos/<id>/`) and delete the previous one |
+| `DELETE /api/mwm/photo` | Remove your passport photo |
 
 Writes require the accounts flag, a Clerk session with a verified email, and an allowed origin.
 New registrations also require the published registration window to be open.
@@ -66,7 +71,7 @@ anonymous district totals. Under-18s can opt in to the district count. The conse
 public listing for under-18s and preserves the saved map choice when the map flag is omitted.
 Withdrawing listing consent hides the public passport and affected team builds as caches expire
 within 60 seconds.
-Public passports derive stamps, dates, weekly stickers and milestones from published entries only.
+Public passports derive stamps, dates, accepted weeks and milestones from published entries only.
 WhatsApp phone is visible to the participant and organizers.
 
 Organizers use `GET /api/admin/mwm/data` for participants, entries and rosters, active and superseded
@@ -79,6 +84,9 @@ organizer. The override is stored in the review note and history.
 `NUXT_MWM_REPO_CHECK=off` skips the check only in dev. Use it for the local browser smoke test.
 The API script exercises GitHub response handling through an in-process fetch stub.
 `POST /api/admin/mwm/finding/:id/supersede` records who superseded a finding and when.
+`GET /api/admin/mwm/photo?participant=…` returns a 10-minute signed link to a participant's passport photo and
+`POST /api/admin/mwm/photo/remove` deletes an inappropriate one. Photos are private to the participant and
+organizers: `/me` carries a signed `photoUrl`, and no public response or CSV export includes a photo.
 `GET /api/admin/mwm/export?kind=participants` and `?kind=entries` download formula-neutralized CSVs.
 The admin Participants download also includes the profile fields from its authorized data response.
 
@@ -157,6 +165,9 @@ the single-use intent, which expires 24 hours after it is issued. Organizers wat
       "AllowedMethods": ["PUT", "HEAD"], "AllowedHeaders": ["Content-Type", "If-None-Match"], "MaxAgeSeconds": 3600 }]
    ```
 4. Bucket **Settings → Object lifecycle rules**: delete objects with prefix `proof/` after 120 days.
+   Do not add a rule for `mwm/photos/`: passport photos live as long as the account keeps them.
+5. Passport photos use the same bucket and CORS rule (PUT with `Content-Type` / `If-None-Match`). They need
+   R2 configured but not `NUXT_PUBLIC_MWM_UPLOADS`. The page shows them from a signed GET, so CORS needs no GET.
 
 The endpoint issues new intents only when `NUXT_PUBLIC_MWM_UPLOADS` is enabled and R2 is configured.
 Verify the browser PUT with the flag enabled locally before enabling it for participants. For the local
