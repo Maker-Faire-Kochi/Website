@@ -49,8 +49,9 @@ const links = [
   { id: 'bench', href: '#bench', label: 'Electronics & IoT', n: '05' },
   { id: 'noise', href: '#noise', label: 'Make some noise', n: '06' },
   { id: 'take-part', href: '#take-part', label: 'Three ways in', n: '07' },
-  { id: 'countdown', href: '#countdown', label: 'When', n: '08' },
-  { id: 'beyond', href: '#beyond', label: '2027 and beyond', n: '09' },
+  { id: 'makewithmakey', href: '#makewithmakey', label: 'Make with Makey', n: '08' },
+  { id: 'countdown', href: '#countdown', label: 'When', n: '09' },
+  { id: 'beyond', href: '#beyond', label: '2027 and beyond', n: '10' },
 ]
 
 const activeId = ref<string>('top')
@@ -167,6 +168,11 @@ onUnmounted(() => {
           </a>
         </li>
       </ol>
+
+      <!-- The sprint's own site: always one tap away from the main page's rail. -->
+      <a href="/makewithmakey" class="key rail-key rail-key-mwm" aria-label="Make with Makey: the online build sprint">
+        <span class="rail-key-dot" aria-hidden="true" /><span class="rail-wide">Make with&nbsp;</span>Makey
+      </a>
 
       <a href="/media-pack" class="key rail-key"><span class="rail-wide">Make your&nbsp;</span>badge</a>
 
@@ -385,6 +391,26 @@ onUnmounted(() => {
   color: var(--pn-ink);
 }
 
+/* Make with Makey: campaign yellow, a live red dot, so the sprint stands apart from the page keys. */
+.rail-key-mwm {
+  gap: 0.4em;
+  background: var(--field-yellow);
+}
+.rail-key-mwm:not(.key-red) { color: var(--field-blue); border-color: var(--field-blue); }
+.rail-key-dot {
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: var(--color-red-cta);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='running'] .rail-key-dot { animation: rail-dot-pulse 2.4s ease-in-out infinite; }
+}
+@keyframes rail-dot-pulse {
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+
 .rail-icon {
   display: grid;
   place-items: center;
@@ -498,6 +524,10 @@ onUnmounted(() => {
   }
 
   .rail-stn { min-height: 44px; }
+
+  /* "Makey" alone must fit the 44px key at 320 wide: no dot, no tracking. */
+  .rail-key-mwm { letter-spacing: 0; }
+  .rail-key-mwm .rail-key-dot { display: none; }
 
   .rail-sections {
     width: calc(100vw - 16px);

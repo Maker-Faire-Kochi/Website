@@ -37,6 +37,16 @@ const SHEETS: [string, string][] = [
   ['/makewithmakey', 'Make with Makey'],
 ]
 const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1] ?? 'Interest form')
+
+/* Make with Makey pages also get the sprint's community links: Events and the Community map. */
+const sheetLinks = computed(() => [
+  { href: '/', label: 'Home' },
+  ...(route.path.startsWith('/makewithmakey')
+    ? [{ href: '/makewithmakey/events', label: 'Events' }, { href: '/makewithmakey/events/map', label: 'Map' }]
+    : []),
+  { href: '/interestform', label: 'Interest', wide: route.path.startsWith('/makewithmakey') },
+  { href: '/volunteer', label: 'Volunteer', wide: route.path.startsWith('/makewithmakey') },
+])
 </script>
 
 <template>
@@ -46,11 +56,7 @@ const sheet = computed(() => SHEETS.find(([p]) => route.path.startsWith(p))?.[1]
     <a href="#form-main" class="skip-link">Skip to form</a>
     <SheetBar
       :sheet="sheet"
-      :links="[
-        { href: '/', label: 'Home' },
-        { href: '/interestform', label: 'Interest' },
-        { href: '/volunteer', label: 'Volunteer' },
-      ]"
+      :links="sheetLinks"
     >
       <template v-if="mwm?.enabled.value" #account>
         <div class="account-strip">

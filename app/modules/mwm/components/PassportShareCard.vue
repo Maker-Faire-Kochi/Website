@@ -108,7 +108,7 @@ function paint() {
     ctx.restore()
     ctx.fillStyle = ink
     ctx.font = `600 22px ${readout}`
-    ctx.fillText(props.stickerWeeks.includes(id) ? 'STICKER EARNED' : stamped ? 'STAMPED' : 'UNSTAMPED', x, 813)
+    ctx.fillText(props.stickerWeeks.includes(id) ? 'ACCEPTED' : stamped ? 'STAMPED' : 'UNSTAMPED', x, 813)
   }
 
   ctx.textAlign = 'left'

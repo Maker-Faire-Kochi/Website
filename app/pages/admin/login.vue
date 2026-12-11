@@ -10,7 +10,7 @@ definePageMeta({
   adminTitle: 'Admin sign in',
 })
 
-useSeoMeta({ title: 'Admin login — Maker Faire Kochi' })
+useSeoMeta({ title: 'Admin login — Maker Faire Kochi', robots: 'noindex, nofollow' })
 
 const route = useRoute()
 const { ready, configured, available } = useAdminAuth()

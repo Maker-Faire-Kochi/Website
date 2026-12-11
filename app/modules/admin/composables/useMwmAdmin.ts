@@ -43,6 +43,18 @@ export async function fetchMwmVideo(id: string, signal?: AbortSignal): Promise<s
   return url
 }
 
+/** Private passport photo: a 10-minute signed link, organizers only. Never exported. */
+export async function fetchMwmPhoto(participant: string, signal?: AbortSignal): Promise<string> {
+  const { url } = await adminFetch<{ url: string }>('/api/admin/mwm/photo', { query: { participant }, cache: 'no-store', signal })
+  return url
+}
+
+export function removeMwmPhoto(participant: string) {
+  return adminFetch<{ ok: true }>('/api/admin/mwm/photo/remove', {
+    method: 'POST', credentials: 'same-origin', body: { participant },
+  })
+}
+
 export async function downloadMwmCsv(kind: MwmExportKind, signal: AbortSignal) {
   const blob = kind === 'participants' ? participantCsv((await fetchMwmData(signal)).participants)
     : await adminFetch<Blob>('/api/admin/mwm/export', { query: { kind }, responseType: 'blob', cache: 'no-store', signal })

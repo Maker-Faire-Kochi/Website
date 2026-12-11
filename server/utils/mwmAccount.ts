@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import type { EntryMemberRow, EntryRow, OwnParticipant, ParticipantDetails, ParticipantRow, PassportStamp } from '../../shared/mwm/types'
+import type { EntryMemberRow, EntryRow, MwmAdminData, OwnParticipant, ParticipantDetails, ParticipantRow, PassportStamp } from '../../shared/mwm/types'
 import { generateHandle, generatePassportNumber } from '../../shared/mwm/validate'
 import { assertSameOrigin, requireClerkUser } from './clerkAuth'
 import { insertRow, useD1, type D1Database } from './d1'
@@ -90,7 +90,7 @@ export async function createParticipant(
   throw createError({ statusCode: 500, statusMessage: 'Could not save your registration' })
 }
 
-export function ownParticipant({ clerk_user_id: _clerkUserId, ...participant }: ParticipantRow): OwnParticipant {
+export function ownParticipant({ clerk_user_id: _clerkUserId, photo_key: _photoKey, ...participant }: ParticipantRow): OwnParticipant {
   return participant
 }
 
@@ -99,10 +99,10 @@ export function adminMwmParticipants(db: D1Database) {
     `SELECT p.id, p.email, p.name, p.handle, p.passport_number, p.city, p.district, p.buildathon, p.github_username,
             p.designation, p.designation_other, p.organisation, p.phone,
             p.under18, p.guardian_consent, p.public_listing_consent, p.map_count_consent, p.feature_consent, p.created_at, p.updated_at,
-            (d.participant_id IS NOT NULL) AS disqualified
+            (d.participant_id IS NOT NULL) AS disqualified, (p.photo_key IS NOT NULL) AS has_photo
      FROM mwm_participants p LEFT JOIN mwm_disqualified d ON d.participant_id = p.id
      ORDER BY p.created_at DESC, p.id`,
-  ).all<OwnParticipant & { disqualified: number }>()
+  ).all<MwmAdminData['participants'][number]>()
 }
 
 type RosterMember = Omit<EntryMemberRow, 'week'> & Pick<ParticipantRow, 'handle' | 'name' | 'district' | 'under18' | 'public_listing_consent'> & {

@@ -2,7 +2,6 @@ import { REWARDS } from './schedule'
 import type { EntryRow } from './types'
 
 type RewardEntry = Pick<EntryRow, 'week' | 'status'>
-const [hello, sticker, round, pcb, finish] = REWARDS
 
 /** Pass the registered participant's entries, scoped to their confirmed membership. */
 export function rewardsFor(entries: readonly RewardEntry[], disqualified = false) {
@@ -15,12 +14,7 @@ export function rewardsFor(entries: readonly RewardEntry[], disqualified = false
 
   return {
     helloMaker, acceptedBuilds, stickerWeeks, finisher,
-    rewards: [
-      ...(helloMaker ? [hello] : []),
-      ...stickerWeeks.map((week) => ({ ...sticker, week })),
-      ...(acceptedBuilds >= 2 ? [round] : []),
-      ...(acceptedBuilds >= 3 ? [pcb] : []),
-      ...(finisher ? [finish] : []),
-    ],
+    // One reward per accepted challenge round: sticker, button badge, PCB badge, T-shirt.
+    rewards: REWARDS.filter((reward) => acceptedBuilds >= reward.builds),
   }
 }

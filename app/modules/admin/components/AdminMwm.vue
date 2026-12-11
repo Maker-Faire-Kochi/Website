@@ -6,7 +6,7 @@ import { useAdminAuth } from '../composables/useAdminAuth'
 import { useAdminPage } from '../composables/useAdminPage'
 import { AdminFetchError, daySeries, labelMap, leaveIfLocked, tally } from '../composables/useInterestAnalytics'
 import {
-  decideMwmEntry, downloadMwmCsv, fetchMwmData, fetchMwmVideo, supersedeMwmFinding,
+  decideMwmEntry, downloadMwmCsv, fetchMwmData, fetchMwmPhoto, fetchMwmVideo, removeMwmPhoto, supersedeMwmFinding,
   type MwmAdminEntry, type MwmExportKind, type ReviewDecision,
 } from '../composables/useMwmAdmin'
 import AdminBarChart from './AdminBarChart.vue'
@@ -351,6 +351,63 @@ async function supersede(finding: FindingRow, event: MouseEvent) {
   }
 }
 
+// Passport photos: private to the participant and organizers, shown in a modal on request.
+const photoDialog = ref<HTMLDialogElement | null>(null)
+const photo = ref<{ id: string, name: string, url: string } | null>(null)
+const photoBusy = ref('')
+let photoTrigger: HTMLElement | null = null
+
+async function viewPhoto(person: MwmAdminData['participants'][number], event: MouseEvent) {
+  const signal = request()
+  if (!signal || photoBusy.value) return
+  photoTrigger = event.currentTarget as HTMLElement
+  photoBusy.value = person.id
+  actionError.value = ''
+  try {
+    const url = await fetchMwmPhoto(person.id, signal)
+    if (signal.aborted) return
+    photo.value = { id: person.id, name: person.name, url }
+    await nextTick()
+    photoDialog.value?.showModal()
+  } catch (error) {
+    if (signal.aborted) return
+    const message = await errorText(signal, error, 'Could not load the photo. Try again.')
+    if (!signal.aborted) actionError.value = message
+  } finally {
+    if (!signal.aborted) photoBusy.value = ''
+  }
+}
+
+function closePhoto() {
+  photo.value = null
+  if (photoTrigger?.isConnected) photoTrigger.focus()
+  photoTrigger = null
+}
+
+async function removePhoto(person: { id: string, name: string }) {
+  const signal = request()
+  if (!signal || photoBusy.value) return
+  const confirmed = await confirmation.value?.ask('Remove photo',
+    `Remove ${person.name}’s passport photo? It is deleted from storage and they can upload a new one.`)
+  if (!confirmed || signal.aborted) return
+  photoBusy.value = person.id
+  actionError.value = ''
+  actionStatus.value = ''
+  try {
+    await removeMwmPhoto(person.id)
+    if (signal.aborted) return
+    photoDialog.value?.close()
+    actionStatus.value = `Removed ${person.name}’s passport photo.`
+    await load()
+  } catch (error) {
+    if (signal.aborted) return
+    const message = await errorText(signal, error, 'Could not remove the photo. Try again.')
+    if (!signal.aborted) actionError.value = message
+  } finally {
+    if (!signal.aborted) photoBusy.value = ''
+  }
+}
+
 async function exportCsv(kind: MwmExportKind) {
   const signal = request()
   if (!signal || exports.value) return
@@ -530,9 +587,9 @@ async function exportCsv(kind: MwmExportKind) {
         <div v-if="initialLoad || data?.participants.length" class="admin-table-wrap" :aria-busy="initialLoad" role="region" aria-label="Registered participants table" :tabindex="initialLoad ? undefined : 0">
           <table class="admin-table participant-table">
             <thead><tr><th scope="col">Name</th><th scope="col">Passport</th><th scope="col">Email</th><th scope="col">WhatsApp</th>
-              <th scope="col">Designation</th><th scope="col">Organisation</th><th scope="col">District</th><th scope="col">Build day</th><th scope="col">Status</th></tr></thead>
+              <th scope="col">Designation</th><th scope="col">Organisation</th><th scope="col">District</th><th scope="col">Build day</th><th scope="col">Status</th><th scope="col">Photo</th></tr></thead>
             <Transition name="admin-table-load">
-              <AdminLoadingRows v-if="initialLoad" :columns="9" />
+              <AdminLoadingRows v-if="initialLoad" :columns="10" />
             </Transition>
             <AdminMotion v-if="!initialLoad" as="tbody" motion-key="participant-rows">
               <tr v-for="person in data?.participants" :key="person.id">
@@ -546,6 +603,15 @@ async function exportCsv(kind: MwmExportKind) {
                     :label="person.guardian_consent ? 'Under 18 · Guardian consent recorded' : 'Under 18 · Guardian consent missing'" />
                   <AdminStatusChip v-if="person.disqualified || !person.under18"
                     :label="person.disqualified ? 'Disqualified' : 'Active'" :tone="person.disqualified ? 'closed' : 'positive'" />
+                </td>
+                <td>
+                  <template v-if="person.has_photo">
+                    <button type="button" class="text-action photo-action" :disabled="!!photoBusy" :aria-busy="photoBusy === person.id"
+                      aria-haspopup="dialog" @click="viewPhoto(person, $event)">View photo<span class="visually-hidden"> of {{ person.name }}</span></button>
+                    <button type="button" class="text-action photo-action" :disabled="!!photoBusy" aria-haspopup="dialog"
+                      @click="removePhoto(person)">Remove photo<span class="visually-hidden"> of {{ person.name }}</span></button>
+                  </template>
+                  <template v-else>—</template>
                 </td>
               </tr>
             </AdminMotion>
@@ -677,6 +743,18 @@ async function exportCsv(kind: MwmExportKind) {
         </form>
       </div>
     </dialog>
+    <dialog ref="photoDialog" class="photo-dialog" aria-labelledby="photo-dialog-title" @close="closePhoto">
+      <div v-if="photo" class="photo-dialog-body">
+        <h2 id="photo-dialog-title">{{ photo.name }} · passport photo</h2>
+        <img :src="photo.url" :alt="`Passport photo of ${photo.name}`" width="600" height="771" />
+        <p class="admin-count">Private to the participant and organizers. The link expires in 10 minutes.</p>
+        <div class="photo-dialog-actions">
+          <button type="button" class="key key-red request-key" :disabled="!!photoBusy" :aria-busy="photoBusy === photo.id"
+            aria-haspopup="dialog" @click="removePhoto(photo)">Remove photo</button>
+          <button type="button" class="key request-key" @click="photoDialog?.close()">Close</button>
+        </div>
+      </div>
+    </dialog>
     <AdminConfirm ref="confirmation" />
   </div>
 </template>
@@ -718,8 +796,21 @@ async function exportCsv(kind: MwmExportKind) {
 .queue-table th[scope="row"] { width: 30%; min-width: 10rem; }
 .queue-table td:nth-child(2) { width: 8rem; }
 .build-title { display: block; margin-bottom: 0.25rem; }
-.participant-table { --admin-table-min: 64rem; }
+.participant-table { --admin-table-min: 70rem; }
 .participant-table .admin-chip { margin-block: 0.125rem; }
+.photo-action { display: block; min-height: 2.75rem; }
+.photo-dialog {
+  width: min(100% - 2rem, 26rem);
+  padding: 0;
+  border: 0.125rem solid var(--pn-ink);
+  background: var(--pn-enamel);
+  color: var(--pn-ink);
+}
+.photo-dialog::backdrop { background: color-mix(in srgb, var(--pn-ink) 65%, transparent); }
+.photo-dialog-body { display: grid; gap: 0.75rem; padding: 1rem; }
+.photo-dialog h2 { font: 650 1.125rem / 1.3 var(--font-readout); overflow-wrap: anywhere; }
+.photo-dialog img { display: block; width: 100%; height: auto; aspect-ratio: 35 / 45; object-fit: cover; background: var(--color-white); }
+.photo-dialog-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .text-action {
   border: 0; padding-inline: 0; background: transparent; text-align: start;
   font: inherit; text-decoration: underline; cursor: pointer;

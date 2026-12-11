@@ -36,9 +36,10 @@ const links = {
 
 <style scoped>
 .steps {
+  --how-gap: clamp(0.75rem, 2vw, 1.5rem);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(0.75rem, 2vw, 1.5rem);
+  gap: var(--how-gap);
   margin: clamp(1.25rem, 3vw, 2.5rem) 0 0;
   padding: 0;
   list-style: none;
@@ -55,10 +56,34 @@ const links = {
   padding: clamp(1rem, 2vw, 1.5rem);
   border: 0.125rem solid var(--field-blue);
   background: var(--color-white);
-  box-shadow: 0.25rem 0.25rem 0 var(--field-blue);
   color: inherit;
   text-decoration: none;
 }
+
+/* The card's blue offset is a plate under it (not a box-shadow), so lifting and pressing the
+   card is a transform over a plate that stays put. */
+.steps > li { position: relative; }
+.steps > li::before {
+  position: absolute;
+  inset: 0;
+  translate: 0.25rem 0.25rem;
+  background: var(--field-blue);
+  content: '';
+}
+
+/* The route from one step to the next: a dashed blue rule across the gap. */
+.steps > li:not(:last-child)::after {
+  position: absolute;
+  top: 2.1rem;
+  left: calc(100% + 0.25rem);
+  width: calc(var(--how-gap) - 0.25rem);
+  height: 0.125rem;
+  background: repeating-linear-gradient(90deg, var(--field-blue) 0 0.3rem, transparent 0.3rem 0.5rem);
+  transform-origin: 0 50%;
+  content: '';
+}
+
+.step:focus-visible { outline: 0.1875rem solid var(--focus-ring); outline-offset: 0.375rem; }
 
 .step-n {
   margin-bottom: 1rem;
@@ -107,11 +132,54 @@ const links = {
   .steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .steps > li:nth-child(even)::after { display: none; }
 }
 
 @media (max-width: 33.75rem) {
   .steps {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .steps > li:not(:last-child)::after {
+    display: block;
+    top: calc(100% + 0.25rem);
+    left: 2rem;
+    width: 0.125rem;
+    height: calc(var(--how-gap) - 0.25rem);
+    background: repeating-linear-gradient(180deg, var(--field-blue) 0 0.3rem, transparent 0.3rem 0.5rem);
+    transform-origin: 50% 0;
+  }
+}
+</style>
+
+<style>
+/*
+ * Motion (root state + reduced motion). The step's route rule draws in after its card rises
+ * (useReveal on the landing), and a card lifts off its plate on hover/focus, presses flat into it
+ * when clicked; the arrow nudges toward where the link goes.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='running'] .mwm-landing #how .steps > li[data-reveal-state='pending']::after { transform: scale(0); }
+  html[data-motion='running'] .mwm-landing #how .steps > li[data-reveal-state='entered']::after {
+    animation: how-route 380ms var(--ease-out) calc(var(--mwm-reveal-delay, 0ms) + 260ms) backwards;
+  }
+
+  html[data-motion='running'] #how .step,
+  html[data-motion='running'] #how .step-arrow { transition: translate 160ms var(--ease-out); }
+  html[data-motion='running'] #how .step:focus-visible { translate: -0.1875rem -0.1875rem; }
+  html[data-motion='running'] #how .step:focus-visible .step-arrow { translate: 0.15rem -0.15rem; }
+  html[data-motion='running'] #how .step:active { translate: 0.25rem 0.25rem; transition-duration: 60ms; }
+
+  @media (hover: hover) {
+    html[data-motion='running'] #how .step:hover { translate: -0.1875rem -0.1875rem; }
+    html[data-motion='running'] #how .step:hover .step-arrow { translate: 0.15rem -0.15rem; }
+    html[data-motion='running'] #how .step:hover:active { translate: 0.25rem 0.25rem; }
+  }
+}
+
+@keyframes how-route {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
 }
 </style>

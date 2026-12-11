@@ -9,6 +9,7 @@ const missing = computed(() => code.value === 404)
 const codeLabel = computed(() => String(code.value).padStart(3, '0'))
 
 useSeoMeta({
+  robots: 'noindex',
   title: () => (missing.value ? '404 — Page not found | Maker Faire Kochi' : `${code.value} — Maker Faire Kochi`),
   description: () =>
     missing.value

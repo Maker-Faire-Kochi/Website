@@ -16,7 +16,7 @@ const args = process.argv.slice(2)
 const baseAt = args.indexOf('--base')
 const base = baseAt === -1 ? 'http://localhost:3000' : args[baseAt + 1]
 const SIZES = [[320, 640], [375, 667], [390, 844], [414, 896], [768, 1024], [900, 700], [1024, 768], [1280, 800], [1366, 768], [1440, 900], [1920, 1080], [2560, 1080], [3840, 2160]]
-const PAGES = ['/', '/interestform', '/volunteer', '/media-pack', '/makewithmakey', '/makewithmakey/register', '/makewithmakey/submit', '/makewithmakey/map', '/makewithmakey/host', '/makewithmakey/challenges/0', '/makewithmakey/guide', '/admin/login', '/some-missing-page']
+const PAGES = ['/', '/interestform', '/volunteer', '/media-pack', '/makewithmakey', '/makewithmakey/register', '/makewithmakey/submit', '/makewithmakey/events', '/makewithmakey/events/map', '/makewithmakey/events/request', '/makewithmakey/host', '/makewithmakey/challenges/0', '/makewithmakey/guide', '/admin/login', '/some-missing-page']
 const BOXES = '.chapter-panel, .stall-board, .hero-copy, .chapter-dock, .hero-under, .footer-container, .wrap'
 
 const CHROME = chromePath()
@@ -40,7 +40,7 @@ for (const path of PAGES) for (const [w, h] of SIZES) {
     if (location.pathname === '/admin/login') {
       const brand = document.querySelector('.sheet-brand')?.getBoundingClientRect()
       const nav = document.querySelector('.sheet-nav')
-      if (!brand || !nav || nav.children.length !== 5) out.push('admin header is missing navigation')
+      if (!brand || !nav || nav.children.length !== 6) out.push('admin header is missing navigation')
       else if (vw <= 600 && nav.getBoundingClientRect().top < brand.bottom) out.push('admin navigation overlaps the logo')
     }
     const walker = document.createTreeWalker(document.querySelector('#main, #form-main') ?? document.body, NodeFilter.SHOW_TEXT)

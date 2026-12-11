@@ -8,7 +8,8 @@
  */
 defineProps<{
   sheet: string
-  links: { href: string, label: string }[]
+  /** `wide`: shown only over 900px (a secondary link that would crowd the logo on a tablet). */
+  links: { href: string, label: string, wide?: boolean }[]
   wrapNav?: boolean
   actionLabel?: string
 }>()
@@ -54,7 +55,7 @@ watch(accountHeader, (header, _, onCleanup) => {
         :key="l.href + l.label"
         :to="l.href"
         class="sheet-link"
-        :class="{ 'is-home': l.href === '/' }"
+        :class="{ 'is-home': l.href === '/', 'is-wide': l.wide }"
       >{{ l.label }}</NuxtLink>
       <button v-if="actionLabel" type="button" class="sheet-link sheet-action" @click="$emit('action')">
         {{ actionLabel }}
@@ -214,6 +215,10 @@ watch(accountHeader, (header, _, onCleanup) => {
   .wrap-nav .sheet-brand { justify-self: start; }
   .wrap-nav .sheet-nav { justify-self: stretch; flex-wrap: wrap; }
   .wrap-nav .sheet-link { min-height: 2.25rem; }
+}
+
+@media (max-width: 900px) {
+  .sheet-link.is-wide { display: none; }
 }
 
 /* A phone has no room for the logo and three links: the logo is already the
