@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { EVENT } from '~/composables/useCountdown'
-import { SPRINT_DATES, WEEKS } from '~~/shared/mwm/schedule'
+import { mwmKeepOut, type ScreenRect } from '~/three/core/signal'
+import { SPRINT_DATES, TOP_PRIZE, WEEKS } from '~~/shared/mwm/schedule'
 import { BUILDATHON } from '~~/shared/mwm/types'
 import { challengeCountWord, CHALLENGES, phaseLine } from '../composables/phase'
 import { useSprintClock } from '../composables/useSprintClock'
@@ -39,69 +40,140 @@ function setPlayable(value: boolean) {
   playable.value = value
   preparing.value = false
 }
+
+/**
+ * Laptops and up (IMMERSIVE): Makey's workshop fills the hero edge to edge behind the copy. The
+ * scene frames its subject for the focus box right of the copy column (FOCUS, fit() in stage.ts)
+ * and starts the booth wall at the box's left edge, so the copy always sits on plain yellow; the
+ * copy column is sized to end left of the box. The copy is also published as keep-out rects
+ * (mwmKeepOut, fractions of the slot): hero.ts turns them into walls on the floor, so Makey and
+ * the parts never pass under the words even if the column grows into the box. Below that (phones,
+ * tablets, short screens) the scene stacks under the copy, sized to the screen, with no box and
+ * nothing to keep out.
+ */
+const IMMERSIVE = '(min-width: 56.25rem) and (min-height: 35rem)'
+const FOCUS = '0.44 1 0 1'
+const immersive = ref(false)
+const stage = ref<HTMLElement | null>(null)
+let mq: MediaQueryList | null = null
+let ro: ResizeObserver | null = null
+let measureRaf = 0
+
+const near = (a: ScreenRect[], b: ScreenRect[]) => a.length === b.length && a.every((r, i) => {
+  const o = b[i]!
+  return Math.abs(r.x0 - o.x0) < 0.002 && Math.abs(r.x1 - o.x1) < 0.002 && Math.abs(r.y0 - o.y0) < 0.002 && Math.abs(r.y1 - o.y1) < 0.002
+})
+
+function measure() {
+  measureRaf = 0
+  immersive.value = Boolean(mq?.matches)
+  const s = stage.value?.getBoundingClientRect()
+  const rects: ScreenRect[] = []
+  if (s && s.width > 0 && s.height > 0 && immersive.value) {
+    for (const el of stage.value!.querySelectorAll<HTMLElement>('[data-mwm-keep-out]')) {
+      const r = el.getBoundingClientRect()
+      if (r.width < 1 || r.height < 1) continue
+      rects.push({ x0: (r.left - s.left) / s.width, x1: (r.right - s.left) / s.width, y0: (r.top - s.top) / s.height, y1: (r.bottom - s.top) / s.height })
+    }
+  }
+  if (import.meta.dev) (window as any).__mwmKeepOut = mwmKeepOut
+  if (near(rects, mwmKeepOut.rects)) return
+  mwmKeepOut.rects = rects
+  mwmKeepOut.version++
+}
+
+function scheduleMeasure() {
+  if (!measureRaf) measureRaf = requestAnimationFrame(measure)
+}
+
+onMounted(() => {
+  mq = window.matchMedia(IMMERSIVE)
+  measure()
+  mq.addEventListener('change', scheduleMeasure)
+  window.addEventListener('resize', scheduleMeasure, { passive: true })
+  document.fonts?.addEventListener('loadingdone', scheduleMeasure)
+  document.fonts?.ready.then(scheduleMeasure)
+  ro = new ResizeObserver(scheduleMeasure)
+  for (const el of stage.value?.querySelectorAll('[data-mwm-keep-out]') ?? []) ro.observe(el)
+  if (stage.value) ro.observe(stage.value)
+})
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(measureRaf)
+  mq?.removeEventListener('change', scheduleMeasure)
+  window.removeEventListener('resize', scheduleMeasure)
+  document.fonts?.removeEventListener('loadingdone', scheduleMeasure)
+  ro?.disconnect()
+  mwmKeepOut.rects = []
+  mwmKeepOut.version++
+})
 </script>
 
 <template>
   <section id="top" class="field field-yellow hero" aria-labelledby="mwm-title">
-    <div class="wrap hero-grid">
-      <div class="hero-in">
-        <p class="label hero-dates">{{ SPRINT_DATES }}</p>
-        <h1 id="mwm-title" class="display hero-title"><span>Make with</span> <span>Makey</span></h1>
-        <p class="lede hero-pitch">
-          A free four-week online build sprint with one real-world problem a week. Build it, document it in the open,
-          and the best builds are shown at Maker Faire Kochi,
-          <span class="nowrap"><time :datetime="EVENT.rangeStart.iso">{{ EVENT.rangeStart.label }}</time>–<time :datetime="EVENT.rangeEnd.iso">{{ EVENT.rangeEnd.label }}</time></span>.
-        </p>
-        <div class="hero-keys">
-          <NuxtLink to="/makewithmakey/register" class="key key-red hero-key">Register <span aria-hidden="true">↗</span></NuxtLink>
-          <NuxtLink to="/makewithmakey/submit" class="key hero-key">Submit a build <span aria-hidden="true">↗</span></NuxtLink>
+    <div ref="stage" class="hero-stage">
+      <div class="wrap hero-grid">
+        <div class="hero-in" data-mwm-keep-out data-scene-ignore>
+          <p class="label hero-dates">{{ SPRINT_DATES }}</p>
+          <h1 id="mwm-title" class="display hero-title"><span>Make with</span> <span>Makey</span></h1>
+          <p class="lede hero-pitch">
+            A free four-week online build sprint with one real-world problem a week. Build it, document it in the open,
+            and <a href="#swag" class="hero-mark">earn real swag for every accepted build: a sticker, a button badge, a PCB badge and a T&#8209;shirt</a>.
+            <a href="#swag" class="hero-mark hero-mark-top">Top projects win a {{ TOP_PRIZE.reward }}.</a>
+            The best builds are shown at Maker Faire Kochi,
+            <span class="nowrap"><time :datetime="EVENT.rangeStart.iso">{{ EVENT.rangeStart.label }}</time>–<time :datetime="EVENT.rangeEnd.iso">{{ EVENT.rangeEnd.label }}</time></span>.
+          </p>
+          <div class="hero-keys">
+            <NuxtLink to="/makewithmakey/register" class="key key-red hero-key">Register <span aria-hidden="true">↗</span></NuxtLink>
+            <NuxtLink to="/makewithmakey/submit" class="key hero-key">Submit a build <span aria-hidden="true">↗</span></NuxtLink>
+            <NuxtLink to="/makewithmakey/events" class="key hero-key">Find an event <span aria-hidden="true">↗</span></NuxtLink>
+          </div>
+          <p class="hero-host">No event in your district? <NuxtLink to="/makewithmakey/events/request">Host one</NuxtLink></p>
         </div>
       </div>
 
-      <div class="hero-workbench">
-        <div class="workbench-head">
-          <p class="label">Makey’s workbench</p>
-        </div>
-        <!-- sizes: the workbench's own width (full below 37rem, capped at 37rem when stacked,
-             about half the screen beside the copy (50vw: a raised text setting widens it past 46%), 40.5rem at the 82.5rem wrap, a rem per 1/120 from 1920px;
-             rem follows the visitor's default font size). -->
-        <ThreeSceneSlot
-          ref="slot"
-          scene="mwm-hero"
-          poster="/img/scenes/mwm-hero"
-          poster-version="workbench"
-          phone-media="(max-width: 46rem)"
-          sizes="(max-width: 37rem) 100vw, (max-width: 52rem) 37rem, (max-width: 88rem) 50vw, (max-width: 1919px) 40.5rem, max(34vw, 40.5rem)"
-          class="hero-art"
-          aria-hidden="true"
-          priority
-          @playable="setPlayable"
-          @unavailable="unavailable = true"
-        />
-        <div class="hero-controls">
-          <span class="workbench-state" :data-playable="playable">{{ workbenchMode }}</span>
-          <template v-if="mounted && view !== 'reduced'">
-            <button
-              v-if="!unavailable || playable"
-              type="button"
-              class="key"
-              :disabled="!playable || view !== 'running'"
-              @click="status = slot?.action('greet') ?? ''"
-            >Greet Makey</button>
-            <button type="button" class="key" :aria-pressed="view === 'paused'" @click="toggle">
-              {{ view === 'paused' ? 'Resume' : 'Pause' }} motion
-            </button>
-          </template>
-          <span class="visually-hidden" aria-live="polite">{{ status }}</span>
-        </div>
-      </div>
+      <!-- Laptops and up: the workshop fills the hero edge to edge, framed for the focus box right
+           of the copy. Below that it stacks under the copy, full width and sized to the screen.
+           The 768 poster is the phone drawing, so no sizes hint: the wide posters assume 100vw. -->
+      <ThreeSceneSlot
+        ref="slot"
+        scene="mwm-hero"
+        poster="/img/scenes/mwm-hero"
+        poster-version="workshop"
+        phone-media="(max-width: 46rem)"
+        poster-position="72% 50%"
+        :data-focus="immersive ? FOCUS : undefined"
+        input-host=".hero-stage"
+        class="hero-art"
+        aria-hidden="true"
+        priority
+        @playable="setPlayable"
+        @unavailable="unavailable = true"
+      />
+    </div>
+
+    <div class="wrap hero-controls">
+      <span class="workbench-state" :data-playable="playable">Makey’s workshop · {{ workbenchMode }}</span>
+      <template v-if="mounted && view !== 'reduced'">
+        <button
+          v-if="!unavailable || playable"
+          type="button"
+          class="key"
+          :disabled="!playable || view !== 'running'"
+          @click="status = slot?.action('greet') ?? ''"
+        >Greet Makey</button>
+        <button type="button" class="key" :aria-pressed="view === 'paused'" @click="toggle">
+          {{ view === 'paused' ? 'Resume' : 'Pause' }} motion
+        </button>
+      </template>
+      <span class="visually-hidden" aria-live="polite">{{ status }}</span>
     </div>
 
     <div class="wrap hero-footer">
       <ul class="facts" role="list">
         <li>{{ CHALLENGES.length }} challenges + a warm-up</li>
         <li>Build days in {{ cities }}</li>
-        <li>Free</li>
+        <li>Free · real swag</li>
       </ul>
 
       <div class="phase" role="group" aria-label="Where the sprint is now">
@@ -116,21 +188,55 @@ function setPlayable(value: boolean) {
 </template>
 
 <style scoped>
+/* Stacked (phones, tablets, short screens): the copy, then the workshop full width under it. */
 .hero {
   padding: clamp(2rem, 5vw, 4.5rem) 0 clamp(1.75rem, 4vw, 3.5rem);
-  background-image: radial-gradient(circle at 1px 1px, rgb(43 25 217 / 13%) 1px, transparent 1.1px);
-  background-size: 1.5rem 1.5rem;
-}
-
-.hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  gap: clamp(1.5rem, 4vw, 4rem);
-  align-items: center;
 }
 
 .hero-in {
   container-type: inline-size;
+  max-width: 36rem;
+}
+
+/* Sized to the screen: square on a phone, wider on a tablet, a band on a landscape phone. */
+.hero-art {
+  height: min(100vw, 72svh, 40rem);
+  margin-top: clamp(1.25rem, 4vw, 2rem);
+}
+
+/* Laptops and up: the workshop fills the hero edge to edge; the copy holds the left and ends
+   before the scene's focus box (FOCUS, 0.44 of the width). No ground of its own: the scene
+   paints plain field yellow under it and starts the booth wall right of it. */
+@media (min-width: 56.25rem) and (min-height: 35rem) {
+  .hero { padding-top: 0; }
+
+  .hero-stage {
+    display: flex;
+    align-items: center;
+    min-height: max(32rem, calc(100svh - var(--sheet-bar-h, 4rem) - 9.5rem));
+    padding-block: clamp(1.5rem, 4svh, 3rem);
+  }
+
+  .hero-grid {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .hero-in {
+    width: min(100%, 38rem, calc(44vw - (100vw - 100%) / 2 - 2.5rem));
+    max-width: none;
+    pointer-events: auto;
+  }
+
+  /* Two classes: SceneSlot's own .scene-slot { position: relative } must never win on load order. */
+  .hero-stage > .hero-art {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    height: auto;
+    margin: 0;
+  }
 }
 
 .hero-dates {
@@ -158,18 +264,42 @@ function setPlayable(value: boolean) {
 }
 
 .nowrap { white-space: nowrap; }
+/* The rewards, highlighted in the pitch itself: a white highlighter band under blue words. */
+.hero-mark {
+  padding: 0.05em 0.15em;
+  margin-inline: -0.05em;
+  color: var(--field-blue);
+  font-weight: 750;
+  text-decoration: underline;
+  text-decoration-thickness: 0.1rem;
+  text-underline-offset: 0.2em;
+  background: linear-gradient(var(--color-white), var(--color-white)) no-repeat 0 0 / 100% 100%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Red on white (and on yellow mid-sweep) both pass: 5.6:1 and 4.9:1. */
+.hero-mark-top { color: var(--color-red-cta); }
+
+.hero-host {
+  margin: 0.6rem 0 0;
+  font-size: 0.875rem;
+  color: var(--pn-ink);
+}
+
+.hero-host a { color: var(--field-blue); font-weight: 700; text-underline-offset: 0.18em; }
 
 .hero-keys {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
-  margin-top: 1.5rem;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
 }
 
 .hero-key {
   min-height: 3.25rem;
-  gap: 0.75rem;
-  padding-inline: clamp(0.8rem, 2vw, 1.4rem);
+  gap: 0.5rem;
+  padding-inline: clamp(0.8rem, 1.4vw, 1.1rem);
   font-size: 0.9rem;
 }
 
@@ -178,33 +308,21 @@ function setPlayable(value: boolean) {
   color: var(--field-blue);
 }
 
-.hero-workbench {
-  border: 0.125rem solid var(--field-blue);
-  color: var(--field-blue);
-  box-shadow: 0.4rem 0.4rem 0 var(--field-blue);
-}
-
-.workbench-head, .hero-controls {
+/* Under the scene, on its side: what the drawing is, Greet and Pause. */
+.hero-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem 0.8rem;
-  padding-inline: clamp(0.625rem, 2vw, 1rem);
-  background: var(--color-white);
-}
-
-.workbench-head {
-  justify-content: space-between;
-  min-height: 2.75rem;
-  padding-block: 0.45rem;
-  border-bottom: 1px solid currentColor;
+  justify-content: flex-end;
+  gap: 0.25rem 0.8rem;
+  min-height: 3rem;
+  color: var(--field-blue);
 }
 
 .workbench-state {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  margin-inline-end: auto;
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -215,15 +333,6 @@ function setPlayable(value: boolean) {
   border-radius: 50%;
   background: currentColor;
   content: '';
-}
-
-.hero-art { aspect-ratio: 5 / 4; }
-
-.hero-controls {
-  justify-content: flex-end;
-  min-height: 3.5rem;
-  padding-block: 0.25rem;
-  border-top: 1px solid currentColor;
 }
 
 .hero-controls .key {
@@ -237,7 +346,7 @@ function setPlayable(value: boolean) {
 
 .hero-controls .key:disabled { color: var(--pn-label); }
 
-.hero-footer { margin-top: clamp(1.5rem, 4vw, 3rem); }
+.hero-footer { margin-top: 0.5rem; }
 
 .facts {
   display: grid;
@@ -305,17 +414,26 @@ function setPlayable(value: boolean) {
 
 :deep(.count-label) { flex-basis: 100%; }
 
-@media (max-width: 52rem) {
-  .hero-grid { grid-template-columns: minmax(0, 1fr); }
-  .hero-in { max-width: 36rem; }
-  .hero-workbench { width: min(100%, 37rem); }
-}
-
 @media (max-width: 36rem) {
   .phase { grid-template-columns: minmax(0, 1fr); }
   :deep(.phase-count) { padding-top: 0.65rem; border-top: 1px solid var(--color-muted-on-dark); }
   .facts { font-size: 0.875rem; }
   .hero-controls { gap: 0.25rem; }
   .hero-controls .key { padding-inline: 0.3rem; }
+}
+</style>
+
+<style>
+/* The highlighter sweeps across the rewards once, left to right (unscoped: the motion gate is on html). */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='running'] .hero-pitch .hero-mark {
+    animation: hero-mark-sweep 700ms cubic-bezier(0.3, 0.7, 0.2, 1) 600ms both;
+  }
+  html[data-motion='running'] .hero-pitch .hero-mark-top { animation-delay: 1200ms; }
+}
+
+@keyframes hero-mark-sweep {
+  from { background-size: 0% 100%; }
+  to { background-size: 100% 100%; }
 }
 </style>

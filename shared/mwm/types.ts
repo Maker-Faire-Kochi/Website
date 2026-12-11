@@ -158,6 +158,9 @@ export interface ParticipantRow extends ParticipantDetails<D1Flag> {
   email: string
   handle: string
   passport_number: string
+  /** Private R2 key (migration 0010). Never in /me, public DTOs or CSV exports. */
+  photo_key: string | null
+  photo_updated_at: string | null
   created_at: string
   updated_at: string
 }
@@ -239,11 +242,11 @@ export interface PassportStamp {
   on_time: boolean
 }
 
-export type OwnParticipant = Omit<ParticipantRow, 'clerk_user_id'>
+export type OwnParticipant = Omit<ParticipantRow, 'clerk_user_id' | 'photo_key'>
 
 export interface MwmAdminData {
   asOf: string
-  participants: (OwnParticipant & { disqualified: number })[]
+  participants: (Omit<OwnParticipant, 'photo_updated_at'> & { disqualified: number, has_photo: number })[]
   entries: (EntryRow & {
     roster: Pick<EntryMemberRow, 'participant_id' | 'role' | 'state'>[]
     review_due_at: string | null

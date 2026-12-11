@@ -214,6 +214,9 @@ const { onLogoClick } = useEasterEggs((egg) => {
       </div>
 
       <div ref="under" class="hero-under" data-scene-ignore>
+        <!-- Secondary to the red key: the sprint before the Faire. Inside the key
+             box, so its keep-out rect already covers it. -->
+        <a href="/makewithmakey" class="hero-sprint">Make with Makey: build now, earn swag <span aria-hidden="true">→</span></a>
         <ul class="hero-key" aria-label="Key to the drawing">
           <li v-for="p in parts" :key="p.label">
             <span v-if="p.n" class="key-n">{{ p.n }}</span>
@@ -345,6 +348,33 @@ const { onLogoClick } = useEasterEggs((egg) => {
   gap: 0.6rem;
   max-width: 54%;
   padding: 0.75rem 0.9rem;
+}
+
+.hero-sprint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.85rem;
+  border: 2px solid var(--field-blue);
+  background: var(--field-yellow);
+  color: var(--field-blue);
+  font-family: var(--font-readout);
+  font-weight: 700;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.hero-sprint:hover {
+  box-shadow: inset 0 -3px 0 var(--field-blue);
+}
+
+.hero-sprint:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 
 .hero-key {

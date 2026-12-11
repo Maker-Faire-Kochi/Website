@@ -71,3 +71,33 @@ export async function r2ObjectExists(
     return options ? null : false
   }
 }
+
+/** Best-effort DELETE (R2 answers 204 for a missing key too). Returns false on any failure. */
+export async function r2Delete(key: string): Promise<boolean> {
+  const { aws, url } = client()
+  try {
+    const res = await aws.fetch(url(key), { method: 'DELETE' })
+    if (!res.ok) console.error('[r2] DELETE', res.status)
+    return res.ok
+  } catch (err) {
+    console.error('[r2] DELETE failed', err)
+    return false
+  }
+}
+
+/** GET an object for the Worker to stream back (owner-only photo route). null when missing or on any failure. */
+export async function r2GetObject(key: string): Promise<{ body: ReadableStream<Uint8Array>, contentType: string, size: string | null } | null> {
+  const { aws, url } = client()
+  try {
+    const res = await aws.fetch(url(key), { method: 'GET' })
+    if (!res.ok || !res.body) {
+      if (res.status !== 404) console.error('[r2] GET', res.status)
+      await res.body?.cancel()
+      return null
+    }
+    return { body: res.body, contentType: res.headers.get('content-type') || '', size: res.headers.get('content-length') }
+  } catch (err) {
+    console.error('[r2] GET failed', err)
+    return null
+  }
+}

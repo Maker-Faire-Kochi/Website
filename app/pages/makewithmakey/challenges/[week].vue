@@ -36,10 +36,14 @@ const brief = computed(() => data.value && 'summary' in data.value ? data.value 
 const week = computed(() => WEEKS.find(({ id }) => id === data.value?.id))
 const dropTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
-useSeoMeta({
-  title: () => `${data.value?.label ?? 'Challenge brief'} · Make with Makey`,
-  description: () => brief.value?.summary,
-})
+useSiteSeo(
+  () => `${data.value?.label ?? 'Challenge brief'} · Make with Makey`,
+  () => brief.value?.summary ?? (week.value
+    ? `${week.value.title} is Week ${week.value.id} of Make with Makey, the free Maker Faire Kochi build sprint. The brief drops ${week.value.opensLabel}.`
+    : undefined),
+  () => week.value ? `/makewithmakey/challenges/${week.value.id}` : undefined,
+)
+useBreadcrumbs(() => [{ name: 'Make with Makey', path: '/makewithmakey' }, { name: week.value ? `Week ${week.value.id}: ${week.value.title}` : 'Challenge', path: `/makewithmakey/challenges/${week.value?.id ?? param}` }])
 </script>
 
 <template>

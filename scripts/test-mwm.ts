@@ -3,6 +3,7 @@ import { generateHandle, generatePassportNumber, githubRepository, HANDLE_RE, va
 import { registrationGoogleBody, submissionGoogleBody } from '../shared/mwm/googleForm'
 import { isEntryPublic, isParticipantCounted, ownPassport, publicEntry, publicPassport } from '../shared/mwm/publish'
 import { rewardsFor } from '../shared/mwm/rewards'
+import { isOwnPhotoKey, PASSPORT_PHOTO, photoKeyPrefix, validatePhotoUpload } from '../shared/mwm/photo'
 import type { EntryInput, EntryRow, HardwareCheck, ParticipantInput, ParticipantRow } from '../shared/mwm/types'
 import { mwmChallenge } from '../server/utils/mwmChallenge'
 import { testMwmRuntime } from './test-mwm-runtime'
@@ -189,6 +190,7 @@ const maker: ParticipantRow & { disqualified: boolean } = {
   handle: 'ada-1', passport_number: 'MWM-27-AAAAA', under18: 0, guardian_consent: 0, public_listing_consent: 1,
   map_count_consent: 0, feature_consent: 0, github_username: 'ada', buildathon: 'kochi', disqualified: false, created_at: '', updated_at: '',
   designation: 'student', designation_other: null, organisation: 'Maker College', phone: '+91 1234567890',
+  photo_key: 'mwm/photos/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002.webp', photo_updated_at: '',
 }
 const accepted: EntryRow = {
   id: 'air', lead_id: maker.id, week: 2, status: 'accepted', on_time: 1, team_name: build.team_name, project_title: build.project_title,
@@ -245,26 +247,47 @@ assert(publicPassport({ ...maker, id: 'unrelated' }, passportEntries)?.stamps.le
 // Only accepted challenge builds earn weekly stickers, regardless of the legacy timing flag.
 assert(rewardsFor([]).rewards.length === 0, 'registering alone earns no physical reward')
 const warmup = rewardsFor([{ week: 0, status: 'rejected' }])
-assert(warmup.helloMaker && warmup.rewards.includes(REWARDS[0]) && warmup.acceptedBuilds === 0, 'a submitted warm-up earns the Getting started sticker')
+assert(warmup.helloMaker && warmup.rewards.length === 0 && warmup.acceptedBuilds === 0, 'the warm-up stamps the passport but earns no swag')
 const legacyAccepted = { week: 3, status: 'accepted', on_time: 0 } as const
 const partial = rewardsFor([accepted, { week: 1, status: 'pending_review' }, legacyAccepted])
-assert(partial.acceptedBuilds === 2 && partial.stickerWeeks.join(',') === '2,3' && partial.rewards.includes(REWARDS[2]) && !partial.finisher,
+assert(partial.acceptedBuilds === 2 && partial.stickerWeeks.join(',') === '2,3' && partial.rewards.includes(REWARDS[1]) && !partial.rewards.includes(REWARDS[2]) && !partial.finisher,
   'all accepted challenge builds earn stickers, including older builds outside the previous weekly window')
 const finished = WEEKS.map(({ id }) => ({ week: id, status: 'accepted' as const }))
 for (const { count, badges, stickerWeeks, disqualified } of [
-  { count: 0, badges: [0], stickerWeeks: '', disqualified: false },
+  { count: 0, badges: [], stickerWeeks: '', disqualified: false },
   { count: 1, badges: [0], stickerWeeks: '1', disqualified: false },
-  { count: 2, badges: [0, 2], stickerWeeks: '1,2', disqualified: false },
-  { count: 3, badges: [0, 2, 3], stickerWeeks: '1,2,3', disqualified: false },
-  { count: 4, badges: [0, 2, 3, 4], stickerWeeks: '1,2,3,4', disqualified: false },
+  { count: 2, badges: [0, 1], stickerWeeks: '1,2', disqualified: false },
+  { count: 3, badges: [0, 1, 2], stickerWeeks: '1,2,3', disqualified: false },
+  { count: 4, badges: [0, 1, 2, 3], stickerWeeks: '1,2,3,4', disqualified: false },
   { count: 4, badges: [], stickerWeeks: '', disqualified: true },
 ]) {
   const rewards = rewardsFor(finished.slice(0, count + 1), disqualified)
   assert(rewards.acceptedBuilds === (disqualified ? 0 : count) &&
     rewards.finisher === (count === 4 && !disqualified) && rewards.stickerWeeks.join(',') === stickerWeeks &&
-    rewards.rewards.filter(reward => !('week' in reward)).map(reward => REWARDS.indexOf(reward)).join(',') === badges.join(','),
+    rewards.rewards.map(reward => REWARDS.indexOf(reward)).join(',') === badges.join(','),
   `reward thresholds for ${count} accepted builds, disqualified=${disqualified}`)
 }
+
+// Passport photos are private: type/size caps, own-folder keys, and never in a public DTO.
+const photoOwner = '00000000-0000-4000-8000-000000000001'
+const photoKey = `${photoKeyPrefix(photoOwner)}00000000-0000-4000-8000-000000000002.webp`
+assert(validatePhotoUpload({ contentType: 'image/webp', size: 1 }).ok
+  && validatePhotoUpload({ contentType: 'image/jpeg', size: PASSPORT_PHOTO.maxBytes }).ok, 'WebP and JPEG photos up to 2 MB pass')
+assert(!validatePhotoUpload({ contentType: 'image/png', size: 10 }).ok && !validatePhotoUpload({ contentType: 'image/heic', size: 10 }).ok
+  && !validatePhotoUpload({ contentType: 'image/svg+xml', size: 10 }).ok, 'only re-encoded WebP/JPEG uploads are accepted')
+assert(!validatePhotoUpload({ contentType: 'image/webp', size: PASSPORT_PHOTO.maxBytes + 1 }).ok
+  && !validatePhotoUpload({ contentType: 'image/webp', size: 0 }).ok && !validatePhotoUpload({ contentType: 'image/webp', size: 1.5 }).ok
+  && !validatePhotoUpload(null).ok, 'oversized, empty, fractional and missing photo uploads are rejected')
+assert(validatePhotoUpload({ contentType: 'image/jpeg', size: 5 }).ok && (validatePhotoUpload({ contentType: 'image/jpeg', size: 5 }) as { data: { ext: string } }).data.ext === 'jpg',
+  'JPEG photos are stored as .jpg')
+assert(isOwnPhotoKey(photoKey, photoOwner), 'own photo key accepted')
+assert(!isOwnPhotoKey(photoKey, '00000000-0000-4000-8000-000000000003'), 'another participant\'s photo key rejected')
+assert(!isOwnPhotoKey(`${photoKeyPrefix(photoOwner)}../x.webp`, photoOwner)
+  && !isOwnPhotoKey(`${photoKeyPrefix(photoOwner)}00000000-0000-4000-8000-000000000002.png`, photoOwner)
+  && !isOwnPhotoKey(`proof/w1/${photoOwner}/00000000-0000-4000-8000-000000000002.webp`, photoOwner)
+  && !isOwnPhotoKey(42, photoOwner), 'traversal, wrong extension, wrong prefix and non-string keys rejected')
+assert(!JSON.stringify(publicPassport(maker, [])).includes('photo')
+  && !JSON.stringify(ownPassport(maker, [])).includes('photo'), 'passport DTOs never carry the photo')
 
 await testMwmRuntime(assert)
 

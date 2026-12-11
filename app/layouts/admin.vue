@@ -57,6 +57,7 @@ onBeforeUnmount(() => { checkVersion++ })
 const links = computed(() => [
   { href: '/admin', label: 'Interest' },
   { href: '/admin/makewithmakey', label: 'Make with Makey' },
+  { href: '/admin/events', label: 'Events' },
   { href: '/admin/organizers', label: 'Organizers' },
   { href: '/interestform', label: 'Form' },
   ...(!signedIn.value ? [{ href: '/admin/login', label: 'Login' }] : []),

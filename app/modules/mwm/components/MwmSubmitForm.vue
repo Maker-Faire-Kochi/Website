@@ -9,7 +9,7 @@ import { MAX_LEN } from '~~/shared/mwm/validate'
 import InterestField from '~/modules/interest/components/InterestField.vue'
 import InterestSection from '~/modules/interest/components/InterestSection.vue'
 import { useChallengeFeed, useMwmWindows } from '../composables/useChallengeFeed'
-import { REGISTER_LINK, useMwmAccount, type MwmEntry } from '../composables/useMwmAccount'
+import { PASSPORT_LINK, REGISTER_LINK, useMwmAccount, type MwmEntry } from '../composables/useMwmAccount'
 import { useMwmConfig } from '../composables/useMwmConfig'
 import { useMwmMood } from '../composables/useMwmMood'
 import { PROOF_ACCEPT, PROOF_MAX_MB, PROOF_TYPES_LABEL } from '../composables/useProofUpload'
@@ -36,6 +36,17 @@ function refreshOnFocus() {
 }
 onMounted(() => window.addEventListener('focus', refreshOnFocus))
 onUnmounted(() => window.removeEventListener('focus', refreshOnFocus))
+
+// On-site nudge for a missing passport photo, dismissible for this browser session.
+const PHOTO_NUDGE = 'mwm-photo-nudge-dismissed'
+const photoNudgeDismissed = ref(true)
+onMounted(() => {
+  try { photoNudgeDismissed.value = sessionStorage.getItem(PHOTO_NUDGE) === '1' } catch { photoNudgeDismissed.value = false }
+})
+function dismissPhotoNudge() {
+  photoNudgeDismissed.value = true
+  try { sessionStorage.setItem(PHOTO_NUDGE, '1') } catch { /* private mode: this page view only */ }
+}
 
 const statusLabel: Record<EntryStatus, string> = {
   pending_review: 'Pending review', accepted: 'Accepted', requires_action: 'Needs changes', rejected: 'Rejected',
@@ -272,6 +283,11 @@ function onFile(event: Event) {
         </section>
 
         <template v-else>
+          <aside v-if="!account.hasPhoto && !photoNudgeDismissed" class="submit-photo-nudge" aria-label="Passport photo">
+            <p>Your maker passport has no photo yet. <NuxtLink :to="`${PASSPORT_LINK}#photo`">Add a passport photo</NuxtLink>
+              (only you and the organizers see it).</p>
+            <button type="button" class="submit-photo-dismiss" @click="dismissPhotoNudge">Not now</button>
+          </aside>
           <div v-if="notice || step === 3" class="submit-receipt">
             <div id="submission-status" :key="notice || 'pending'" ref="noticePanel"
               class="field-blue submit-receipt-panel mwm-anchor" :class="{ 'is-entering': receiptEntering }" tabindex="-1">
@@ -724,6 +740,31 @@ function onFile(event: Event) {
 .submit-state p,
 .entry-heading p { max-width: 56ch; margin: 0; }
 .submit-state .key { margin-top: 0.25rem; }
+
+.submit-photo-nudge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  max-width: var(--field-w);
+  padding: 0.5rem 0.875rem;
+  border-inline-start: 0.1875rem solid var(--field-blue);
+  background: var(--color-white);
+}
+.submit-photo-nudge p { margin: 0; max-width: 56ch; }
+.submit-photo-nudge a { color: var(--field-blue); text-underline-offset: 0.18em; }
+.submit-photo-dismiss {
+  min-height: max(44px, 2.75rem);
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--pn-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.submit-photo-dismiss:focus-visible { outline: 0.125rem solid var(--focus-ring); outline-offset: 0.125rem; }
 
 .entry-heading {
   max-width: none;

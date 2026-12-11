@@ -1,6 +1,7 @@
 import { rewardsFor } from '../../../shared/mwm/rewards'
 import { ownPassport } from '../../../shared/mwm/publish'
 import type { MwmInvitation } from '../../../shared/mwm/types'
+import { presignGet, r2Configured } from '../../utils/r2'
 
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
@@ -18,10 +19,13 @@ export default defineEventHandler(async (event) => {
   ])
   const prefill = { enabled: true, signedIn: true, email: verifiedEmail(user), name: clerkUserName(user) }
   if (!participant) {
-    return { ...prefill, registered: false, participant: null, disqualified: false, rewards: null, passport: null, entries: [], invites: [] }
+    return {
+      ...prefill, registered: false, participant: null, disqualified: false, rewards: null, passport: null,
+      entries: [], invites: [], hasPhoto: false, photoUrl: null,
+    }
   }
 
-  const [isDisqualified, groups, { results: invites }] = await Promise.all([
+  const [isDisqualified, groups, { results: invites }, photoUrl] = await Promise.all([
     disqualified(db, participant.id), loadMwmEntries(db, { participantId: participant.id }),
     db.prepare(
       `SELECT e.id AS entryId, e.week, e.team_name, e.project_title, p.name AS leadName
@@ -30,6 +34,8 @@ export default defineEventHandler(async (event) => {
        WHERE m.participant_id = ? AND m.state = 'invited'
        ORDER BY e.submitted_at DESC, e.id`,
     ).bind(participant.id).all<MwmInvitation>(),
+    // Private, owner-only: a 10-minute signed GET. Never add the photo to a public DTO.
+    participant.photo_key && r2Configured() ? presignGet(participant.photo_key) : null,
   ])
   // Full details only for confirmed members; invitees get the summary above, former invitees nothing.
   const confirmed = groups.filter(({ members }) =>
@@ -48,5 +54,6 @@ export default defineEventHandler(async (event) => {
     ...prefill, registered: true, participant: ownParticipant(participant), disqualified: isDisqualified,
     passport: ownPassport({ ...participant, disqualified: isDisqualified }, confirmed),
     rewards: rewardsFor(entries, isDisqualified), entries, invites,
+    hasPhoto: !!participant.photo_key, photoUrl,
   }
 })

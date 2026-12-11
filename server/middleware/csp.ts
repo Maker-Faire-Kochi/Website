@@ -45,7 +45,7 @@ export default defineEventHandler(() => {
       ['font-src', "'self'", 'data:', 'https://fonts.gstatic.com'],
       [
         'img-src', "'self'", 'data:', 'blob:', 'https://img.clerk.com', ...clerk,
-        'https://*.clarity.ms', 'https://www.google-analytics.com',
+        'https://*.clarity.ms', 'https://www.google-analytics.com', ...r2,
       ],
       [
         'connect-src', "'self'", ...clerk, 'https://clerk-telemetry.com', 'https://*.clarity.ms',
