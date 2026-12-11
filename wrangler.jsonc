@@ -16,6 +16,11 @@
       "migrations_dir": "server/database/migrations"
     }
   ],
+  // Passport photos go through the Worker into this bucket (no presigned URL, CORS or S3 keys).
+  // Proof videos still use presigned S3 PUTs to the same bucket (NUXT_R2_* keys).
+  "r2_buckets": [
+    { "binding": "MWM_BUCKET", "bucket_name": "mwm-proof" }
+  ],
   "ratelimits": [
     { "name": "MWM_LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
     { "name": "MWM_PUBLIC_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }

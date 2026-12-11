@@ -33,14 +33,13 @@ const register = '/api/mwm/register'
 const profile = '/api/mwm/profile'
 const consent = '/api/mwm/consent'
 const uploadUrl = '/api/mwm/upload-url'
-const photoUrl = '/api/mwm/photo-url'
 const photo = '/api/mwm/photo'
 const create = '/api/mwm/entry'
 const entry = (id: string) => `${create}/${id}`
 const invite = (id: string) => `/api/mwm/invite/${id}`
 const passport = (handle: string): Route => [`/api/mwm/passport/${handle}`]
 const writes = [[register, {}], [create, {}], [entry('test'), {}], [invite('test'), {}],
-  [profile, {}], [consent, {}], [uploadUrl, {}], [photoUrl, {}], [photo, {}]] as const satisfies Route[]
+  [profile, {}], [consent, {}], [uploadUrl, {}], [photo, {}]] as const satisfies Route[]
 const admin = [
   ['/api/admin/mwm/data'], ['/api/admin/mwm/export?kind=entries'], ['/api/admin/mwm/video?id=test'],
   ['/api/admin/mwm/decide', {}], ['/api/admin/mwm/finding/test/supersede', {}],
@@ -752,39 +751,46 @@ async function main() {
       data.participant.id === pa?.id && /^MWM-27-[A-HJ-NP-Z2-9]{5}$/.test(data.participant.passport_number) &&
       data.participant.handle === pa.handle, 'unexpected registered /me response')
   })
-  await check('Passport photo stays private: /me only, never in the public passport', async () => {
+  await check('Passport photo: saved through the Worker, private to /me, never in the public passport', async () => {
     requireThat(pa, 'A must be registered')
-    let env: Record<string, string | undefined> = {}
-    try { env = parseEnv(readFileSync(new URL('../.env', import.meta.url), 'utf8')) } catch { /* no .env */ }
-    const r2Ready = ['NUXT_R2_ACCOUNT_ID', 'NUXT_R2_ACCESS_KEY_ID', 'NUXT_R2_SECRET_ACCESS_KEY', 'NUXT_R2_BUCKET']
-      .every((name) => process.env[name] || env[name])
-    const own = `mwm/photos/${pa.id}/${randomUUID()}.webp`
-    const unavailable = { status: 503, message: 'Photo upload is not available' }
-    await api([photoUrl, { contentType: 'image/png', size: 10 }], { session: a,
-      ...(r2Ready ? { status: 400, message: 'Upload a WebP or JPEG photo' } : unavailable) })
-    await api([photo, { key: `mwm/photos/${randomUUID()}/${randomUUID()}.webp` }], { session: a,
-      ...(r2Ready ? { status: 400, message: 'Invalid photo' } : unavailable) })
+    const upload = async (bytes: Uint8Array, type: string) => fetch(new URL(photo, base), {
+      method: 'POST', body: bytes, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(25_000),
+      headers: { 'Content-Type': type, Origin: base, Accept: 'application/json', Authorization: `Bearer ${await freshToken(a)}` },
+    })
+    const webp = new Uint8Array([...new TextEncoder().encode('RIFF'), 4, 0, 0, 0, ...new TextEncoder().encode('WEBPVP8 '), 0, 0])
+    const status = async (res: Response) => `${res.status} ${(await res.json().catch(() => ({})) as { statusMessage?: string }).statusMessage ?? ''}`.trim()
+
+    requireThat(await status(await upload(webp, 'image/png')) === '415 Upload a WebP or JPEG photo', 'a PNG upload must be refused')
+    requireThat(await status(await upload(new TextEncoder().encode('not an image'), 'image/webp'))
+      === '400 That file is not a WebP or JPEG photo', 'a fake WebP must be refused')
     const before = await api<Me>(me, { session: a })
     requireThat(before.data.hasPhoto === false && before.data.photoUrl === null, 'expected no photo yet')
     // Nitro's error handler sets its own Cache-Control on a 404; the 200 path sends private, no-store.
     const none = await api([photo], { session: a, status: 404, message: 'No passport photo' })
     requireThat(none.headers.get('x-content-type-options') === 'nosniff' &&
       none.headers.get('cross-origin-resource-policy') === 'same-origin', 'GET /api/mwm/photo must be nosniff and same-origin only')
-    d1(`UPDATE mwm_participants SET photo_key = ${quote(own)} WHERE id = ${quote(pa.id)}`)
+
+    const saved = await upload(webp, 'image/webp')
+    requireThat(saved.status === 200, `upload failed: ${await status(saved)}`)
     try {
       const after = await api<Me>(me, { session: a })
-      requireThat(after.data.hasPhoto === true && (r2Ready ? typeof after.data.photoUrl === 'string' : after.data.photoUrl === null),
-        '/me did not report the photo')
-      requireThat(!JSON.stringify(after.data.participant).includes('photo_key') && !JSON.stringify(after.data).includes(own),
-        '/me leaked the storage key')
-      // The owner-only bytes route: the fake key has no object, so 404 with R2 and 503 without it.
-      await api([`${photo}?participant=${encodeURIComponent(pa.id)}&key=${encodeURIComponent(own)}`], { session: a,
-        ...(r2Ready ? { status: 404, message: 'No passport photo' } : { status: 503, message: 'Photo storage is not configured' }) })
+      requireThat(after.data.hasPhoto === true && after.data.photoUrl?.startsWith('/api/mwm/photo?v=') === true,
+        '/me did not report the same-origin photo URL')
+      requireThat(!JSON.stringify(after.data).includes('mwm/photos/'), '/me leaked the storage key')
+      const own = await fetch(new URL(`${photo}?participant=x&key=x`, base), { headers: { Authorization: `Bearer ${await freshToken(a)}` } })
+      const bytes = new Uint8Array(await own.arrayBuffer())
+      requireThat(own.status === 200 && own.headers.get('content-type') === 'image/webp' &&
+        own.headers.get('cache-control')?.includes('no-store') && bytes.length === webp.length,
+        'GET /api/mwm/photo must return the caller\'s own photo, privately, ignoring the query')
       const pub = await api<Passport>(passport(pa.handle))
       requireThat(!/photo/i.test(JSON.stringify(pub.data)), 'public passport mentions a photo')
     } finally {
-      d1(`UPDATE mwm_participants SET photo_key = NULL WHERE id = ${quote(pa.id)}`)
+      const removed = await fetch(new URL(photo, base), {
+        method: 'DELETE', headers: { Origin: base, Authorization: `Bearer ${await freshToken(a)}` },
+      })
+      requireThat(removed.status === 200, 'DELETE /api/mwm/photo failed')
     }
+    requireThat((await api<Me>(me, { session: a })).data.hasPhoto === false, 'photo still reported after removal')
   })
   const minor = { ...registration('F'), under18: true, map_count_consent: true }
   await check('Under 18 without guardian consent returns 400', () =>

@@ -4,7 +4,6 @@ import { errorList } from './errors'
 import { useMwmAccount } from './useMwmAccount'
 
 type PhotoStatus = 'idle' | 'processing' | 'ready' | 'uploading' | 'saving' | 'removing' | 'done' | 'error'
-type PutIntent = { url: string, key: string, headers: Record<string, string> }
 
 export const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic'
 /** Anything bigger is not a phone photo; refuse it before decoding eats memory. */
@@ -119,17 +118,24 @@ export function usePassportPhoto() {
     }
   }
 
-  function put(intent: PutIntent, body: Blob, current: number) {
+  /** POST the cropped photo to the site itself (same origin: no CORS, no storage keys in the browser). */
+  function upload(body: Blob, current: number) {
     return new Promise<void>((resolve, reject) => {
       const request = new XMLHttpRequest()
       xhr = request
-      request.open('PUT', intent.url)
-      for (const [name, value] of Object.entries(intent.headers)) request.setRequestHeader(name, value)
+      request.open('POST', '/api/mwm/photo')
+      request.withCredentials = true
+      request.setRequestHeader('Content-Type', body.type)
       request.upload.onprogress = (event) => {
         if (current === version && event.lengthComputable) progress.value = Math.round(event.loaded * 100 / event.total)
       }
-      request.onload = () => request.status >= 200 && request.status < 300 ? resolve() : reject(new Error('put'))
-      request.onerror = () => reject(new Error('network'))
+      request.onload = () => {
+        if (request.status >= 200 && request.status < 300) return resolve()
+        let reason = ''
+        try { reason = JSON.parse(request.responseText)?.statusMessage || '' } catch { /* not JSON */ }
+        reject(Object.assign(new Error('http'), { reason: reason || `The photo was not saved (error ${request.status}). Try again.` }))
+      }
+      request.onerror = () => reject(Object.assign(new Error('network'), { reason: 'The upload failed. Check your connection and try again.' }))
       request.onabort = () => reject(new Error('abort'))
       request.send(body)
     })
@@ -143,22 +149,17 @@ export function usePassportPhoto() {
     progress.value = 0
     message.value = 'Uploading your photo…'
     try {
-      const intent = await $fetch<PutIntent>('/api/mwm/photo-url', {
-        method: 'POST', credentials: 'same-origin', body: { contentType: photo.type, size: photo.size },
-      })
-      if (current !== version) return
       try {
-        await put(intent, photo, current)
-      } catch {
-        if (current === version) fail('The upload failed. Check your connection and try again.')
+        await upload(photo, current)
+      } catch (error) {
+        const reason = (error as { reason?: string }).reason
+        if (current === version && reason) fail(reason)
         return
       } finally {
         xhr = null
       }
-      if (current !== version) return
       status.value = 'saving'
       message.value = 'Saving your photo…'
-      await $fetch('/api/mwm/photo', { method: 'POST', credentials: 'same-origin', body: { key: intent.key } })
       if (current !== version) return
       await refresh()
       if (current !== version) return

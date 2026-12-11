@@ -3,7 +3,7 @@ import { generateHandle, generatePassportNumber, githubRepository, HANDLE_RE, va
 import { registrationGoogleBody, submissionGoogleBody } from '../shared/mwm/googleForm'
 import { isEntryPublic, isParticipantCounted, ownPassport, publicEntry, publicPassport } from '../shared/mwm/publish'
 import { rewardsFor } from '../shared/mwm/rewards'
-import { isOwnPhotoKey, PASSPORT_PHOTO, photoKeyPrefix, validatePhotoUpload } from '../shared/mwm/photo'
+import { sniffPhotoType } from '../shared/mwm/photo'
 import type { EntryInput, EntryRow, HardwareCheck, ParticipantInput, ParticipantRow } from '../shared/mwm/types'
 import { mwmChallenge } from '../server/utils/mwmChallenge'
 import { testMwmRuntime } from './test-mwm-runtime'
@@ -268,24 +268,14 @@ for (const { count, badges, stickerWeeks, disqualified } of [
   `reward thresholds for ${count} accepted builds, disqualified=${disqualified}`)
 }
 
-// Passport photos are private: type/size caps, own-folder keys, and never in a public DTO.
-const photoOwner = '00000000-0000-4000-8000-000000000001'
-const photoKey = `${photoKeyPrefix(photoOwner)}00000000-0000-4000-8000-000000000002.webp`
-assert(validatePhotoUpload({ contentType: 'image/webp', size: 1 }).ok
-  && validatePhotoUpload({ contentType: 'image/jpeg', size: PASSPORT_PHOTO.maxBytes }).ok, 'WebP and JPEG photos up to 2 MB pass')
-assert(!validatePhotoUpload({ contentType: 'image/png', size: 10 }).ok && !validatePhotoUpload({ contentType: 'image/heic', size: 10 }).ok
-  && !validatePhotoUpload({ contentType: 'image/svg+xml', size: 10 }).ok, 'only re-encoded WebP/JPEG uploads are accepted')
-assert(!validatePhotoUpload({ contentType: 'image/webp', size: PASSPORT_PHOTO.maxBytes + 1 }).ok
-  && !validatePhotoUpload({ contentType: 'image/webp', size: 0 }).ok && !validatePhotoUpload({ contentType: 'image/webp', size: 1.5 }).ok
-  && !validatePhotoUpload(null).ok, 'oversized, empty, fractional and missing photo uploads are rejected')
-assert(validatePhotoUpload({ contentType: 'image/jpeg', size: 5 }).ok && (validatePhotoUpload({ contentType: 'image/jpeg', size: 5 }) as { data: { ext: string } }).data.ext === 'jpg',
-  'JPEG photos are stored as .jpg')
-assert(isOwnPhotoKey(photoKey, photoOwner), 'own photo key accepted')
-assert(!isOwnPhotoKey(photoKey, '00000000-0000-4000-8000-000000000003'), 'another participant\'s photo key rejected')
-assert(!isOwnPhotoKey(`${photoKeyPrefix(photoOwner)}../x.webp`, photoOwner)
-  && !isOwnPhotoKey(`${photoKeyPrefix(photoOwner)}00000000-0000-4000-8000-000000000002.png`, photoOwner)
-  && !isOwnPhotoKey(`proof/w1/${photoOwner}/00000000-0000-4000-8000-000000000002.webp`, photoOwner)
-  && !isOwnPhotoKey(42, photoOwner), 'traversal, wrong extension, wrong prefix and non-string keys rejected')
+// Passport photos are private, and only real WebP/JPEG bytes are stored, whatever the declared type.
+const ascii = (text: string) => [...new TextEncoder().encode(text)]
+assert(sniffPhotoType(new Uint8Array([...ascii('RIFF'), 1, 2, 3, 4, ...ascii('WEBPVP8 ')])) === 'image/webp', 'WebP bytes are recognised')
+assert(sniffPhotoType(new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10])) === 'image/jpeg', 'JPEG bytes are recognised')
+assert(sniffPhotoType(new Uint8Array([0x89, ...ascii('PNG\r\n')])) === null
+  && sniffPhotoType(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>')) === null
+  && sniffPhotoType(new Uint8Array([...ascii('RIFF'), 1, 2, 3, 4, ...ascii('WAVE')])) === null
+  && sniffPhotoType(new Uint8Array([])) === null, 'PNG, SVG, other RIFF files and empty bodies are refused')
 assert(!JSON.stringify(publicPassport(maker, [])).includes('photo')
   && !JSON.stringify(ownPassport(maker, [])).includes('photo'), 'passport DTOs never carry the photo')
 
