@@ -635,6 +635,15 @@ vector scene" below documents that retired scene — read it as history, not as 
 - **React Bits are hand-ported to Vue** in `app/components/bits/` (auto-imported as `Bits*`):
  `SplitText`, `DecryptedText`, `CountUp`, `ClickSpark`. No React dependency was added.
  All SSR-render final text (SEO / no-JS safe), and all skip under reduced motion.
+- **Loading order: always the loading screen first, then the page (2026-12-12, owner).** `PageLoader` lives in
+ `app.vue` now and opens EVERY directly loaded page (label "Make with Makey" on sprint pages, "Maker Faire Kochi"
+ elsewhere; not admin/lab). It renders only on a fresh document (`isHydrating`) and is REMOVED from the DOM 2.2 s
+ after mount: left in place, a stylesheet swap on a later client navigation restarted its keyframes and put it
+ back over the page. Client navigations get the route bar only, and the home headline then rises after 80 ms,
+ not 1050 ms (`headlineDelay` in `Hero.vue`). Crossing the tracker boundary (`/makewithmakey/**`, admin, lab) is a
+ native full load started on the CLICK (`mwm-isolation.client.ts`, capture-phase listener; the route middleware
+ is the fallback for programmatic pushes), with `html[data-leaving]::before` as a bar until the next page paints.
+ It used to start the router's bar, cancel, and leave the old page idle (loading, back to the page, new page).
 - **`PageLoader.vue`** (2026-12-11): Makey hammers a nail while a label-maker tape prints the label
  and a ruler fills; then the panel DROPS away (lifts, falls with an ease-in, tilts 6°; Makey hops off).
  JS starts the drop once the hero poster decodes (>= 560 ms); the CSS-only deadline starts it at 1200 ms

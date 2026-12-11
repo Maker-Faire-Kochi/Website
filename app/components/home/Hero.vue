@@ -1,4 +1,7 @@
 <script setup lang="ts">
+// The headline rises under the loading curtain's drop on a fresh page load (1050 ms). A client-side
+// visit has no curtain, so it starts at once instead of leaving a blank second that reads as loading.
+const headlineDelay = import.meta.server || useNuxtApp().isHydrating ? 1050 : 80
 import { EVENT } from '~/composables/useCountdown'
 import HeroLeaders from '~/components/hero/HeroLeaders.vue'
 import { heroKeepOut } from '~/three/core/signal'
@@ -176,7 +179,7 @@ const { onLogoClick } = useEasterEggs((egg) => {
           </picture>
 
           <h1 id="hero-title" class="hero-title display">
-            <BitsSplitText :lines="['Where are', 'the makers?']" :delay="1050" />
+            <BitsSplitText :lines="['Where are', 'the makers?']" :delay="headlineDelay" />
           </h1>
           <p class="hero-claim lede">Kerala’s first licensed Maker Faire.</p>
 
