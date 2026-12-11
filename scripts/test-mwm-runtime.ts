@@ -101,8 +101,13 @@ export async function testMwmRuntime(assert: (condition: boolean, message: strin
 
     const navigations: string[] = []
     let guard: (to: { path: string, fullPath: string }) => unknown = () => undefined
-    g.window = { location: { ...path, assign: (to: string) => navigations.push(to) } }
+    let onClick: (event: object) => void = () => undefined
+    const dataset: Record<string, string> = {}
+    const savedDocument = g.document
+    g.window = { location: { ...path, origin: 'https://makerfaire.in', href: 'https://makerfaire.in/', assign: (to: string) => navigations.push(to) }, addEventListener() {} }
+    g.document = { documentElement: { dataset }, addEventListener: (type: string, fn: typeof onClick) => { if (type === 'click') onClick = fn } }
     g.defineNuxtPlugin = (plugin: unknown) => plugin
+    g.abortNavigation = () => false
     g.addRouteMiddleware = (callback: typeof guard) => { guard = callback }
     const { default: isolate } = await import('../app/plugins/mwm-isolation.client')
     ;(isolate as () => void)()
@@ -110,7 +115,21 @@ export async function testMwmRuntime(assert: (condition: boolean, message: strin
       const fullPath = `${path}?test=1#anchor`
       assert(guard({ path, fullPath }) === false && navigations.at(-1) === fullPath, `${path} requires a fresh document`)
     }
+    assert(dataset.leaving === 'true', 'leaving for a fresh document shows the loading bar')
     assert(guard({ path: '/volunteer', fullPath: '/volunteer' }) === undefined, 'public pages keep client navigation')
+    const click = (href: string, extra: object = {}) => {
+      const event = { button: 0, defaultPrevented: false, prevented: false, stopped: false, ...extra,
+        target: { closest: () => ({ href, target: '', hasAttribute: () => false }) },
+        preventDefault() { this.prevented = true }, stopImmediatePropagation() { this.stopped = true } }
+      onClick(event)
+      return event
+    }
+    const crossing = click('https://makerfaire.in/makewithmakey/events')
+    assert(crossing.prevented && crossing.stopped && navigations.at(-1) === 'https://makerfaire.in/makewithmakey/events',
+      'a link into the sprint navigates natively on the click, before the router starts')
+    assert(!click('https://makerfaire.in/volunteer').prevented && !click('https://makerfaire.in/makewithmakey', { metaKey: true }).prevented
+      && !click('https://example.com/makewithmakey').prevented, 'same-side, modified and external clicks are left alone')
+    g.document = savedDocument
     const { default: resetScroll } = await import('../app/plugins/scroll-top.client')
     const replaced: string[] = []
     Object.assign(g.window as object, { scrollTo() {} })
