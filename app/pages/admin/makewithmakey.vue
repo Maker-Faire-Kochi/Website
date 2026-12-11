@@ -7,7 +7,7 @@ definePageMeta({
   adminTitle: 'Make with Makey',
 })
 
-useSeoMeta({ title: 'Make with Makey — admin' })
+useSeoMeta({ title: 'Make with Makey — admin', robots: 'noindex, nofollow' })
 </script>
 
 <template>

@@ -7,7 +7,7 @@ definePageMeta({
   adminTitle: 'Interest dashboard',
 })
 
-useSeoMeta({ title: 'Interest dashboard — Maker Faire Kochi' })
+useSeoMeta({ title: 'Interest dashboard — Maker Faire Kochi', robots: 'noindex, nofollow' })
 </script>
 
 <template>

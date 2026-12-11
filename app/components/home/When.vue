@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { hoverLabel as machinesLabel } from '~/three/scenes/machines/label'
-import { EVENT, EVENT_START, EVENT_END, CONTACT_EMAIL, useCountdown } from '~/composables/useCountdown'
+import { EVENT } from '~~/shared/faire'
 
 /**
  * When and where. The date leads; the 3D machine is the ONE countdown on the
@@ -14,55 +14,6 @@ const { units, phase } = useCountdown()
 const [endDay, ...endRest] = EVENT.rangeEnd.label.split(' ')
 const endMonth = endRest.join(' ')
 
-const { origin: requestOrigin } = useRequestURL({ xForwardedHost: true, xForwardedProto: true })
-const origin = useRuntimeConfig().public.siteUrl || requestOrigin
-
-/** The event as structured data: search results, link previews and calendars read this, not pixels. */
-useHead({
-  script: [
-    {
-      type: 'application/ld+json',
-      innerHTML: JSON.stringify({
-        '@context': 'https://schema.org',
-        '@type': 'Event',
-        'name': 'Maker Faire Kochi 2027',
-        'startDate': EVENT_START.toISOString(),
-        'endDate': EVENT_END.toISOString(),
-        'eventStatus': 'https://schema.org/EventScheduled',
-        'eventAttendanceMode': 'https://schema.org/OfflineEventAttendanceMode',
-        'description':
-          'Kerala’s first licensed Maker Faire. A festival of invention, creativity and hands-on learning in Kochi, 5–6 February 2027, at The Grounds @ Chakola Mill. Built together by TinkerHub Foundation, MakerGram and Kerala Startup Mission.',
-        'url': origin,
-        'image': [`${origin}/img/logo/mf-kochi-square-512.png`],
-        'location': {
-          '@type': 'Place',
-          'name': EVENT.venueLabel,
-          'hasMap': EVENT.venueMapUrl,
-          'address': {
-            '@type': 'PostalAddress',
-            'addressLocality': EVENT.placeLocality,
-            'addressRegion': EVENT.placeRegion,
-            'addressCountry': EVENT.placeCountry,
-          },
-        },
-        // Free is price 0: omitting offers reads as "unknown", not "free".
-        'offers': {
-          '@type': 'Offer',
-          'price': '0',
-          'priceCurrency': 'INR',
-          'availability': 'https://schema.org/InStock',
-          'validFrom': new Date().toISOString(),
-          'url': origin,
-        },
-        'organizer': [
-          { '@type': 'Organization', 'name': 'TinkerHub Foundation', 'email': CONTACT_EMAIL },
-          { '@type': 'Organization', 'name': 'MakerGram' },
-          { '@type': 'Organization', 'name': 'Kerala Startup Mission', 'alternateName': 'KSUM' },
-        ],
-      }),
-    },
-  ],
-})
 </script>
 
 <template>
@@ -109,6 +60,7 @@ useHead({
             <dt class="label">Venue</dt>
             <dd>
               <a :href="EVENT.venueMapUrl" target="_blank" rel="noopener noreferrer">{{ EVENT.venueLabel }}</a>
+              <span class="venue-address">{{ EVENT.streetAddress }}, {{ EVENT.place }} {{ EVENT.postalCode }}</span>
             </dd>
           </div>
           <div>
@@ -154,6 +106,13 @@ useHead({
   color: var(--field-yellow);
 }
 
+.venue-address {
+  display: block;
+  margin-top: 0.35rem;
+  font: 500 0.875rem/1.35 var(--font-readout);
+  color: var(--on-blue);
+}
+
 .when-fields a {
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -174,6 +133,14 @@ useHead({
 
   .when-fields {
     gap: 1rem;
+  }
+}
+
+/* The narrowest phones: at 1.2rem "Gates open at 9:00 AM IST" wrapped to two lines, the
+   card grew past its pin and the gears kept only 42% of a 320x640 screen. One line each now. */
+@media (max-width: 400px) {
+  .when-fields dd {
+    font-size: 1.05rem;
   }
 }
 </style>

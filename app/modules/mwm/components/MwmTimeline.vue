@@ -158,3 +158,51 @@ const current = computed(() => {
   }
 }
 </style>
+
+<style>
+/*
+ * Motion (root state + reduced motion). As each row rises in (useReveal), its rule is drawn
+ * across left to right like a ruled line, and the "Now" tag is stamped onto the current row.
+ * Pending rows keep their rule hidden; settled rows (Pause, above the fold) are drawn as-is.
+ * The rule sits inside the row (the current row clips its overflow).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='running'] .mwm-landing .tl-row:is([data-reveal-state='pending'], [data-reveal-state='entered']) {
+    border-bottom-color: transparent;
+  }
+
+  html[data-motion='running'] .mwm-landing .tl-row:is([data-reveal-state='pending'], [data-reveal-state='entered'])::after {
+    position: absolute;
+    inset: auto 0 0;
+    height: 0.0625rem;
+    background: rgba(255, 255, 255, 0.3);
+    transform-origin: 0 50%;
+    content: '';
+  }
+
+  html[data-motion='running'] .mwm-landing .tl-faire:is([data-reveal-state='pending'], [data-reveal-state='entered'])::after {
+    height: 0.125rem;
+    background: var(--field-yellow);
+  }
+
+  html[data-motion='running'] .mwm-landing .tl-row[data-reveal-state='pending']::after { transform: scaleX(0); }
+  html[data-motion='running'] .mwm-landing .tl-row[data-reveal-state='entered']::after {
+    animation: tl-rule 520ms var(--ease-out) calc(var(--mwm-reveal-delay, 0ms) + 80ms) backwards;
+  }
+
+  html[data-motion='running'] .mwm-landing .tl-row.is-now[data-reveal-state='entered'] > .tl-tag {
+    animation: tl-stamp 380ms var(--ease-out) 420ms backwards;
+  }
+}
+
+@keyframes tl-rule {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes tl-stamp {
+  0% { opacity: 0; transform: scale(1.7) rotate(-6deg); }
+  60% { opacity: 1; transform: scale(0.94) rotate(-2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+</style>

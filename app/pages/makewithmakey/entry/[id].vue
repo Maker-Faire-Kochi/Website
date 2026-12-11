@@ -2,6 +2,7 @@
 import type { publicEntry } from '~~/shared/mwm/publish'
 import { WEEKS } from '~~/shared/mwm/schedule'
 import { isHttpsUrl } from '~~/shared/mwm/validate'
+import { clampDescription } from '~~/shared/seo/jsonld'
 import MwmSprintNav from '~/modules/mwm/components/MwmSprintNav.vue'
 
 definePageMeta({ layout: 'form', key: route => route.path })
@@ -36,8 +37,9 @@ const links = computed(() => [
 ].filter(({ url }) => url && isHttpsUrl(url)))
 
 const title = computed(() => `${entry.value?.project_title ?? 'Build details'} · Make with Makey`)
-const description = computed(() => entry.value?.summary)
-useSeoMeta({ title, description, ogTitle: title, ogDescription: description })
+const description = computed(() => clampDescription(entry.value?.summary))
+useSiteSeo(title, description)
+useBreadcrumbs(() => [{ name: 'Make with Makey', path: '/makewithmakey' }, { name: entry.value?.project_title ?? 'Build', path: `/makewithmakey/entry/${id}` }])
 </script>
 
 <template>

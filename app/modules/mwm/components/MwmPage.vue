@@ -3,13 +3,17 @@
  * /makewithmakey: the online build sprint before Maker Faire Kochi. Every fact
  * comes from the shared schedule, the challenge feed or EVENT.
  */
+import { EVENT } from '~~/shared/faire'
+import { FINAL_LABEL } from '~~/shared/mwm/schedule'
 import { provideSprintClock } from '../composables/useSprintClock'
 import MwmHero from './MwmHero.vue'
 import MwmHow from './MwmHow.vue'
+import MwmSwagTrack from './MwmSwagTrack.vue'
 import MwmTimeline from './MwmTimeline.vue'
 import MwmChallenges from './MwmChallenges.vue'
 import MwmRewards from './MwmRewards.vue'
 import MwmBuildDays from './MwmBuildDays.vue'
+import MwmEvents from './MwmEvents.vue'
 import MwmJoin from './MwmJoin.vue'
 
 provideSprintClock()
@@ -33,22 +37,48 @@ watch(() => route.hash, toGuide)
 
 <template>
   <div ref="landing" class="mwm mwm-landing">
+    <PageLoader label="Make with Makey" poster-selector=".hero-art .scene-poster img" />
     <MwmHero />
     <nav class="mwm-jump" aria-label="On this page">
       <div class="wrap">
         <a href="#how">How it works</a>
+        <a href="#swag">Rewards</a>
         <a href="#timeline">Timeline</a>
         <a href="#challenges">Challenges</a>
         <a href="#passport">Passport</a>
         <a href="#build-days">Build days</a>
+        <a href="#events">Events</a>
+        <a href="#sprint-faq">Sprint FAQ</a>
       </div>
     </nav>
     <MwmHow class="mwm-landing-section" />
+    <MwmSwagTrack />
     <MwmTimeline />
     <MwmChallenges class="mwm-landing-section" />
     <MwmRewards class="mwm-landing-section" />
     <MwmBuildDays class="mwm-landing-section" />
+    <MwmEvents class="mwm-landing-section" />
     <MwmJoin />
+    <section id="sprint-faq" class="field field-paper" aria-labelledby="sprint-faq-title">
+      <div class="wrap">
+        <h2 id="sprint-faq-title" class="display-2">Sprint FAQ</h2>
+        <dl class="sprint-answers">
+          <div>
+            <dt>Is Make with Makey free, and can I join on my own?</dt>
+            <dd>Yes. <NuxtLink to="/makewithmakey/register">Register for free</NuxtLink> and build on your own or with one registered teammate.</dd>
+          </div>
+          <div>
+            <dt>When are submissions due?</dt>
+            <dd>The final submission deadline is {{ FINAL_LABEL }}. See the <NuxtLink to="/makewithmakey/guide#document">submission and documentation requirements</NuxtLink>.</dd>
+          </div>
+          <div>
+            <dt>How does the sprint connect to Maker Faire Kochi?</dt>
+            <dd>Selected builds will be showcased at <NuxtLink to="/#visit">Maker Faire Kochi</NuxtLink> on {{ EVENT.dateLabel }}. Meet the Faire’s <NuxtLink to="/#organizers">organizing partners</NuxtLink>.</dd>
+          </div>
+        </dl>
+        <CommunityPartners class="sprint-partners" />
+      </div>
+    </section>
   </div>
 </template>
 
@@ -80,6 +110,19 @@ watch(() => route.hash, toGuide)
   scroll-margin-top: calc(var(--sheet-bar-h, 4rem) + 0.5rem);
 }
 
+.sprint-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1.25rem;
+  margin: 1.5rem 0 0;
+}
+
+.sprint-answers > div { padding-top: 1rem; border-top: 1px solid var(--field-blue); }
+.sprint-answers dt { font-weight: 700; color: var(--field-blue); }
+.sprint-answers dd { margin: 0.35rem 0 0; line-height: 1.55; }
+.sprint-answers a { text-underline-offset: 0.18em; }
+.sprint-partners { margin-top: 1.5rem; border-top-color: var(--field-blue); }
+
 /* A section heading beside other content sizes to its own column, so a long
    word ("CHALLENGES", about 9.7em) never runs into its neighbour. */
 .mwm :deep(.hbox) {
@@ -110,22 +153,6 @@ html:not([data-motion='running']) .mwm-landing .key:is(:active, .is-down) { tran
 
   html[data-motion='running'] .mwm-landing .phase-lamp {
     animation: mwm-phase-lamp 2s ease-in-out infinite;
-  }
-
-  html[data-motion='running'] .mwm-landing .passport-card[data-reveal-state='entered'] .stamp {
-    animation: mwm-stamp-press 380ms var(--ease-out) calc(var(--reveal-i) * 80ms) backwards;
-  }
-
-  html[data-motion='running'] .mwm-landing .ladder[data-reveal-state='pending']::before {
-    transform: scaleY(0);
-  }
-
-  html[data-motion='running'] .mwm-landing .ladder[data-reveal-state='entered']::before {
-    animation: mwm-ladder-draw 460ms var(--ease-out) backwards;
-  }
-
-  html[data-motion='running'] .mwm-landing .rung[data-reveal-state='entered']::before {
-    animation: mwm-rung-pop 320ms var(--ease-out) var(--mwm-reveal-delay) backwards;
   }
 
   html[data-motion='running'] .mwm-landing .build-outline[data-reveal-state='entered'] .build-district {
@@ -202,23 +229,6 @@ html:not([data-motion='running']) .mwm-landing .key:is(:active, .is-down) { tran
 
 @keyframes mwm-phase-lamp {
   50% { opacity: 0.35; }
-}
-
-@keyframes mwm-stamp-press {
-  from { opacity: 0; transform: rotate(-7deg) scale(2); }
-  65% { opacity: 1; transform: rotate(-7deg) scale(0.92); }
-  to { opacity: 1; transform: rotate(-7deg) scale(1); }
-}
-
-@keyframes mwm-ladder-draw {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
-}
-
-@keyframes mwm-rung-pop {
-  from { transform: rotate(-7deg) scale(0); }
-  65% { transform: rotate(-7deg) scale(1.16); }
-  to { transform: rotate(-7deg) scale(1); }
 }
 
 @keyframes mwm-fade-in {

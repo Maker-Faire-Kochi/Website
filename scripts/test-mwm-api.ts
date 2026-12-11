@@ -21,7 +21,7 @@ type Revision = { ok: true, id: string, revision: number, repoCheck?: string }
 type Registration = { ok: true, participant: OwnParticipant }
 type Me = { enabled: boolean, signedIn?: boolean, registered?: boolean, disqualified?: boolean, participant?: OwnParticipant,
   entries?: Pick<EntryRow, 'id' | 'summary'>[], invites?: MwmInvitation[], passport?: ReturnType<typeof ownPassport>,
-  rewards?: ReturnType<typeof rewardsFor> }
+  rewards?: ReturnType<typeof rewardsFor>, hasPhoto?: boolean, photoUrl?: string | null }
 type Counts = { district: string, participants: number, entries: number }
 type Passport = NonNullable<ReturnType<typeof publicPassport>>
 const run = randomBytes(8).toString('hex')
@@ -33,15 +33,18 @@ const register = '/api/mwm/register'
 const profile = '/api/mwm/profile'
 const consent = '/api/mwm/consent'
 const uploadUrl = '/api/mwm/upload-url'
+const photoUrl = '/api/mwm/photo-url'
+const photo = '/api/mwm/photo'
 const create = '/api/mwm/entry'
 const entry = (id: string) => `${create}/${id}`
 const invite = (id: string) => `/api/mwm/invite/${id}`
 const passport = (handle: string): Route => [`/api/mwm/passport/${handle}`]
 const writes = [[register, {}], [create, {}], [entry('test'), {}], [invite('test'), {}],
-  [profile, {}], [consent, {}], [uploadUrl, {}]] as const satisfies Route[]
+  [profile, {}], [consent, {}], [uploadUrl, {}], [photoUrl, {}], [photo, {}]] as const satisfies Route[]
 const admin = [
   ['/api/admin/mwm/data'], ['/api/admin/mwm/export?kind=entries'], ['/api/admin/mwm/video?id=test'],
   ['/api/admin/mwm/decide', {}], ['/api/admin/mwm/finding/test/supersede', {}],
+  ['/api/admin/mwm/photo?participant=test'], ['/api/admin/mwm/photo/remove', {}],
 ] as const satisfies Route[]
 const clerkIds: string[] = []
 let base: string
@@ -337,6 +340,12 @@ async function checkReviewRoutes() {
       throws(() => change.run('invited', 'roster-c'), /at most two members/)
     })
     sqlite.exec("DELETE FROM mwm_entry_members WHERE participant_id LIKE 'roster-%'; DELETE FROM mwm_participants WHERE id LIKE 'roster-%'")
+    migrate('0010_mwm_photos')
+    await check('Migration 0010 adds an empty, prefix-checked passport photo', () => {
+      const row = sqlite.prepare("SELECT photo_key, photo_updated_at FROM mwm_participants WHERE id = 'existing'").get()
+      requireThat(row && row.photo_key === null && row.photo_updated_at === null, 'existing rows gained a photo')
+      throws(() => sqlite.exec("UPDATE mwm_participants SET photo_key = 'proof/w1/x.webp' WHERE id = 'existing'"), /CHECK constraint failed/)
+    })
     const siteUrl = 'http://review.test'
     Object.assign(globalThis, h3, {
       useRuntimeConfig: () => ({
@@ -684,7 +693,7 @@ async function main() {
     return
   }
   console.log('SKIP: Accounts disabled (requires NUXT_PUBLIC_MWM_ACCOUNTS=false)')
-  for (const route of [...writes, ...admin]) await check(
+  for (const route of [...writes, [photo] as Route, ...admin]) await check(
     `Signed out: ${route[1] ? 'POST' : 'GET'} ${route[0]} returns 401`, () =>
       api(route, { status: 401, message: 'Sign in required' }))
   await check('Local D1 enforces foreign keys', () =>
@@ -743,6 +752,40 @@ async function main() {
       data.participant.id === pa?.id && /^MWM-27-[A-HJ-NP-Z2-9]{5}$/.test(data.participant.passport_number) &&
       data.participant.handle === pa.handle, 'unexpected registered /me response')
   })
+  await check('Passport photo stays private: /me only, never in the public passport', async () => {
+    requireThat(pa, 'A must be registered')
+    let env: Record<string, string | undefined> = {}
+    try { env = parseEnv(readFileSync(new URL('../.env', import.meta.url), 'utf8')) } catch { /* no .env */ }
+    const r2Ready = ['NUXT_R2_ACCOUNT_ID', 'NUXT_R2_ACCESS_KEY_ID', 'NUXT_R2_SECRET_ACCESS_KEY', 'NUXT_R2_BUCKET']
+      .every((name) => process.env[name] || env[name])
+    const own = `mwm/photos/${pa.id}/${randomUUID()}.webp`
+    const unavailable = { status: 503, message: 'Photo upload is not available' }
+    await api([photoUrl, { contentType: 'image/png', size: 10 }], { session: a,
+      ...(r2Ready ? { status: 400, message: 'Upload a WebP or JPEG photo' } : unavailable) })
+    await api([photo, { key: `mwm/photos/${randomUUID()}/${randomUUID()}.webp` }], { session: a,
+      ...(r2Ready ? { status: 400, message: 'Invalid photo' } : unavailable) })
+    const before = await api<Me>(me, { session: a })
+    requireThat(before.data.hasPhoto === false && before.data.photoUrl === null, 'expected no photo yet')
+    // Nitro's error handler sets its own Cache-Control on a 404; the 200 path sends private, no-store.
+    const none = await api([photo], { session: a, status: 404, message: 'No passport photo' })
+    requireThat(none.headers.get('x-content-type-options') === 'nosniff' &&
+      none.headers.get('cross-origin-resource-policy') === 'same-origin', 'GET /api/mwm/photo must be nosniff and same-origin only')
+    d1(`UPDATE mwm_participants SET photo_key = ${quote(own)} WHERE id = ${quote(pa.id)}`)
+    try {
+      const after = await api<Me>(me, { session: a })
+      requireThat(after.data.hasPhoto === true && (r2Ready ? typeof after.data.photoUrl === 'string' : after.data.photoUrl === null),
+        '/me did not report the photo')
+      requireThat(!JSON.stringify(after.data.participant).includes('photo_key') && !JSON.stringify(after.data).includes(own),
+        '/me leaked the storage key')
+      // The owner-only bytes route: the fake key has no object, so 404 with R2 and 503 without it.
+      await api([`${photo}?participant=${encodeURIComponent(pa.id)}&key=${encodeURIComponent(own)}`], { session: a,
+        ...(r2Ready ? { status: 404, message: 'No passport photo' } : { status: 503, message: 'Photo storage is not configured' }) })
+      const pub = await api<Passport>(passport(pa.handle))
+      requireThat(!/photo/i.test(JSON.stringify(pub.data)), 'public passport mentions a photo')
+    } finally {
+      d1(`UPDATE mwm_participants SET photo_key = NULL WHERE id = ${quote(pa.id)}`)
+    }
+  })
   const minor = { ...registration('F'), under18: true, map_count_consent: true }
   await check('Under 18 without guardian consent returns 400', () =>
     validation([register, minor], f, "Under-18s need a parent or guardian's consent"))
@@ -761,7 +804,7 @@ async function main() {
 
   for (const [i, route] of admin.entries()) await check(
     `Participant: ${route[1] ? 'POST' : 'GET'} ${route[0]} returns 403`, () =>
-      api(route, { session: sessions[i]!, status: 403, message: 'Organizer access required' }))
+      api(route, { session: sessions[i % sessions.length]!, status: 403, message: 'Organizer access required' }))
   requireThat(pa && pb && pc && pd && pe, 'entry checks require five registered adults')
   await check('Former bootstrap access is denied and explicit approval remains valid', async () => {
     const id = quote(clerkIds[0]!)

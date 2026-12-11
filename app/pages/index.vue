@@ -1,10 +1,28 @@
 <script setup lang="ts">
+import { EVENT } from '~~/shared/faire'
+import { FAIRE_ID, faireEvent, faqPage, organization, webPage, website } from '~~/shared/seo/jsonld'
+import { FAIRE_FAQ } from '~~/shared/seo/faq'
+
+const title = `${EVENT.name} · ${EVENT.rangeStart.label}–${EVENT.rangeEnd.label.replace(/ \d{4}$/, '')} · Kochi, Kerala`
+const description = `${EVENT.name} is on ${EVENT.dateLabel} at ${EVENT.venueLabel}, Kochi, Kerala: free maker exhibits, hands-on workshops and live demos.`
+
+useSiteSeo(title, description)
+// Organization, WebSite, the Faire as an Event (venue with address and coordinates) and the visitor FAQ.
+useJsonLd('faire-schema', [
+  organization(),
+  website(),
+  webPage('/', title, description, { about: { '@id': FAIRE_ID } }),
+  faireEvent(),
+  faqPage(FAIRE_FAQ, '/'),
+])
+
 /**
  * The homepage, told as a story in colour fields (see .field in main.css):
  * the event (yellow poster) / what a Maker Faire is / why Kochi, over the
  * cheena vala / the faire's aisle: every discipline, one stall each / a
  * carpenter at work / a maker at the bench / make some noise (yellow) / three
- * ways in (blue) / when and where, counted down by the machine / 2027 and
+ * ways in (blue) / Make with Makey, the build sprint and its swag (yellow) /
+ * when and where, counted down by the machine / 2027 and
  * beyond (yellow). The scenes are full-screen chapters (ThreeSceneChapter):
  * the drawing holds the screen while the words scroll over one side.
  *
@@ -59,8 +77,10 @@ onUnmounted(() => io?.disconnect())
     <HomeBench />
     <HomeNoise />
     <HomeTakePart />
+    <HomeMakeWithMakey />
     <HomeWhen />
     <HomeBeyond />
+    <HomeVisitFaq />
   </main>
 </template>
 

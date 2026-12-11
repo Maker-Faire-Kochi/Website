@@ -12,7 +12,7 @@ const base = process.argv[2] || 'http://localhost:3000'
 const browser = await chromium.launch({ executablePath: chromePath() })
 await mkdir('artifacts', { recursive: true })
 /** The 2026-10 phone layout ran to 32 screens at 390x844; the story is about 22 there, 24 at 320x640. */
-const MAX_SCREENS = 25
+const MAX_SCREENS = 28
 try {
   for (const [width, height] of [[320, 640], [390, 844], [430, 932], [844, 390]]) {
     const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })

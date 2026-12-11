@@ -10,6 +10,7 @@ import { FACEPALM_LIMITS } from '../app/three/robots/makey/facepalm'
 import { newPose } from '../app/three/robots/makey/gait'
 import { JOINTS, LEG, LIMITS } from '../app/three/robots/makey/ik'
 import { SCENES, type SceneName } from '../app/three/scenes'
+import { MWM_HERO_PERIOD } from '../app/three/scenes/mwm/hero'
 
 const palette = readPalette()
 let text = ''
@@ -19,7 +20,7 @@ Object.assign(globalThis, { document: { createElement: () => ({ getContext: () =
 }) }) } })
 
 const PERIODS = {
-  'mwm-hero': 29.4,
+  'mwm-hero': MWM_HERO_PERIOD,
   'mwm-timeline': 16.2,
   'mwm-rules': 6.4,
   'mwm-rewards': 5.6,
@@ -34,8 +35,9 @@ const PERIODS = {
 async function build(name: keyof typeof PERIODS, posterMode = false, week?: number, phone = false) {
   const materials = createMaterials(palette)
   const hero = name === 'mwm-hero'
-  const width = hero ? (phone ? 390 : 1440) : 420
-  const height = hero ? (phone ? 312 : 600) : 420
+  // The hero's desktop box: 1440x900 has a 1440x684 hero, the scene framed for its right 56%.
+  const width = hero ? (phone ? 390 : 806) : 420
+  const height = hero ? (phone ? 390 : 684) : 420
   const element = week === undefined ? undefined : { dataset: { week: String(week) } } as HTMLElement
   const instance = await (await SCENES[name]()).default({ materials, palette, width, height, coarse: phone, posterMode, element })
   instance.resize(width, height)
@@ -92,9 +94,11 @@ function same(a: number[], b: number[], label: string) {
   for (let i = 0; i < a.length; i++) assert(Math.abs(a[i]! - b[i]!) <= 1e-6, `${label} component ${i}: ${a[i]} vs ${b[i]}`)
 }
 
+// Text reaching into the desktop focus box (a raised text size): a column down its left side, over
+// the tray, and a strip along its top. Makey's floor must move right of them (asserted below).
 const rects: ScreenRect[] = [
-  { x0: 0.04, x1: 0.48, y0: 0.10, y1: 0.37 },
-  { x0: 0.59, x1: 0.96, y0: 0.00, y1: 0.40 },
+  { x0: 0.00, x1: 0.16, y0: 0.05, y1: 0.95 },
+  { x0: 0.30, x1: 0.96, y0: 0.00, y1: 0.12 },
 ]
 mwmKeepOut.rects = rects
 mwmKeepOut.version++
@@ -138,6 +142,10 @@ function checkBuild({ instance }: Case) {
   const tray = scene.getObjectByName('hero-parts-tray')!
   const benchTop = scene.getObjectByName('hero-workbench:wood')!
   const led = scene.getObjectByName('bot-led')!
+  const iron = scene.getObjectByName('soldering-iron')!
+  const smoke = scene.getObjectByName('solder-smoke')!
+  const head = scene.getObjectByName('servo-head')!
+  let farthest = 0, faced = false
   const parts = buildParts(instance)
   const stages: number[] = []
   const carried = new Set<THREE.Object3D>()
@@ -145,7 +153,9 @@ function checkBuild({ instance }: Case) {
   const testSpin = new Set<number>()
   scene.updateMatrixWorld(true)
   const surface = new THREE.Box3().setFromObject(benchTop)
-  assert.equal(parts[3]!.parent, grip, 'the poster opens with the board in hand')
+  assert.equal(parts[3]!.parent, assembled, 'the poster opens with the board seated')
+  assert(iron.visible && smoke.visible, 'the poster opens mid-solder: iron on the board, flux smoke rising')
+  const home = assembled.position.x
   return {
     frame() {
       scene.updateMatrixWorld(true)
@@ -167,17 +177,22 @@ function checkBuild({ instance }: Case) {
         }
       }
       if (installed.length === 4) boardLight.add(led.visible)
+      farthest = Math.max(farthest, assembled.position.x - home)
+      faced ||= Math.abs(head.rotation.y) > 1
       if (installed.length === 6 && installed[0]!.scale.x > 0.99) {
         testLight.add(led.visible)
         testSpin.add(installed[1]!.rotation.z)
       }
     },
     done() {
-      assert.deepEqual(stages, [3, 4, 5, 6, 0, 1, 2, 3], 'poster → board → battery → head → reset → chassis → wheels')
+      assert.deepEqual(stages, [4, 5, 6, 0, 1, 2, 3, 4], 'poster (board) → battery → head → reset → chassis → wheels → board')
       assert.equal(carried.size, parts.length, 'Makey carries all six parts')
       assert.equal(boardLight.size, 2, 'the LED blinks as soon as the board is installed')
       assert.equal(testLight.size, 2, 'the LED blinks on the finished bot')
       assert(testSpin.size > 10, 'the wheels spin during the test')
+      assert(farthest > 0.1, `the finished robot drives along the bench (${farthest.toFixed(3)} m)`)
+      assert(Math.abs(assembled.position.x - home) < 1e-9, 'and comes home before the reset')
+      assert(faced, 'its servo head turns to the visitor')
     },
   }
 }
@@ -187,22 +202,25 @@ for (const [name, period] of Object.entries(PERIODS) as [keyof typeof PERIODS, n
   const live = await build(name)
   const initial = snapshot(live)
   const buildCheck = name === 'mwm-hero' ? checkBuild(live) : null
+  if (buildCheck) assert(live.instance.scene.getObjectByName('hero-world')!.position.x > 0.02, 'text in the box moves the rig clear of it')
   if (buildCheck) {
     const { y0, y1 } = screenBounds(live.root, live.instance.camera)
-    within((y1 - y0) * 600 / 900, 0.30, 0.35, 'Makey’s height in the 1440×900 desktop view')
+    within(y1 - y0, 0.34, 0.42, 'Makey’s height in the 1440×900 desktop focus box')
   }
   let calls = 0, tris = 0
   live.instance.scene.traverse((node) => {
     if (node instanceof THREE.Mesh) tris += (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3
     if (node instanceof THREE.Mesh || node instanceof THREE.LineSegments || node instanceof THREE.Sprite) calls++
   })
-  assert(calls <= 70 && tris <= 80000, `${name}: ${calls} drawables, ${tris} triangles`)
+  // The hero's limit counts every drawable, the two tools not in hand included (the stage draws <= 70 at a time).
+  assert(calls <= (name === 'mwm-hero' ? 90 : 70) && tris <= 80000, `${name}: ${calls} drawables, ${tris} triangles`)
   same(initial, snapshot(still), `${name} poster and first live frame`)
   still.instance.step(DT)
   still.instance.frame(1)
   same(initial, snapshot(still), `${name} poster stays fixed`)
   still.dispose()
-  for (let i = 1; i <= steps(30); i++) {
+  // At least 30 s, and the hero's whole (longer) loop.
+  for (let i = 1; i <= steps(Math.max(30, period)); i++) {
     live.instance.step(DT)
     if (buildCheck) {
       live.instance.frame(0.5)
@@ -263,6 +281,30 @@ same(beforePause, snapshot(hero), 'Pause freezes the hero, including the carried
 hero.dispose()
 untouched.dispose()
 
+// The landing as it is at 1440x900: the slot is the whole 1440x684 hero, the scene framed for the
+// focus box right of the copy (the stage's view offset), the copy published as a keep-out rect left
+// of the box. The rig keeps its own place (so the poster, rendered with no rects, is the first live
+// frame), the booth wall starts at the box, and Makey and the parts never cross the copy all loop.
+{
+  const landing = { x0: 0.042, x1: 0.412, y0: 0.112, y1: 0.888 }
+  mwmKeepOut.rects = []
+  mwmKeepOut.version++
+  const live = await build('mwm-hero')
+  const world = live.instance.scene.getObjectByName('hero-world')!
+  const at = world.position.x
+  ;(live.instance.camera as THREE.OrthographicCamera).setViewOffset(806, 684, -0.44 * 1440, 0, 1440, 684)
+  mwmKeepOut.rects = [landing]
+  mwmKeepOut.version++
+  live.instance.frame(0)
+  assert.equal(world.position.x, at, 'the copy left of the focus box does not move the rig')
+  const wall = live.instance.scene.getObjectByName('hero-wall')!
+  live.instance.scene.updateMatrixWorld(true)
+  const wallLeft = screenBounds(wall, live.instance.camera).x0
+  assert(wallLeft > landing.x1 && wallLeft < 0.46, `the booth wall starts at the focus box (${wallLeft.toFixed(3)})`)
+  drive(live.instance, PERIODS['mwm-hero'], i => { if (i % 8 === 0) clear(live, [landing]) })
+  live.dispose()
+}
+
 mwmKeepOut.rects = []
 mwmKeepOut.version++
 const phone = await build('mwm-hero', false, undefined, true)
@@ -270,7 +312,7 @@ const phoneStill = await build('mwm-hero', true, undefined, true)
 same(snapshot(phone), snapshot(phoneStill), 'phone poster and first live frame')
 const phoneBuild = checkBuild(phone)
 const { y0: phoneTop, y1: phoneBottom } = screenBounds(phone.root, phone.instance.camera)
-within(phoneBottom - phoneTop, 0.33, 0.38, 'Makey’s height in the phone playfield')
+within(phoneBottom - phoneTop, 0.40, 0.50, 'Makey’s height in the phone square')
 drive(phone.instance, PERIODS['mwm-hero'], () => { clear(phone, []); phoneBuild.frame() })
 phoneBuild.done()
 phone.dispose()

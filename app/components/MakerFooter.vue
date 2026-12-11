@@ -1,6 +1,6 @@
 <script setup>
 import { Mail } from '@lucide/vue'
-import { CONTACT_EMAIL, INSTAGRAM_URL } from '~/composables/useCountdown'
+import { CONTACT_EMAIL, INSTAGRAM_URL, LICENSOR, ORGANIZERS } from '~~/shared/faire'
 import { useConsent } from '~/composables/useAnalytics'
 
 const consent = useConsent()
@@ -23,14 +23,10 @@ const sections = [
   { label: 'Electronics & IoT', href: '#bench' },
   { label: 'Make some noise', href: '#noise' },
   { label: 'Three ways in', href: '#take-part' },
-  { label: 'When', href: '#countdown' },
+  { label: 'Make with Makey', href: '#makewithmakey' },
+  { label: 'When and where', href: '#countdown' },
   { label: '2027 and beyond', href: '#beyond' },
-]
-
-const builders = [
-  'TinkerHub Foundation',
-  'MakerGram',
-  'Kerala Startup Mission',
+  { label: 'Visitor FAQ', href: '#visit' },
 ]
 </script>
 
@@ -104,10 +100,13 @@ const builders = [
           <h2 class="label col-title builders-title">Build before the Faire</h2>
           <NuxtLink to="/makewithmakey" class="contact-email">Make with Makey online build sprint</NuxtLink>
 
-          <h2 class="label col-title builders-title">Collectively building</h2>
+          <h2 id="organizers" class="label col-title builders-title">Organizing partners</h2>
           <ul class="builder-list">
-            <li v-for="name in builders" :key="name">{{ name }}</li>
+            <li v-for="partner in ORGANIZERS" :key="partner.name">
+              <a :href="partner.url" class="footer-link">{{ partner.name }}</a>
+            </li>
           </ul>
+          <NuxtLink to="/interestform" class="contact-email">Become a partner or sponsor</NuxtLink>
         </div>
       </div>
 
@@ -117,7 +116,8 @@ const builders = [
           <button v-if="consent.enabled" type="button" class="cookie-settings" @click="consent.reopen()">Cookie settings</button>
         </p>
         <p class="legal-text">
-          Maker Faire is a registered trademark of Make Community LLC. Maker Faire Kochi is independently organized and operated under license from Make Community LLC.
+          Maker Faire is a registered trademark of <a :href="LICENSOR.url">{{ LICENSOR.name }}</a>.
+          Maker Faire Kochi is independently organized and operated under license from {{ LICENSOR.name }}.
         </p>
       </div>
     </div>
@@ -210,9 +210,9 @@ const builders = [
 
 .builder-list li {
   padding: 0.25rem 0;
-  font-weight: 500;
-  color: var(--on-blue);
 }
+
+.legal-text a { color: inherit; }
 
 .footer-bottom {
   display: grid;

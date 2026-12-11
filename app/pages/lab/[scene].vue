@@ -17,6 +17,7 @@ import { heroKeepOut } from '~/three/core/signal'
 if (!import.meta.dev) throw createError({ statusCode: 404, statusMessage: 'Not found', fatal: true })
 
 definePageMeta({ layout: false })
+useSeoMeta({ robots: 'noindex, nofollow' })
 
 const route = useRoute()
 const name = String(route.params.scene)
