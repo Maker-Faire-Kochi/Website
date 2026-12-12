@@ -104,13 +104,22 @@ try {
     const t = await p.locator('main').innerText(); if (!/MWM-27-/.test(t)) throw new Error('no passport number')
     await p.locator('.stamp-status').filter({ hasText: /^Stamped$/i }).first().waitFor({ timeout: 20000 })
   })
-  await step('maker signs out into a fresh sprint page', async () => {
+  await step('maker signs out into the sign-in page', async () => {
+    // The register page's own account check must answer signed out (its SSR shell already shows the heading).
+    const checked = p.waitForResponse(async (response) => response.url().startsWith(BASE + '/api/mwm/me')
+      && p.url() === BASE + '/makewithmakey/register' && (await response.json().catch(() => ({}))).signedIn === false)
+    // One Promise.all: a stalled sign-out rejects into the step (and cleanup), never as an unhandled rejection.
     await Promise.all([
-      p.waitForRequest((request) => request.isNavigationRequest() && request.url() === BASE + '/makewithmakey'),
+      checked,
+      p.waitForRequest((request) => request.isNavigationRequest() && request.url() === BASE + '/makewithmakey/register'),
       p.getByRole('button', { name: /sign out/i }).first().click(),
     ])
-    // Signed out, the landing's join card offers Register again (not the passport).
-    await p.locator('#register').getByRole('link', { name: /^register$/i }).waitFor({ timeout: 20000 })
+    await p.locator('#register .register-auth[aria-busy="false"]')
+      .getByRole('heading', { name: /^Sign in to (register|view your passport)$/i }).waitFor({ timeout: 20000 })
+  })
+  await step('signed-out passport redirects to sign-in', async () => {
+    await p.goto(BASE + '/makewithmakey/passport')
+    await p.waitForURL(BASE + '/makewithmakey/register', { timeout: 20000 })
   })
 } finally {
   const cleanup = await Promise.allSettled([
