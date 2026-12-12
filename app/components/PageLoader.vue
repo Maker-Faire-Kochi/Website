@@ -28,7 +28,7 @@ const props = withDefaults(defineProps<{
   posterSelector?: string
 }>(), {
   label: 'Maker Faire Kochi',
-  posterSelector: '.hero-stage .scene-poster img',
+  posterSelector: '.hero-stage .scene-poster img, .hero-art .scene-poster img',
 })
 
 /* Must stay below the CSS deadline (1200 ms): a later JS drop would restart a drop in flight. */
@@ -170,7 +170,13 @@ onBeforeUnmount(() => {
   overflow: hidden; /* the tilted, falling panel never widens the page */
   pointer-events: none;
   /* Starts at first paint, including with JavaScript disabled. */
-  animation: loader-gone 1ms linear calc(var(--deadline) + var(--drop)) forwards;
+  /* Longhands: the production minifier reordered the shorthand (calc() first = duration, 1ms = delay),
+     so the curtain hid at once and .is-ready brought it back over the page. */
+  animation-name: loader-gone;
+  animation-duration: 1ms;
+  animation-timing-function: linear;
+  animation-delay: calc(var(--deadline) + var(--drop));
+  animation-fill-mode: forwards;
 }
 
 .loader {
@@ -198,7 +204,13 @@ onBeforeUnmount(() => {
 }
 
 /* JS exit: new animation names restart the same motion now (a delay change alone would not). */
-.loader-deadline.is-ready { animation: loader-gone-now 1ms linear var(--drop) forwards; }
+.loader-deadline.is-ready {
+  animation-name: loader-gone-now;
+  animation-duration: 1ms;
+  animation-timing-function: linear;
+  animation-delay: var(--drop);
+  animation-fill-mode: forwards;
+}
 .is-ready .loader { animation: loader-drop-now var(--drop) linear both; }
 .is-ready .loader-body { animation: makey-hop-now var(--drop) linear both; }
 .is-ready .loader-fill { animation: none; transform: scaleX(1); }
