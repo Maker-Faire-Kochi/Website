@@ -644,6 +644,14 @@ vector scene" below documents that retired scene — read it as history, not as 
  native full load started on the CLICK (`mwm-isolation.client.ts`, capture-phase listener; the route middleware
  is the fallback for programmatic pushes), with `html[data-leaving]::before` as a bar until the next page paints.
  It used to start the router's bar, cancel, and leave the old page idle (loading, back to the page, new page).
+ **One curtain, longhand timings (2026-12-12).** Only `app.vue` renders `PageLoader` (the sprint landing used to
+ add a second one); its default `posterSelector` covers both heroes (`.hero-stage` home, `.hero-art` sprint).
+ The layer's hide animations are LONGHANDS: the production minifier turned the shorthand
+ `1ms linear calc(...)` into `calc(...) 1ms`, so 1.88 s became the duration and 1 ms the delay; the curtain hid
+ at first paint and `.is-ready` then brought it back over the page (page, loader, page). Never put a `var()`/
+ `calc()` time in an `animation` shorthand next to a literal time; check the built CSS in `.output/public/_nuxt/`.
+ **Signed out → sign-in:** sign-out lands on `/makewithmakey/register`, and `/makewithmakey/passport` replaces
+ itself with it once `/api/mwm/me` confirms signed out (`signedOut` in `useMwmAccount.ts`).
 - **`PageLoader.vue`** (2026-12-11): Makey hammers a nail while a label-maker tape prints the label
  and a ruler fills; then the panel DROPS away (lifts, falls with an ease-in, tilts 6°; Makey hops off).
  JS starts the drop once the hero poster decodes (>= 560 ms); the CSS-only deadline starts it at 1200 ms

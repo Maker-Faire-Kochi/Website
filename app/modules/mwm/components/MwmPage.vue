@@ -37,7 +37,6 @@ watch(() => route.hash, toGuide)
 
 <template>
   <div ref="landing" class="mwm mwm-landing">
-    <PageLoader label="Make with Makey" poster-selector=".hero-art .scene-poster img" />
     <MwmHero />
     <nav class="mwm-jump" aria-label="On this page">
       <div class="wrap">

@@ -11,7 +11,14 @@ definePageMeta({ layout: 'form' })
 useSeoMeta({ title: 'Your maker passport · Make with Makey', robots: 'noindex' })
 if (import.meta.server) useResponseHeader('Cache-Control').value = 'private, no-store'
 
-const { account, enabled, busy, errors, refresh } = useMwmAccount()
+const { account, signedOut, enabled, busy, errors, refresh } = useMwmAccount()
+// Signed out: the sign-in page. An answer from an earlier sprint page may be stale (signed in in another
+// tab since), so it is checked again before it sends anyone away.
+const toSignIn = () => navigateTo(REGISTER_LINK, { replace: true })
+if (import.meta.client) {
+  watch(signedOut, (out) => { if (out) void toSignIn() })
+  onMounted(async () => { if (signedOut.value && await refresh() && signedOut.value) void toSignIn() })
+}
 const mounted = ref(false)
 onMounted(() => { mounted.value = true })
 const loadingBook = computed(() => !mounted.value || (busy.value && !account.value?.registered))
