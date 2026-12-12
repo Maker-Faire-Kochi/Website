@@ -354,7 +354,7 @@ in `app/composables/useCountdown.ts`.
   straight onto a canvas (`composables/drawPassport.ts`, self-contained, small per-page functions): Passport
   2000x1300 or Story 1080x1920, preview = the PNG, `toBlob` + `<a download>`, plus Web Share "Share image" where
   `canShare({ files })`. The photo comes from `GET /api/mwm/photo` (owner-only bytes streamed from R2 via
-  `r2GetObject`, same-origin so the canvas is not tainted; no id or key read from the request; 404 none, 503 no R2;
+  the `MWM_BUCKET` binding, same-origin so the canvas is not tainted; no id or key read from the request; 404 none, 503 no R2;
   NOT `requireMwmParticipant`, whose Origin check a same-origin GET never passes). On failure Makey stands in.
   Fonts: `loadPassportFonts()` waits for the print-swapped Google Fonts sheet first, or Dela falls back to Arial Black.
 - **Rewards use confirmed membership.** `shared/mwm/rewards.ts` follows `REWARDS` in the schedule.
