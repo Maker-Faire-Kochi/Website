@@ -27,6 +27,19 @@ function aim() {
  */
 const live = ref(false)
 const book3d = ref<{ action(name: string): string | null } | null>(null)
+/**
+ * In a column of 40rem or less (the CSS container query) the book's cell is portrait, and the 3D book
+ * is the notepad layout that opens top to bottom.
+ */
+const demo = ref<HTMLElement | null>(null)
+const tall = ref(false)
+let ro: ResizeObserver | null = null
+onMounted(() => {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  ro = new ResizeObserver(([e]) => { if (e) tall.value = e.contentRect.width <= 40 * rem })
+  ro.observe(demo.value!)
+})
+onBeforeUnmount(() => ro?.disconnect())
 const bookStatus = ref('')
 /** Page by hand (the book also turns on a tap: left half back, right half on). Stops the autoplay. */
 function page(name: 'prev' | 'next') {
@@ -91,7 +104,7 @@ const sampleWeeks = WEEKS.map((week, i) => {
   <section id="rewards" class="field field-yellow pp-section" aria-labelledby="rewards-title">
     <div class="wrap">
       <div id="passport" class="hbox mwm-anchor" data-reveal><h2 id="rewards-title" class="display-2">Your passport</h2></div>
-      <div class="passport-demo">
+      <div ref="demo" class="passport-demo">
         <p class="pp-cover-line">
           <span>Maker Passport <span aria-hidden="true">·</span> Make with Makey <span aria-hidden="true">·</span> Maker Faire Kochi</span>
           <span class="pp-sample-tag">Sample</span>
@@ -106,7 +119,7 @@ const sampleWeeks = WEEKS.map((week, i) => {
         </p>
         <div class="passport-pair">
           <div class="pp-stack">
-            <ThreeSceneSlot ref="book3d" scene="mwm-passport" class="pp-v2" data-focus="0.069 0.931 0.143 0.857" input-host=".pp-stack" aria-hidden="true" @playable="live = $event" @unavailable="live = false" />
+            <ThreeSceneSlot ref="book3d" :key="tall ? 'tall' : 'wide'" :scene="tall ? 'mwm-passport-tall' : 'mwm-passport'" class="pp-v2" data-focus="0.069 0.931 0.143 0.857" input-host=".pp-stack" aria-hidden="true" @playable="live = $event" @unavailable="live = false" />
             <div ref="book" class="pp-book" :class="{ 'visually-hidden': live }" role="group" aria-label="Sample maker passport" data-reveal="effect">
               <div class="pp-spread">
                 <div class="pp-leaf pp-leaf-id">
@@ -632,6 +645,9 @@ const sampleWeeks = WEEKS.map((week, i) => {
 @container pp-demo (max-width: 40rem) {
   .passport-pair { grid-template-columns: minmax(0, 1fr); justify-items: center; }
   .pp-book, .pp-stack { justify-self: stretch; translate: none; }
+  /* The 3D book opens top to bottom here (mwm-passport-tall): a portrait cell, capped to the screen. */
+  .pp-stack { inline-size: min(100%, 62svh * 8 / 11); justify-self: center; }
+  .pp-stack::before { aspect-ratio: 8 / 11; }
   .passport-makey { width: min(11rem, 50%) !important; }
 }
 
