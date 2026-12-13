@@ -20,6 +20,11 @@ import { stampDate } from '~~/shared/mwm/stampDate'
  *
  * Shown on the landing sample (MwmRewards.vue). Tap the right half for the next page, the left
  * half for the previous.
+ *
+ * Tall (`mwm-passport-tall`, narrow screens): the same book turned a quarter, so it opens like a
+ * notepad with the spine across the middle and pages flipping up. Every page and the cover carry a
+ * landscape layout, drawn upright for that view. Tap the bottom half for the next page, the top for
+ * the previous.
  */
 
 const W = 0.088, H = 0.125, CORNER = 0.0035
@@ -34,7 +39,7 @@ const PX_MM = 7 // texture resolution
 const COVER_PAD = 0.0022
 const GRAIN = 9 // leather normal gain
 
-/** A stamp on a page, in page millimetres from the top-left as printed. */
+/** A stamp on a page, in millimetres from the top-left of its layout (landscape when tall). */
 interface Mark { x: number, y: number, r: number, ink: string, top: string, mid: string, tilt: number, seed: number, done: boolean }
 interface Sheet { marks: Mark[], redraw(): void }
 interface Faces { front: THREE.Material, back: THREE.Material, edge: 'front' | 'back', shade: [boolean, boolean] }
@@ -50,7 +55,7 @@ interface Leaf {
   key: string // inputs of the last shape, to skip leaves that did not move
 }
 
-const create: SceneFactory = async (ctx) => {
+const passport = (tall: boolean): SceneFactory => async (ctx) => {
   const scene = new THREE.Scene()
   const env = studio()
   scene.environment = env
@@ -67,9 +72,11 @@ const create: SceneFactory = async (ctx) => {
 
   const camera = new THREE.PerspectiveCamera(26, 1, 0.01, 4)
   const book = new THREE.Group()
+  // Tall: the book's x (spine to fore edge) points down the screen, so turned pages go up.
+  if (tall) book.rotation.y = -Math.PI / 2
   scene.add(book)
 
-  const art = await paintAll(env)
+  const art = await paintAll(env, tall)
   const disposables: { dispose(): void }[] = [...art.all]
 
   // ── Leaves ──
@@ -162,7 +169,8 @@ const create: SceneFactory = async (ctx) => {
 
   /** Where a mark sits on its page right now, in book space (left page = a leaf's back, right = a front). */
   function markAt(L: Leaf, mark: Mark, side: 'left' | 'right') {
-    const fx = mark.x / (L.w * 1000), v = (1 - mark.y / (L.h * 1000)) * L.h
+    const [mx, my] = tall ? [mark.y, H * 1000 - mark.x] : [mark.x, mark.y]
+    const fx = mx / (L.w * 1000), v = (1 - my / (L.h * 1000)) * L.h
     const u = (side === 'right' ? fx : 1 - fx) * L.w
     const off = side === 'right' ? L.t / 2 : -L.t / 2
     const [x, y, f] = sample(L, u, v)
@@ -333,7 +341,7 @@ const create: SceneFactory = async (ctx) => {
     thread.visible = spread === mid + 1 && !turn
     // Centre the closed book; the open spread on the spine.
     const open = smooth(front.p)
-    book.position.x = -CW / 2 * (1 - open)
+    book.position[tall ? 'z' : 'x'] = -CW / 2 * (1 - open)
     // The texture's book rectangle is 1/SHADOW_PAD of the plane: match it to the book, nudged away from the key light.
     shadow.scale.set(CW * (1 + open) * SHADOW_PAD, 1, CH * SHADOW_PAD)
     shadow.position.set(CW / 2 * (1 - open) + 0.0012, -0.0002, 0.0018)
@@ -412,7 +420,9 @@ const create: SceneFactory = async (ctx) => {
       // Nearly straight on, as the book is shown on a page; a little tilt keeps the depth readable.
       const tilt = 1.43 // radians from the table (82 deg)
       const half = THREE.MathUtils.degToRad(camera.fov / 2)
-      const dist = Math.max(0.1 / (Math.tan(half) * camera.aspect), 0.073 / Math.tan(half))
+      // Half the open book's size on screen, with a margin: wide side by side, tall one above the other.
+      const [hw, hh] = tall ? [0.073, 0.1] : [0.1, 0.073]
+      const dist = Math.max(hw / (Math.tan(half) * camera.aspect), hh / Math.tan(half))
       camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist)
       camera.lookAt(0, 0, 0)
       camera.updateProjectionMatrix()
@@ -420,7 +430,7 @@ const create: SceneFactory = async (ctx) => {
     pointer(p) {
       if (p.kind !== 'tap') return
       auto = false
-      go(p.ndc.x > 0 ? +1 : -1)
+      go(tall ? (p.ndc.y < 0 ? +1 : -1) : (p.ndc.x > 0 ? +1 : -1))
     },
     action(name) {
       if (name === 'replay') { replay(); return 'Replaying the passport' }
@@ -438,7 +448,8 @@ const create: SceneFactory = async (ctx) => {
     },
   }
 }
-export default create
+export default passport(false)
+export const tall = passport(true)
 
 /**
  * Makey's passport photo: the site's own Makey render (the `mwm-buddy` poster, head and chest, cropped to 35:45
@@ -590,7 +601,6 @@ function softShadow() {
 }
 
 // ── Artwork ──────────────────────────────────────────────────────────────
-// ponytail: prototype pages are drawn here; the real build should share drawPassport.ts.
 
 const PW = Math.round(88 * PX_MM), PH = Math.round(125 * PX_MM)
 const INK = '#26306B', RED = '#B0161E', GREEN = '#1D6644'
@@ -635,7 +645,7 @@ async function image(src: string) {
   return img
 }
 
-async function paintAll(env: THREE.Texture) {
+async function paintAll(env: THREE.Texture, tall: boolean) {
   if (document.fonts) {
     await Promise.all([`400 40px ${DISPLAY}`, `400 40px ${TEXT}`, `700 40px ${TEXT}`, '600 40px "Noto Sans Malayalam"']
       .map(f => document.fonts.load(f, 'MAKEY passport മേക്കർ').catch(() => [])))
@@ -643,6 +653,12 @@ async function paintAll(env: THREE.Texture) {
   const [guilloche, leather, photo] = await Promise.all([image('/img/passport/guilloche.svg'), image('/img/passport/leather-normal.jpg'), image('/img/passport/makey-photo.webp')])
   const all: { dispose(): void }[] = []
   const sheets = new Map<THREE.Material, Sheet>()
+  // Tall pages are laid out landscape (LW x LH) and turned a quarter onto the portrait canvas, so
+  // they read upright once the book is turned. Their hinge is at the top (front) or bottom (back).
+  const LW = tall ? PH : PW, LH = tall ? PW : PH
+  const upright = (g: Ctx) => { if (tall) { g.translate(0, PH); g.rotate(-Math.PI / 2) } }
+  // Pages hinged at the top keep their first line out of the crease.
+  const drop = (spine: 'left' | 'right') => tall && spine === 'left' ? 3 : 0
   const paper = (c: HTMLCanvasElement, roughness = 0.88) => {
     const map = texture(c)
     const m = new THREE.MeshStandardMaterial({ map, roughness, alphaTest: 0.5, vertexColors: true })
@@ -681,11 +697,13 @@ async function paintAll(env: THREE.Texture) {
     g.fillText(t, x, y)
     g.letterSpacing = '0px'
   }
-  const folio = (g: Ctx, n: number, spine: 'left' | 'right') => text(g, String(n), spine === 'left' ? PW - mm(7) : mm(7), PH - mm(5), 2.6, { align: spine === 'left' ? 'right' : 'left', weight: 700 })
+  const folio = (g: Ctx, n: number, spine: 'left' | 'right') => tall
+    ? text(g, String(n), LW - mm(7), spine === 'left' ? LH - mm(5) : mm(9), 2.6, { align: 'right', weight: 700 })
+    : text(g, String(n), spine === 'left' ? PW - mm(7) : mm(7), PH - mm(5), 2.6, { align: spine === 'left' ? 'right' : 'left', weight: 700 })
   const header = (g: Ctx, title: string, spine: 'left' | 'right') => {
-    const x0 = spine === 'left' ? mm(9) : mm(6)
-    text(g, title, x0, mm(11), 3.4, { font: DISPLAY, weight: 400, track: 0.08 })
-    text(g, 'MAKE WITH MAKEY · MAKER FAIRE KOCHI', x0, mm(15.5), 1.9, { weight: 700, track: 0.12, color: '#5A628F' })
+    const x0 = tall ? mm(8) : spine === 'left' ? mm(9) : mm(6), y0 = mm(11 + drop(spine))
+    text(g, title, x0, y0, 3.4, { font: DISPLAY, weight: 400, track: 0.08 })
+    text(g, 'MAKE WITH MAKEY · MAKER FAIRE KOCHI', x0, y0 + mm(4.5), 1.9, { weight: 700, track: 0.12, color: '#5A628F' })
   }
 
   // A rubber stamp: ring of text, centre date, uneven ink.
@@ -734,8 +752,11 @@ async function paintAll(env: THREE.Texture) {
     const redraw = () => {
       g.clearRect(0, 0, PW, PH)
       ground(g, tint, seed)
+      g.save()
+      upright(g)
       draw(g)
       for (const k of list) if (k.done) stamp(g, mm(k.x), mm(k.y), mm(k.r), k.ink, k.top, k.mid, k.tilt, k.seed)
+      g.restore()
       clipLeaf(g, spine)
       m.map!.needsUpdate = true
     }
@@ -746,50 +767,73 @@ async function paintAll(env: THREE.Texture) {
 
   // The sample passport is Makey's own: his portrait, his details, his signature.
   const portrait = makeyPortrait(photo)
-  const data = page('left', '#B9D6E6', 11, (g) => {
-    header(g, 'PASSPORT', 'left')
-    text(g, 'പാസ്‌പോർട്ട്', mm(9), mm(21), 2.4, { font: '"Noto Sans Malayalam"', color: '#5A628F' })
-    g.drawImage(portrait, mm(9), mm(27), mm(30), mm(38.6))
-    const rows: [string, string][] = [['Type / Code', 'P · MWM'], ['Surname', 'MAKEY'], ['Given names', 'THE ROBOT'], ['Passport no.', 'MWM-27-00001'], ['Designation', 'MASCOT · MAKER'], ['Home district', 'ERNAKULAM'], ['Date of issue', '01 DEC 2026']]
-    rows.forEach(([k, v], i) => {
-      const y = mm(29.5 + i * 6)
-      text(g, k, mm(43), y, 1.8, { color: '#5A628F', weight: 600 })
-      text(g, v, mm(43), y + mm(3), 2.7, { weight: 700 })
-    })
-    // Signature, then the photo's ghost image at the right, as real data pages carry.
-    text(g, 'Makey', mm(12), mm(82), 6, { font: 'cursive', weight: 400 })
+  const rows: [string, string][] = [['Type / Code', 'P · MWM'], ['Surname', 'MAKEY'], ['Given names', 'THE ROBOT'], ['Passport no.', 'MWM-27-00001'], ['Designation', 'MASCOT · MAKER'], ['Home district', 'ERNAKULAM'], ['Date of issue', '01 DEC 2026']]
+  const field = (g: Ctx, [k, v]: [string, string], x: number, y: number) => {
+    text(g, k, mm(x), mm(y), 1.8, { color: '#5A628F', weight: 600 })
+    text(g, v, mm(x), mm(y + 3), 2.7, { weight: 700 })
+  }
+  const signature = (g: Ctx, x: number, y: number, w: number) => {
+    text(g, 'Makey', mm(x + 3), mm(y), 6, { font: 'cursive', weight: 400 })
     g.strokeStyle = 'rgba(38,48,107,0.5)'
     g.lineWidth = mm(0.2)
-    g.beginPath(); g.moveTo(mm(9), mm(84)); g.lineTo(mm(52), mm(84)); g.stroke()
-    text(g, 'Holder’s signature', mm(9), mm(87.5), 1.7, { color: '#5A628F', weight: 600 })
-    // Ghost image: the photo again, faint.
+    g.beginPath(); g.moveTo(mm(x), mm(y + 2)); g.lineTo(mm(x + w), mm(y + 2)); g.stroke()
+    text(g, 'Holder’s signature', mm(x), mm(y + 5.5), 1.7, { color: '#5A628F', weight: 600 })
+  }
+  // MRZ: printed on the paper, not on a white box, stretched to the page's width.
+  const mrz = (g: Ctx, y: number, size: number, step: number) => {
+    const lines = mrzLines({ name: 'Makey', passportNumber: 'MWM-27-00001', handle: 'makey', issued: '2026-12-01', expires: '2027-02-06' })
+    g.font = `500 ${mm(size)}px ${MONO}`
+    g.fillStyle = '#1f2230'
+    g.textAlign = 'left'
+    const fitW = LW - mm(14)
+    for (const [k, line] of lines.entries()) {
+      g.save(); g.translate(mm(7), mm(y + k * step)); g.scale(fitW / g.measureText(line).width, 1); g.fillText(line, 0, 0); g.restore()
+    }
+  }
+  const data = page('left', '#B9D6E6', 11, (g) => {
+    header(g, 'PASSPORT', 'left')
+    const y0 = drop('left')
+    text(g, 'പാസ്‌പോർട്ട്', mm(tall ? 8 : 9), mm(21 + y0), 2.4, { font: '"Noto Sans Malayalam"', color: '#5A628F' })
+    if (tall) {
+      // Photo left; the fields in two columns; signature under the second; ghost image under the first.
+      g.drawImage(portrait, mm(8), mm(27), mm(28), mm(36))
+      rows.forEach((r, i) => field(g, r, i < 4 ? 42 : 84, 28 + (i % 4) * 6.5))
+      signature(g, 84, 54, 34)
+      g.globalAlpha = 0.2
+      g.drawImage(portrait, mm(66), mm(55), mm(10), mm(13))
+      g.globalAlpha = 1
+      mrz(g, 75, 3.6, 5.6)
+      return
+    }
+    g.drawImage(portrait, mm(9), mm(27), mm(30), mm(38.6))
+    rows.forEach((r, i) => field(g, r, 43, 29.5 + i * 6))
+    // Signature, then the photo's ghost image at the right, as real data pages carry.
+    signature(g, 9, 82, 43)
     g.globalAlpha = 0.2
     g.drawImage(portrait, mm(62), mm(73), mm(14), mm(18))
     g.globalAlpha = 1
-    // MRZ: printed on the paper, not on a white box.
-    const [l1, l2] = mrzLines({ name: 'Makey', passportNumber: 'MWM-27-00001', handle: 'makey', issued: '2026-12-01', expires: '2027-02-06' })
-    g.font = `500 ${mm(3.05)}px ${MONO}`
-    g.fillStyle = '#1f2230'
-    g.textAlign = 'left'
-    const fitW = PW - mm(14)
-    for (const [k, line] of [l1, l2].entries()) {
-      g.save(); g.translate(mm(7), PH - mm(13) + k * mm(5.4)); g.scale(fitW / g.measureText(line).width, 1); g.fillText(line, 0, 0); g.restore()
-    }
+    mrz(g, 112, 3.05, 5.4)
   })
   // One page per challenge week (1-4), each with an empty slot the week's stamp lands in.
   const WEEK_INK = ['', RED, GREEN, '#57288A', '#145B78']
-  const weeks = WEEKS.filter(w => w.id > 0).map((w, i) => page(i % 2 ? 'left' : 'right', ['#E8C9C3', '#D6E3C8', '#D9D0E8', '#C9DCE6'][i]!, 23 + i * 7, (g) => {
-    header(g, 'VISAS', i % 2 ? 'left' : 'right')
-    text(g, `WEEK ${w.id}`, mm(9), mm(27), 3, { weight: 800, track: 0.08 })
-    text(g, w.short.toUpperCase(), mm(9), mm(31.5), 2.1, { weight: 700, track: 0.1, color: '#5A628F' })
-    // The slot: a dotted ring where the officer's stamp goes.
-    g.setLineDash([mm(0.6), mm(1)])
-    g.strokeStyle = 'rgba(38,48,107,0.35)'
-    g.lineWidth = mm(0.25)
-    g.beginPath(); g.arc(mm(46), mm(66), mm(17), 0, 7); g.stroke()
-    g.setLineDash([])
-    folio(g, 2 + i, i % 2 ? 'left' : 'right')
-  }, [{ x: 46, y: 66, r: 14, ink: WEEK_INK[w.id]!, top: `WEEK ${w.id} · ACCEPTED`, mid: stampDate(w.opens).slice(0, 6), tilt: [-0.12, 0.18, -0.06, 0.12][i]!, seed: 7 + i * 12 }]))
+  // The stamp slot: under the title (portrait), or beside it (landscape).
+  const [sx, sy] = tall ? [84, 47] : [46, 66]
+  const weeks = WEEKS.filter(w => w.id > 0).map((w, i) => {
+    const spine = i % 2 ? 'left' : 'right'
+    return page(spine, ['#E8C9C3', '#D6E3C8', '#D9D0E8', '#C9DCE6'][i]!, 23 + i * 7, (g) => {
+      header(g, 'VISAS', spine)
+      const x0 = tall ? 8 : 9, y0 = drop(spine)
+      text(g, `WEEK ${w.id}`, mm(x0), mm(27 + y0), 3, { weight: 800, track: 0.08 })
+      text(g, w.short.toUpperCase(), mm(x0), mm(31.5 + y0), 2.1, { weight: 700, track: 0.1, color: '#5A628F' })
+      // The slot: a dotted ring where the officer's stamp goes.
+      g.setLineDash([mm(0.6), mm(1)])
+      g.strokeStyle = 'rgba(38,48,107,0.35)'
+      g.lineWidth = mm(0.25)
+      g.beginPath(); g.arc(mm(sx), mm(sy), mm(17), 0, 7); g.stroke()
+      g.setLineDash([])
+      folio(g, 2 + i, spine)
+    }, [{ x: sx, y: sy, r: 14, ink: WEEK_INK[w.id]!, top: `WEEK ${w.id} · ACCEPTED`, mid: stampDate(w.opens).slice(0, 6), tilt: [-0.12, 0.18, -0.06, 0.12][i]!, seed: 7 + i * 12 }])
+  })
   await nextTask()
   const blankFront = [0, 1].map(k => page('left', '#C9D3EA', 50 + k, (g) => { header(g, 'VISAS', 'left') }))
   const blankBack = [0, 1].map(k => page('right', '#C9D3EA', 60 + k, (g) => { header(g, 'VISAS', 'right') }))
@@ -802,8 +846,12 @@ async function paintAll(env: THREE.Texture) {
     g.globalAlpha = 0.55
     g.drawImage(guilloche, 0, 0, PW, PH)
     g.globalAlpha = 1
-    text(g, 'This passport records a maker’s builds.', PW / 2, PH - mm(14), 2.2, { align: 'center', color: '#3B2CB0' })
-    text(g, 'Keep it. Fill it.', PW / 2, PH - mm(10), 2.2, { align: 'center', color: '#3B2CB0' })
+    g.save()
+    upright(g)
+    const y = tall ? LH / 2 : LH - mm(14)
+    text(g, 'This passport records a maker’s builds.', LW / 2, y, 2.2, { align: 'center', color: '#3B2CB0' })
+    text(g, 'Keep it. Fill it.', LW / 2, y + mm(4), 2.2, { align: 'center', color: '#3B2CB0' })
+    g.restore()
     clipLeaf(g, spine)
     return paper(c, 0.8)
   }
@@ -812,9 +860,9 @@ async function paintAll(env: THREE.Texture) {
 
   // The boards are per-pixel bakes: yield around each so no single task blocks input on a phone.
   await nextTask()
-  const coverFront = board(true, leather, env, all)
+  const coverFront = board(true, tall, leather, env, all)
   await nextTask()
-  const coverBack = board(false, leather, env, all)
+  const coverBack = board(false, tall, leather, env, all)
   return { all, sheets, data, weeks, blankFront, blankBack, endFront, endBack, coverFront, coverBack }
 }
 
@@ -822,7 +870,7 @@ async function paintAll(env: THREE.Texture) {
  * The board: coated blue with a leather grain, a hinge groove pressed near the spine, and gold foil
  * hot-stamped INTO it (a deboss in the normal map, metal + low roughness where the foil is).
  */
-function board(front: boolean, leather: HTMLImageElement, env: THREE.Texture, all: { dispose(): void }[]) {
+function board(front: boolean, tall: boolean, leather: HTMLImageElement, env: THREE.Texture, all: { dispose(): void }[]) {
   const CPW = Math.round((W + COVER_PAD) * 1000 * PX_MM), CPH = Math.round((H + COVER_PAD) * 1000 * PX_MM)
   const spine = front ? 'left' : 'right'
   // Foil mask, drawn once and used three times.
@@ -830,37 +878,59 @@ function board(front: boolean, leather: HTMLImageElement, env: THREE.Texture, al
   m.fillStyle = '#000'
   m.fillRect(0, 0, CPW, CPH)
   m.fillStyle = m.strokeStyle = '#fff'
-  if (front) {
+  // Laid out landscape when tall, turned a quarter like the pages.
+  const LW = tall ? CPH : CPW, LH = tall ? CPW : CPH
+  m.save()
+  if (tall) { m.translate(0, CPH); m.rotate(-Math.PI / 2) }
+  const crest = (x: number, y: number) => {
     const s = mm(30) / 64
-    m.save(); m.translate(CPW / 2 - mm(15), mm(24)); m.scale(s, s)
+    m.save(); m.translate(x, y); m.scale(s, s)
     m.fill(new Path2D(GEAR), 'evenodd'); m.fill(new Path2D(M))
     m.lineWidth = 1; m.setLineDash([1.4, 1.6]); m.beginPath(); m.arc(32, 32, 19.5, 0, 7); m.stroke(); m.setLineDash([])
     m.restore()
-    m.textAlign = 'center'
-    m.font = `600 ${mm(3.2)}px "Noto Sans Malayalam"`
-    m.fillText('മേക്കർ പാസ്‌പോർട്ട്', CPW / 2, mm(66))
-    m.font = `400 ${mm(8.2)}px ${DISPLAY}`
-    m.letterSpacing = `${mm(0.5)}px`
-    m.fillText('MAKER', CPW / 2, mm(78))
-    m.fillText('PASSPORT', CPW / 2, mm(88))
-    m.font = `700 ${mm(2.3)}px ${TEXT}`
-    m.letterSpacing = `${mm(0.35)}px`
-    m.fillText('MAKE WITH MAKEY · MAKER FAIRE KOCHI 2027', CPW / 2, mm(95))
-    m.letterSpacing = '0px'
-    // The chip symbol.
+  }
+  const chip = (cx: number, cy: number) => {
     m.lineWidth = mm(0.45)
-    const cx = CPW / 2, cy = CPH - mm(15)
     m.strokeRect(cx - mm(5), cy - mm(3.2), mm(10), mm(6.4))
     m.beginPath(); m.arc(cx, cy, mm(1.7), 0, 7); m.stroke()
-    m.beginPath(); m.moveTo(cx - mm(5), cy - mm(0.7)); m.lineTo(cx - mm(1.7), cy - mm(0.7)); m.moveTo(cx + mm(1.7), cy - mm(0.7)); m.lineTo(cx + mm(5), cy - mm(0.7))
-    m.moveTo(cx - mm(5), cy + mm(0.7)); m.lineTo(cx - mm(1.7), cy + mm(0.7)); m.moveTo(cx + mm(1.7), cy + mm(0.7)); m.lineTo(cx + mm(5), cy + mm(0.7)); m.stroke()
+    m.beginPath()
+    for (const dy of [-0.7, 0.7]) {
+      m.moveTo(cx - mm(5), cy + mm(dy)); m.lineTo(cx - mm(1.7), cy + mm(dy))
+      m.moveTo(cx + mm(1.7), cy + mm(dy)); m.lineTo(cx + mm(5), cy + mm(dy))
+    }
+    m.stroke()
+  }
+  const line = (t: string, font: string, track: number, x: number, y: number) => {
+    m.font = font
+    m.letterSpacing = `${mm(track)}px`
+    m.fillText(t, x, y)
+    m.letterSpacing = '0px'
+  }
+  if (front && tall) {
+    // Crest on the left, the title block beside it, the chip in the far corner.
+    crest(mm(12), mm(27))
+    m.textAlign = 'left'
+    const x = mm(50)
+    line('മേക്കർ പാസ്‌പോർട്ട്', `600 ${mm(3.2)}px "Noto Sans Malayalam"`, 0, x, mm(33))
+    line('MAKER', `400 ${mm(8.2)}px ${DISPLAY}`, 0.5, x, mm(45))
+    line('PASSPORT', `400 ${mm(8.2)}px ${DISPLAY}`, 0.5, x, mm(55))
+    line('MAKE WITH MAKEY · MAKER FAIRE KOCHI 2027', `700 ${mm(2)}px ${TEXT}`, 0.25, x, mm(62))
+    chip(LW - mm(16), LH - mm(12))
+  }
+  else if (front) {
+    crest(LW / 2 - mm(15), mm(24))
+    m.textAlign = 'center'
+    line('മേക്കർ പാസ്‌പോർട്ട്', `600 ${mm(3.2)}px "Noto Sans Malayalam"`, 0, LW / 2, mm(66))
+    line('MAKER', `400 ${mm(8.2)}px ${DISPLAY}`, 0.5, LW / 2, mm(78))
+    line('PASSPORT', `400 ${mm(8.2)}px ${DISPLAY}`, 0.5, LW / 2, mm(88))
+    line('MAKE WITH MAKEY · MAKER FAIRE KOCHI 2027', `700 ${mm(2.3)}px ${TEXT}`, 0.35, LW / 2, mm(95))
+    chip(LW / 2, LH - mm(15))
   }
   else {
     m.textAlign = 'center'
-    m.font = `700 ${mm(2)}px ${TEXT}`
-    m.letterSpacing = `${mm(0.4)}px`
-    m.fillText('MAKERFAIRE.IN', CPW / 2, CPH - mm(12))
+    line('MAKERFAIRE.IN', `700 ${mm(2)}px ${TEXT}`, 0.4, LW / 2, tall ? mm(14) : LH - mm(12))
   }
+  m.restore()
   const mask = m.getImageData(0, 0, CPW, CPH).data
 
   // Height: foil pressed in, plus the hinge groove 6 mm from the fold.
