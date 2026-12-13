@@ -21,8 +21,21 @@ function aim() {
     .map(origin => ({ origin, ink: origin.dataset.ink === 'red' ? 'red' as const : 'blue' as const })))
 }
 
+/**
+ * The WebGL booklet (`mwm-passport`) when it is playing; the HTML book below stays as the fallback
+ * for reduced motion, Save-Data, no WebGL and before the first frame.
+ */
+const live = ref(false)
+const book3d = ref<{ action(name: string): string | null } | null>(null)
+const bookStatus = ref('')
+/** Page by hand (the book also turns on a tap: left half back, right half on). Stops the autoplay. */
+function page(name: 'prev' | 'next') {
+  bookStatus.value = book3d.value?.action(name) ?? ''
+}
+
 /** Close the book and open it again: the CSS keys every step off the reveal state. */
 function replay() {
+  if (live.value) return void book3d.value?.action('replay')
   const el = book.value
   if (!el) return
   aim()
@@ -82,96 +95,106 @@ const sampleWeeks = WEEKS.map((week, i) => {
         <p class="pp-cover-line">
           <span>Maker Passport <span aria-hidden="true">·</span> Make with Makey <span aria-hidden="true">·</span> Maker Faire Kochi</span>
           <span class="pp-sample-tag">Sample</span>
-          <button v-if="mounted && view === 'running'" type="button" class="pp-replay" @click="replay">Replay</button>
+          <span v-if="mounted && view === 'running'" class="pp-keys">
+            <template v-if="live">
+              <button type="button" class="pp-replay" @click="page('prev')">Previous page</button>
+              <button type="button" class="pp-replay" @click="page('next')">Next page</button>
+            </template>
+            <button type="button" class="pp-replay" @click="replay">Replay</button>
+          </span>
+          <span class="visually-hidden" role="status">{{ bookStatus }}</span>
         </p>
         <div class="passport-pair">
-          <div ref="book" class="pp-book" role="group" aria-label="Sample maker passport" data-reveal="effect">
-            <div class="pp-spread">
-              <div class="pp-leaf pp-leaf-id">
-                <div class="pp-page pp-paper pp-id">
-                  <p class="pp-page-head" aria-hidden="true"><span>Passport</span><span>Type P · MWM</span></p>
-                  <div class="pp-id-body">
-                    <div class="pp-photo" aria-hidden="true">
-                      <svg viewBox="0 0 60 72" focusable="false">
-                        <path d="M30 6v7" />
-                        <circle cx="30" cy="5" r="2.6" />
-                        <rect x="15" y="13" width="30" height="24" rx="6" />
-                        <circle cx="24" cy="25" r="3.2" class="pp-eye" />
-                        <circle cx="36" cy="25" r="3.2" class="pp-eye" />
-                        <path d="M25 31.5h10" />
-                        <path d="M26 37v5h8v-5" />
-                        <path d="M8 72v-14c0-9 7-16 16-16h12c9 0 16 7 16 16v14" />
-                      </svg>
+          <div class="pp-stack">
+            <ThreeSceneSlot ref="book3d" scene="mwm-passport" class="pp-v2" data-focus="0.069 0.931 0.143 0.857" input-host=".pp-stack" aria-hidden="true" @playable="live = $event" @unavailable="live = false" />
+            <div ref="book" class="pp-book" :class="{ 'visually-hidden': live }" role="group" aria-label="Sample maker passport" data-reveal="effect">
+              <div class="pp-spread">
+                <div class="pp-leaf pp-leaf-id">
+                  <div class="pp-page pp-paper pp-id">
+                    <p class="pp-page-head" aria-hidden="true"><span>Passport</span><span>Type P · MWM</span></p>
+                    <div class="pp-id-body">
+                      <div class="pp-photo" aria-hidden="true">
+                        <svg viewBox="0 0 60 72" focusable="false">
+                          <path d="M30 6v7" />
+                          <circle cx="30" cy="5" r="2.6" />
+                          <rect x="15" y="13" width="30" height="24" rx="6" />
+                          <circle cx="24" cy="25" r="3.2" class="pp-eye" />
+                          <circle cx="36" cy="25" r="3.2" class="pp-eye" />
+                          <path d="M25 31.5h10" />
+                          <path d="M26 37v5h8v-5" />
+                          <path d="M8 72v-14c0-9 7-16 16-16h12c9 0 16 7 16 16v14" />
+                        </svg>
+                      </div>
+                      <dl class="pp-fields">
+                        <div class="pp-field pp-field-name">
+                          <dt>Name</dt>
+                          <dd class="pp-name">Your name</dd>
+                        </div>
+                        <div class="pp-field pp-field-wide">
+                          <dt>Passport no.</dt>
+                          <dd class="pp-no">MWM-27-00000</dd>
+                        </div>
+                        <div class="pp-field">
+                          <dt>Issued</dt>
+                          <dd>When you register</dd>
+                        </div>
+                        <div class="pp-field">
+                          <dt>Valid</dt>
+                          <dd>Dec 2026 to Feb 2027</dd>
+                        </div>
+                      </dl>
                     </div>
-                    <dl class="pp-fields">
-                      <div class="pp-field pp-field-name">
-                        <dt>Name</dt>
-                        <dd class="pp-name">Your name</dd>
-                      </div>
-                      <div class="pp-field pp-field-wide">
-                        <dt>Passport no.</dt>
-                        <dd class="pp-no">MWM-27-00000</dd>
-                      </div>
-                      <div class="pp-field">
-                        <dt>Issued</dt>
-                        <dd>When you register</dd>
-                      </div>
-                      <div class="pp-field">
-                        <dt>Valid</dt>
-                        <dd>Dec 2026 to Feb 2027</dd>
-                      </div>
-                    </dl>
+                    <p class="pp-mrz" aria-hidden="true">
+                      <span>P&lt;MWM&lt;&lt;YOUR&lt;NAME&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</span>
+                      <span>MWM2700000&lt;0IND2612147&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;04</span>
+                    </p>
                   </div>
-                  <p class="pp-mrz" aria-hidden="true">
-                    <span>P&lt;MWM&lt;&lt;YOUR&lt;NAME&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</span>
-                    <span>MWM2700000&lt;0IND2612147&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;04</span>
-                  </p>
+                  <span class="pp-turn-shade" aria-hidden="true" />
                 </div>
-                <span class="pp-turn-shade" aria-hidden="true" />
-              </div>
 
-              <div class="pp-leaf pp-leaf-visas">
-                <div class="pp-page pp-paper pp-visas">
-                  <p class="pp-page-head" aria-hidden="true"><span>Visas</span><span>Weekly stamps</span></p>
-                  <ol class="pp-slots" aria-label="Sample passport weeks" role="list">
-                    <li v-for="w in sampleWeeks" :key="w.week" class="pp-slot" :class="{ 'is-empty': !w.status }">
-                      <span class="label pp-slot-week"><span class="visually-hidden">Week </span><span aria-hidden="true">W</span>{{ w.week }}</span>
-                      <span v-if="w.status" class="pp-slot-status">{{ w.status }}</span>
-                      <span v-else class="visually-hidden">Not stamped yet</span>
-                      <span v-if="w.stamp" class="pp-punch-spot" :data-ink="w.stamp.ink" :style="w.style" aria-hidden="true">
-                        <span class="pp-stamp-wrap" :class="`pp-ink--${w.stamp.ink}`">
-                          <span class="pp-lift" />
-                          <span class="pp-ink" :class="[`pp-ink--${w.stamp.shape}`, `pp-ink--${w.stamp.ink}`]">
-                            <span>{{ w.top }}</span>
-                            <span class="pp-ink-mid">W{{ w.week }}</span>
-                            <span>{{ w.bottom }}</span>
+                <div class="pp-leaf pp-leaf-visas">
+                  <div class="pp-page pp-paper pp-visas">
+                    <p class="pp-page-head" aria-hidden="true"><span>Visas</span><span>Weekly stamps</span></p>
+                    <ol class="pp-slots" aria-label="Sample passport weeks" role="list">
+                      <li v-for="w in sampleWeeks" :key="w.week" class="pp-slot" :class="{ 'is-empty': !w.status }">
+                        <span class="label pp-slot-week"><span class="visually-hidden">Week </span><span aria-hidden="true">W</span>{{ w.week }}</span>
+                        <span v-if="w.status" class="pp-slot-status">{{ w.status }}</span>
+                        <span v-else class="visually-hidden">Not stamped yet</span>
+                        <span v-if="w.stamp" class="pp-punch-spot" :data-ink="w.stamp.ink" :style="w.style" aria-hidden="true">
+                          <span class="pp-stamp-wrap" :class="`pp-ink--${w.stamp.ink}`">
+                            <span class="pp-lift" />
+                            <span class="pp-ink" :class="[`pp-ink--${w.stamp.shape}`, `pp-ink--${w.stamp.ink}`]">
+                              <span>{{ w.top }}</span>
+                              <span class="pp-ink-mid">W{{ w.week }}</span>
+                              <span>{{ w.bottom }}</span>
+                            </span>
+                            <span v-for="([dx, dy, s], k) in w.stamp.specks" :key="k" class="pp-speck" :style="{ '--pp-dx': dx, '--pp-dy': dy, '--pp-s': s }" />
                           </span>
-                          <span v-for="([dx, dy, s], k) in w.stamp.specks" :key="k" class="pp-speck" :style="{ '--pp-dx': dx, '--pp-dy': dy, '--pp-s': s }" />
+                          <span class="pp-tool-shadow" />
+                          <StampTool :class="`pp-ink--${w.stamp.ink}`" />
                         </span>
-                        <span class="pp-tool-shadow" />
-                        <StampTool :class="`pp-ink--${w.stamp.ink}`" />
-                      </span>
-                    </li>
-                  </ol>
-                  <InkPad ref="pad" class="pp-sample-pad" />
+                      </li>
+                    </ol>
+                    <InkPad ref="pad" class="pp-sample-pad" />
+                  </div>
                 </div>
-              </div>
 
-              <!-- The front cover. It only shows while the book opens; at rest it has turned away. -->
-              <div class="pp-cover pp-front" aria-hidden="true">
-                <svg class="pp-emblem" viewBox="0 0 64 64" focusable="false">
-                  <circle cx="32" cy="32" r="29" />
-                  <circle cx="32" cy="32" r="23" stroke-dasharray="2 3" />
-                  <path d="M32 13v5" />
-                  <circle cx="32" cy="12" r="2" />
-                  <rect x="21" y="19" width="22" height="17" rx="4" />
-                  <circle cx="27.5" cy="27.5" r="2.2" class="pp-emblem-fill" />
-                  <circle cx="36.5" cy="27.5" r="2.2" class="pp-emblem-fill" />
-                  <path d="M18 50v-4c0-5 4-9 9-9h10c5 0 9 4 9 9v4" />
-                </svg>
-                <span class="pp-front-title">Maker<br>Passport</span>
-                <span class="pp-front-sub">Make with Makey · Maker Faire Kochi</span>
-                <span class="pp-front-shade" />
+                <!-- The front cover. It only shows while the book opens; at rest it has turned away. -->
+                <div class="pp-cover pp-front" aria-hidden="true">
+                  <svg class="pp-emblem" viewBox="0 0 64 64" focusable="false">
+                    <circle cx="32" cy="32" r="29" />
+                    <circle cx="32" cy="32" r="23" stroke-dasharray="2 3" />
+                    <path d="M32 13v5" />
+                    <circle cx="32" cy="12" r="2" />
+                    <rect x="21" y="19" width="22" height="17" rx="4" />
+                    <circle cx="27.5" cy="27.5" r="2.2" class="pp-emblem-fill" />
+                    <circle cx="36.5" cy="27.5" r="2.2" class="pp-emblem-fill" />
+                    <path d="M18 50v-4c0-5 4-9 9-9h10c5 0 9 4 9 9v4" />
+                  </svg>
+                  <span class="pp-front-title">Maker<br>Passport</span>
+                  <span class="pp-front-sub">Make with Makey · Maker Faire Kochi</span>
+                  <span class="pp-front-shade" />
+                </div>
               </div>
             </div>
           </div>
@@ -239,9 +262,15 @@ const sampleWeeks = WEEKS.map((week, i) => {
   color: var(--color-white);
 }
 
+.pp-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin-inline-start: auto;
+}
+
 .pp-replay {
   min-block-size: max(44px, 2.75rem);
-  margin-inline-start: auto;
   padding: 0 0.25rem;
   border: 0;
   background: none;
@@ -252,6 +281,35 @@ const sampleWeeks = WEEKS.map((week, i) => {
   text-underline-offset: 0.2em;
   text-transform: inherit;
   cursor: pointer;
+}
+
+/* The 3D book and the HTML book share one cell; the HTML one is hidden while the 3D one plays.
+   The cell is 3:2 (the ::before). The 3D slot BLEEDS past it (8% each side, 20% above and below) so a
+   lifting page or the stamp never meets the slot's edge; its focus box (data-focus) is exactly the cell,
+   so the book is framed as before. The bleed is transparent and takes no input. */
+.pp-stack {
+  position: relative;
+  display: grid;
+  /* Fits a laptop screen with its heading line; a little left of centre in its column (owner). */
+  inline-size: min(100%, 58svh * 1.5);
+  justify-self: center;
+  translate: -6% 0;
+}
+
+.pp-stack::before {
+  content: '';
+  grid-area: 1 / 1;
+  aspect-ratio: 3 / 2;
+}
+
+.pp-stack > .pp-book {
+  grid-area: 1 / 1;
+}
+
+.pp-stack > .pp-v2 {
+  position: absolute;
+  inset: -20% -8%;
+  pointer-events: none;
 }
 
 .pp-book {
@@ -573,7 +631,7 @@ const sampleWeeks = WEEKS.map((week, i) => {
 /* Narrow column: Makey stands under the book instead of squeezing it. */
 @container pp-demo (max-width: 40rem) {
   .passport-pair { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-  .pp-book { justify-self: stretch; }
+  .pp-book, .pp-stack { justify-self: stretch; translate: none; }
   .passport-makey { width: min(11rem, 50%) !important; }
 }
 
