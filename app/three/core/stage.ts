@@ -188,7 +188,9 @@ class Stage {
     document.body.prepend(canvas)
     this.canvas = canvas
     try {
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
+      // No powerPreference 'high-performance': on two-GPU laptops it wakes the discrete GPU (heat, fans,
+      // battery) for scenes the integrated one draws easily.
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     }
     catch (e) {
       canvas.remove()
