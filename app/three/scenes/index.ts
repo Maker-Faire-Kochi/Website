@@ -28,6 +28,8 @@ export const SCENES = {
   'mwm-buddy': () => import('./mwm/buddy'),
   'mwm-drop': () => import('./mwm/drop'),
   'mwm-drop-locked': () => import('./mwm/drop-locked'),
+  'mwm-passport': () => import('./mwm/passport'),
+  'mwm-passport-tall': () => import('./mwm/passport').then(m => ({ default: m.tall })),
 } satisfies Record<string, () => Promise<{ default: SceneFactory }>>
 
 export type SceneName = keyof typeof SCENES

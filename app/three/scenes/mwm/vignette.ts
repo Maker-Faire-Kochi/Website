@@ -132,9 +132,14 @@ export function vignette(variant: Variant): SceneFactory {
       ink.position.set(face.x, face.y + 0.0003, face.z)
       scene.add(book, ink)
     }
-    sample(poster)
-    bot.reset()
-    if (ink) ink.visible = poster >= STAMP_INKED
+    const seek = (t: number) => {
+      sample(t)
+      bot.reset()
+      if (ink) ink.visible = t >= STAMP_INKED
+    }
+    seek(poster)
+    // Loop-video capture (scripts/render-loops.mjs): pose at any time of the cycle, dev poster pages only.
+    if (import.meta.dev && ctx.posterMode) (window as any).__posterSeek = (t: number) => seek(cycle(t, period))
     return {
       scene, camera, resize, frame: bot.frame,
       step(dt) {

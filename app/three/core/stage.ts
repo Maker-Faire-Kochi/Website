@@ -61,6 +61,11 @@ export interface SceneInstance {
   frame(alpha: number): void
   resize(width: number, height: number): void
   pointer?(p: SlotPointer): void
+  /**
+   * True when the scene has nothing left to animate (a finished one-shot). If every visible slot
+   * is idle, the stage stops requesting frames; scroll, resize, pointer input and actions wake it.
+   */
+  idle?(): boolean
   /** Entering pause must drop queued reactions and pointer targets. */
   setPaused?(paused: boolean): void
   /**
@@ -183,7 +188,9 @@ class Stage {
     document.body.prepend(canvas)
     this.canvas = canvas
     try {
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
+      // No powerPreference 'high-performance': on two-GPU laptops it wakes the discrete GPU (heat, fans,
+      // battery) for scenes the integrated one draws easily.
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     }
     catch (e) {
       canvas.remove()
@@ -477,7 +484,8 @@ class Stage {
         s.queue.length = 0
         const alpha = s.clock.advance(now, () => s.inst.step(DT), Math.max(0, stepDeadline - performance.now()))
         s.inst.frame(alpha)
-        animating = true
+        if (s.inst.idle?.()) s.clock.reset()
+        else animating = true
       }
       else {
         s.clock.reset()

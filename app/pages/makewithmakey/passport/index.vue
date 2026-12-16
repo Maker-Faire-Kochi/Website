@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BUILDATHON } from '~~/shared/mwm/types'
 import MakerPassportBook from '~/modules/mwm/components/MakerPassportBook.vue'
 import MwmPhotoUpload from '~/modules/mwm/components/MwmPhotoUpload.vue'
 import MwmSprintNav from '~/modules/mwm/components/MwmSprintNav.vue'
@@ -27,7 +28,13 @@ const book = computed(() => {
   const passport = account.value?.passport
   if (!passport) return {}
   const { name, handle, passport_number, stamps, stickerWeeks, milestone, finisher, helloMaker, states, disqualified } = passport
-  return { name, handle, passportNumber: passport_number, stamps, stickerWeeks, milestone, finisher, helloMaker, states, disqualified }
+  const maker = participant.value
+  return {
+    name, handle, passportNumber: passport_number, stamps, stickerWeeks, milestone, finisher, helloMaker, states, disqualified,
+    // The identity page's owner-only fields (the public passport shows city and district only).
+    location: maker?.district, designation: designation.value, issued: maker?.created_at,
+    place: maker ? BUILDATHON.find(o => o.value === maker.buildathon)?.label.replace(' only', '') : undefined,
+  }
 })
 const listing = ref(false)
 const mapCount = ref(false)
