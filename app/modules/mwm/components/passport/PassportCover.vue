@@ -30,6 +30,7 @@ const GEAR = 'M28.2 5.77L29.45 1.61L34.55 1.61L35.8 5.77L41.82 7.39L44.99 4.4L49
       <circle cx="32" cy="16.2" r="1.6" :fill="`url(#${foil})`" />
       <circle cx="32" cy="47.8" r="1.6" :fill="`url(#${foil})`" />
     </svg>
+    <span class="ppb-cover-ml" lang="ml">മേക്കർ പാസ്‌പോർട്ട്</span>
     <span class="ppb-cover-title">Maker<br>Passport</span>
     <span class="ppb-cover-sub">Make with Makey <span>·</span> Maker Faire Kochi 2027</span>
     <!-- The ePassport chip symbol. -->
@@ -53,7 +54,7 @@ const GEAR = 'M28.2 5.77L29.45 1.61L34.55 1.61L35.8 5.77L41.82 7.39L44.99 4.4L49
   align-items: center;
   gap: clamp(0.625rem, 4cqi, 1.25rem);
   overflow: hidden;
-  padding: clamp(2.5rem, 9vh, 5.5rem) 1.25rem 2rem;
+  padding: 20% 8% 12%;
   border-radius: inherit;
   /* Deep campaign blue board: darker at the spine, a linen weave and a fine grain. */
   background:
@@ -93,6 +94,13 @@ const GEAR = 'M28.2 5.77L29.45 1.61L34.55 1.61L35.8 5.77L41.82 7.39L44.99 4.4L49
   letter-spacing: 0.05em;
 }
 
+.ppb-cover-ml {
+  margin-block-end: -0.25em;
+  color: #EBC757;
+  font: 600 min(1.125rem, 6cqi) / 1.3 var(--font-malayalam);
+  text-shadow: 0 -0.0625rem 0 rgb(0 0 0 / 0.35), 0 0.0625rem 0 rgb(255 240 190 / 0.25);
+}
+
 .ppb-cover-sub {
   max-inline-size: 20rem;
   font-size: min(0.8125rem, 3.8cqi);
@@ -103,7 +111,7 @@ const GEAR = 'M28.2 5.77L29.45 1.61L34.55 1.61L35.8 5.77L41.82 7.39L44.99 4.4L49
 
 .ppb-chip {
   inline-size: min(3rem, 14cqi);
-  margin-block-start: 0.5rem;
+  margin-block-start: auto;
   fill: none;
   stroke: #E2B93B;
   stroke-width: 1.6;
