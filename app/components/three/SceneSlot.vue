@@ -33,11 +33,12 @@ const props = withDefaults(defineProps<{
   /** object-position of the poster: the centre of the focus box, so a cover crop keeps the subject. */
   posterPosition?: string
   /**
-   * The slot's rendered width, as an <img sizes> value. Only for scenes whose 768 poster is the
-   * same drawing as 1440/2160 (the square Makey scenes): it puts 768w in the wide srcset so a small
-   * slot stops fetching the 2160 file. Without it the wide sources assume a full-width slot.
+   * The slot's rendered width, as an <img sizes> value. Unless `separatePhonePoster` is set,
+   * this also puts 768w in the wide srcset (for square Makey scenes that share one drawing).
    */
   sizes?: string
+  /** Set when the 768 poster is a different composition so wide viewports only choose 1440/2160. */
+  separatePhonePoster?: boolean
 }>(), { posterAlt: '', priority: false, phoneMedia: '(max-width: 767px)', posterPosition: '50% 50%' })
 
 /** 'unavailable': this visitor will only ever see the poster (Save-Data, no WebGL, build failed). */
@@ -46,7 +47,7 @@ const emit = defineEmits<{ unavailable: [], playable: [value: boolean] }>()
 const root = ref<HTMLElement | null>(null)
 const showPoster = ref(true)
 const posterUrl = (width: number, ext: string) => `${props.poster}-${width}.${ext}${props.posterVersion ? `?v=${encodeURIComponent(props.posterVersion)}` : ''}`
-const wideSrcset = (ext: string) => [...(props.sizes ? [768] : []), 1440, 2160].map(w => `${posterUrl(w, ext)} ${w}w`).join(', ')
+const wideSrcset = (ext: string) => [...(props.sizes && !props.separatePhonePoster ? [768] : []), 1440, 2160].map(w => `${posterUrl(w, ext)} ${w}w`).join(', ')
 const { state, init } = useMotion()
 
 const IGNORE = 'a, button, input, select, textarea, label, summary, [role="button"], [contenteditable], [data-scene-ignore]'

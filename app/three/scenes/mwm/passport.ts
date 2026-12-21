@@ -240,8 +240,9 @@ const passport = (tall: boolean): SceneFactory => async (ctx) => {
   let seen = 0, inView = false
 
   if (ctx.posterMode) {
-    setSpread(LAST)
-    for (const sheet of art.sheets.values()) { sheet.marks.forEach(m => { m.done = true }); sheet.redraw() }
+    // Match frame 0 (closed cover) so the live 3D hand-off is invisible; reduced-motion /
+    // Save-Data / no-WebGL visitors see the open HTML book in MwmRewards.vue instead.
+    setSpread(0)
   }
   function replay() {
     for (const sheet of art.sheets.values()) {

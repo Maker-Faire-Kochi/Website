@@ -48,6 +48,9 @@ const SCENES = {
   'mwm-buddy': SQUARE,
   'mwm-drop': { ...SQUARE, weeks: [0, 1, 2, 3, 4] },
   'mwm-drop-locked': { ...SQUARE, weeks: [0, 1, 2, 3, 4] },
+  // The passport slot bleeds 8% each side and 20% top/bottom past its 3:2 cell (8:11 when narrow);
+  // focus matches the cell so the poster frames identically to the live canvas.
+  'mwm-passport': { desktop: 87 / 70, focus: '0.069 0.931 0.143 0.857', phone: 464 / 770, phoneFocus: '0.069 0.931 0.143 0.857', phoneScene: 'mwm-passport-tall' },
 }
 const WIDTHS = [768, 1440, 2160]
 const PHONE_WIDTH = 430
@@ -89,8 +92,9 @@ for (const name of names) {
     for (const week of scene.weeks ?? [undefined]) {
       const outputName = week === undefined || week === 1 ? name : `${name}-w${week}`
       // The phone poster is laid out at a phone's width and rendered sharp at 768.
+      const targetScene = phone && scene.phoneScene ? scene.phoneScene : name
       const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: phone ? w / vw : 1 })
-      await page.goto(`${base}/lab/${name}?poster=1${focus ? `&focus=${encodeURIComponent(focus)}` : ''}${keepout ? `&keepout=${encodeURIComponent(keepout)}` : ''}${week === undefined ? '' : `&week=${week}`}`, { waitUntil: 'networkidle' })
+      await page.goto(`${base}/lab/${targetScene}?poster=1${focus ? `&focus=${encodeURIComponent(focus)}` : ''}${keepout ? `&keepout=${encodeURIComponent(keepout)}` : ''}${week === undefined ? '' : `&week=${week}`}`, { waitUntil: 'networkidle' })
       await page.waitForFunction(() => window.__posterReady === true, null, { timeout: 60000 })
       const png = await page.screenshot({ omitBackground: true })
       await page.close()
