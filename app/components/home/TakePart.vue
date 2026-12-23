@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EVENT } from '~~/shared/faire'
 import { SPRINT_DATES } from '~~/shared/mwm/schedule'
 
 /**
@@ -9,8 +10,8 @@ const invitations = [
   {
     title: 'Exhibit',
     body: 'Inventors, engineers, students, hobbyists and hardware startups: present your project and show how it works.',
-    href: '/interestform',
-    cta: 'Get involved',
+    href: EVENT.registerUrl,
+    cta: 'Register',
   },
   {
     title: 'Learn',
@@ -51,7 +52,7 @@ const invitations = [
             build sprint running {{ SPRINT_DATES }}.
           </p>
         </div>
-        <a href="/interestform" class="key key-red call-key">Get Involved</a>
+        <a :href="EVENT.registerUrl" class="key key-red call-key">Register</a>
       </div>
     </div>
   </section>
