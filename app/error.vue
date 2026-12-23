@@ -61,7 +61,7 @@ function go(path: string) {
           </p>
 
           <p v-if="!missing" class="err-note">
-            The Faire is still on the bench. Go home, send interest, or join the media
+            The Faire is still on the bench. Go home, register, or join the media
             team.
           </p>
 
@@ -69,9 +69,7 @@ function go(path: string) {
             <button type="button" class="key key-red" @click="go('/')">
               Back to the drawing
             </button>
-            <button type="button" class="key" @click="go('/interestform')">
-              Get Involved
-            </button>
+            <a :href="EVENT.registerUrl" class="key">Register</a>
             <button type="button" class="key" @click="go('/volunteer')">
               Media volunteer
             </button>

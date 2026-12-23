@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EVENT } from '~~/shared/faire'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Pause, Play, Volume2, VolumeX } from '@lucide/vue'
 import { usePanelSound } from '~/composables/usePanelSound'
@@ -176,7 +177,7 @@ onUnmounted(() => {
 
       <a href="/media-pack" class="key rail-key"><span class="rail-wide">Make your&nbsp;</span>badge</a>
 
-      <a href="/interestform" class="key key-red rail-key">Get Involved</a>
+      <a :href="EVENT.registerUrl" class="key key-red rail-key">Register</a>
 
       <button
         v-if="motion !== 'reduced'"

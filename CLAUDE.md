@@ -21,6 +21,9 @@ screen) · Make with Makey (`#makewithmakey`, yellow, one screen: the sprint's s
 The rail also carries a yellow "Make with Makey" key (red pulsing dot; just "Makey" under 560px, no dot
 under 480px so it fits 44px at 320 wide) to `/makewithmakey`, before "Make your badge".
 
+- **Registration is open (2026-12-23):** every Register button and the Beyond line link to `EVENT.registerUrl`
+  (`shared/faire.ts`, the events site's group page), and `/register` 302s there (`routeRules`). `/interestform` stays
+  for partners and exhibitors, linked from the FAQ and footer.
 - **Fields:** a `.field` section is NOT positioned, so its background paints BELOW the 3D canvas
   (fixed, z-index 0, first child of body); every direct child is `position: relative; z-index: 1`.
   A slot is transparent, so a drawing appears on the field itself. Never position a `.field` or

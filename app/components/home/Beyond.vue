@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { EVENT } from '~~/shared/faire'
+
 /**
  * 2027 and beyond: the story closes on what this starts, on the campaign's yellow.
  */
@@ -19,6 +21,9 @@
             Ahead of Maker Faire Kochi 2028, TinkerHub will activate its 70-plus college chapters across Kerala, expand the roadshow into a multi-city series and grow a public Kerala Maker Directory.
           </p>
         </ReadMore>
+        <p class="lede beyond-register">
+          Registration has started. <a :href="EVENT.registerUrl">Register for free</a>
+        </p>
         <p class="beyond-credit">
           Built together by TinkerHub Foundation, MakerGram and Kerala Startup Mission.
         </p>
@@ -50,6 +55,16 @@
 
 .beyond-copy {
   margin-top: 1rem;
+}
+
+.beyond-register {
+  margin-top: 1.5rem;
+  font-weight: 700;
+}
+
+.beyond-register a {
+  color: var(--field-blue);
+  text-underline-offset: 0.18em;
 }
 
 /* The page's sign-off: who built it, set off by a blue hairline. */
