@@ -210,7 +210,7 @@ const { onLogoClick } = useEasterEggs((egg) => {
           </dl>
 
           <div class="hero-actions">
-            <a href="/interestform" class="key key-red">Get Involved</a>
+            <a :href="EVENT.registerUrl" class="key key-red">Register</a>
             <a href="#about" class="key">Learn More</a>
           </div>
         </div>
