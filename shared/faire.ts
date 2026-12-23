@@ -29,6 +29,7 @@ export const EVENT = {
   latitude: 10.0628568,
   longitude: 76.3234651,
   admissionLabel: 'Free entry',
+  registerUrl: 'https://events.makerfaire.in/makerfaire/g/maker-faire-kochi-2027',
   description: 'Kerala’s first licensed Maker Faire features maker exhibits, hands-on workshops and live demonstrations.',
 } as const
 
