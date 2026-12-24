@@ -1,9 +1,10 @@
-import { isMwmPath } from '../utils/mwmPath'
+import { isMwmLanding, isMwmPath } from '../utils/mwmPath'
 import { ANALYTICS_EXCLUDED } from '../composables/useAnalytics'
 
 /**
  * The sprint (`/makewithmakey/**`) and admin/lab pages are separate documents from the rest of the
- * site, so trackers never survive across the boundary. Crossing it is a full page load.
+ * site, so trackers never survive across the boundary. Crossing it is a full page load. So is entering or
+ * leaving the sprint landing, whose styles and script own their document.
  *
  * UX: the old page shows a loading bar (`html[data-leaving]`, styled in app.vue) from the click until
  * the next document paints, so the order is always "loading, then the new page". Before this, the
@@ -13,7 +14,9 @@ import { ANALYTICS_EXCLUDED } from '../composables/useAnalytics'
 export default defineNuxtPlugin(() => {
   const isolated = isMwmPath(window.location.pathname)
   const excluded = ANALYTICS_EXCLUDED.test(window.location.pathname)
+  const landing = isMwmLanding(window.location.pathname)
   const crosses = (path: string) => isMwmPath(path) !== isolated || ANALYTICS_EXCLUDED.test(path) !== excluded
+    || isMwmLanding(path) !== landing
 
   function leave(url: string) {
     document.documentElement.dataset.leaving = 'true'
