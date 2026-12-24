@@ -12,9 +12,9 @@ import { hammer, heroBattery, heroBoard, heroChassis, heroPartsTray, heroServo, 
 import { BENCH, DRIVER_TIP, heroBench, heroWall, heroWorld, IRON_TIP, printerCarriage, PRINTER, screwdriver, solderingIron, WALL_Z } from './hero-world'
 
 /**
- * The Make with Makey landing hero: Makey builds a little wheeled robot at his workbench in a
+ * The old Make with Makey landing's hero, now only at /lab/mwm-hero: Makey builds a little wheeled robot at his workbench in a
  * full workshop that runs past every edge of the hero (hero-world.ts). On desktop the slot is
- * full bleed with a focus box right of the copy (MwmHero.vue): the subject is framed for the box,
+ * full bleed with a focus box right of the copy: the subject is framed for the box,
  * the booth wall starts at the box's left edge (so the copy sits on plain yellow floor), and the
  * page's keep-out rects (mwmKeepOut) are walls on the floor for Makey and the parts.
  *

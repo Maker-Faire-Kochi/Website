@@ -54,9 +54,9 @@ assert(howTo.step.length === 4 && howTo.step.every((s: any, i: number) => s.posi
 const faq = roundTrip(faqPage(FAIRE_FAQ, '/'))
 assert(faq.mainEntity.length === FAIRE_FAQ.length && faq.mainEntity.every((q: any) => q.name && q.acceptedAnswer.text), 'FAQPage has questions with answers')
 const visit = readFileSync(new URL('../app/components/home/VisitFaq.vue', import.meta.url), 'utf8')
-const landing = readFileSync(new URL('../app/modules/mwm/components/MwmPage.vue', import.meta.url), 'utf8')
+const landing = readFileSync(new URL('../app/modules/mwm/landing/MwmLanding.vue', import.meta.url), 'utf8')
 assert(FAIRE_FAQ.every(({ q }) => visit.includes(q)), 'every Faire FAQ question is shown in VisitFaq.vue')
-assert(SPRINT_FAQ.every(({ q }) => landing.includes(q)), 'every Sprint FAQ question is shown in MwmPage.vue')
+assert(SPRINT_FAQ.every(({ q }) => landing.includes(q)), 'every Sprint FAQ question is shown in MwmLanding.vue')
 const crumbs = roundTrip(breadcrumbList([{ name: 'Make with Makey', path: '/makewithmakey' }]))
 assert(crumbs.itemListElement.length === 2 && crumbs.itemListElement[0].item === SITE_ORIGIN + '/' && crumbs.itemListElement[1].position === 2, 'BreadcrumbList starts at Home, positions from 1')
 

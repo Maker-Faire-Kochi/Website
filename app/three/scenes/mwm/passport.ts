@@ -18,7 +18,7 @@ import { stampDate } from '~~/shared/mwm/stampDate'
  *   - stiffness is the curl's size: paper rolls, the board cover barely flexes.
  * Stack heights are continuous in each leaf's progress, so the block shifts as a leaf leaves it.
  *
- * Shown on the landing sample (MwmRewards.vue). Tap the right half for the next page, the left
+ * Seen at /lab/mwm-passport; its leaves also make the landing's booklet (passport-flip.ts). Tap the right half for the next page, the left
  * half for the previous.
  *
  * Tall (`mwm-passport-tall`, narrow screens): the same book turned a quarter, so it opens like a
@@ -43,7 +43,7 @@ const GRAIN = 9 // leather normal gain
 interface Mark { x: number, y: number, r: number, ink: string, top: string, mid: string, tilt: number, seed: number, done: boolean }
 interface Sheet { marks: Mark[], redraw(): void }
 interface Faces { front: THREE.Material, back: THREE.Material, edge: 'front' | 'back', shade: [boolean, boolean] }
-interface Leaf {
+export interface Leaf {
   w: number, h: number, t: number
   curl: number // radians of curl at full lead: paper rolls, board stays nearly flat
   lag: number // how far the far corner trails the grabbed one (progress units)
@@ -82,17 +82,15 @@ const passport = (tall: boolean): SceneFactory => async (ctx) => {
   // ── Leaves ──
   const leaves: Leaf[] = []
   const add = (w: number, h: number, t: number, curl: number, lag: number, dur: number, faces: Faces) => {
-    const geo = leafGeometry(w, h, faces.shade, faces.edge)
-    const mesh = new THREE.Mesh(geo, [faces.front, faces.back])
-    book.add(mesh)
-    disposables.push(geo)
-    const n = (ROWS + 1) * (COLS + 1)
-    leaves.push({ w, h, t, curl, lag, dur, p: 0, mesh, X: new Float32Array(n), Y: new Float32Array(n), F: new Float32Array(n), edge: perimeter(w, h), key: '' })
+    const L = makeLeaf(w, h, t, curl, lag, dur, faces)
+    book.add(L.mesh)
+    disposables.push(L.mesh.geometry)
+    leaves.push(L)
   }
   const CW = W + COVER_PAD, CH = H + COVER_PAD
   add(CW, CH, BOARD, 0.22, 0.03, 1.35, { front: art.coverFront, back: art.endFront, edge: 'front', shade: [false, true] })
   for (let i = 1; i <= PAGES; i++) {
-    // Data page, then the weeks back to back, two to a spread: [W1 | W2], [W3 | W4].
+    // Data page, then the weeks back to back, two to a spread: [W0 | W1], [W2 | W3], [W4 | blank].
     const front = i === 1 ? art.data : art.weeks[2 * i - 3] ?? art.blankFront[i % 2]!
     const back = art.weeks[2 * i - 2] ?? art.blankBack[i % 2]!
     add(W, H, PAPER, 1.5, 0.16, 0.95, { front, back, edge: 'back', shade: [true, true] })
@@ -232,16 +230,17 @@ const passport = (tall: boolean): SceneFactory => async (ctx) => {
   const queue: number[] = []
   let auto = !ctx.posterMode
   let autoClock = 0
-  // Plays ONCE when first seen: open on the data page, then two turns, each spread's two week pages
-  // stamped as it settles, then rests on Weeks 3-4 and stops drawing. 'replay' runs it again.
-  const SCRIPT = [0.6, 1.1, 0.9]
+  // Plays ONCE when first seen: open on the data page, then three turns, each spread's week pages
+  // stamped as it settles, then rests on Week 4 and stops drawing. 'replay' runs it again.
+  const SCRIPT = [0.6, 1.1, 0.9, 0.9]
   const LAST = SCRIPT.length // the spread the script ends on
   let scriptAt = 0
   let seen = 0, inView = false
 
   if (ctx.posterMode) {
-    setSpread(LAST)
-    for (const sheet of art.sheets.values()) { sheet.marks.forEach(m => { m.done = true }); sheet.redraw() }
+    // Match frame 0 (closed cover) so the live 3D hand-off is invisible; reduced-motion /
+    // Save-Data / no-WebGL visitors see the poster instead.
+    setSpread(0)
   }
   function replay() {
     for (const sheet of art.sheets.values()) {
@@ -279,20 +278,6 @@ const passport = (tall: boolean): SceneFactory => async (ctx) => {
   }
 
   // ── Shape ──
-  const g = (s: number) => s < GUTTER ? (1 - s / GUTTER) ** 2 : 0
-  function rise(target: number) {
-    // Solve the gutter angle a so the leaf climbs exactly `target` before it lies flat.
-    let lo = -1.5, hi = 1.5
-    for (let it = 0; it < 22; it++) {
-      const a = (lo + hi) / 2
-      let y = 0
-      for (let k = 0; k < 16; k++) y += Math.sin(a * g((k + 0.5) / 16 * GUTTER)) * GUTTER / 16
-      if (y < target) lo = a
-      else hi = a
-    }
-    return (lo + hi) / 2
-  }
-
   function shape() {
     const n = leaves.length
     // A shut book is pressed flat under its cover; the pages only stand off each other once it opens.
@@ -307,29 +292,7 @@ const passport = (tall: boolean): SceneFactory => async (ctx) => {
       const key = L.p <= 0 ? `R${hR},${kR}` : L.p >= 1 ? `L${hL},${kL}` : `${L.p},${hR},${kR},${hL},${kL}`
       if (key === L.key) continue
       L.key = key
-      const ds = L.w / COLS
-      for (let r = 0; r <= ROWS; r++) {
-        // The grabbed corner (bottom, outer) leads the far one.
-        const lag = L.lag * (r / ROWS)
-        const pv = L.p <= 0 || L.p >= 1 ? L.p : clamp01((L.p - lag) / (1 - L.lag))
-        const w = smooth(pv)
-        const hinge = FAN * (kR + (kL - kR) * w)
-        const aR = rise(hR - FAN * kR), aL = rise(hL - FAN * kL)
-        // Lead on the lift, trail on the fall.
-        const k = L.curl * Math.sin(Math.PI * L.p) * (1 - 1.9 * L.p)
-        let x = 0, y = hinge
-        const o = r * (COLS + 1)
-        for (let c = 0; c <= COLS; c++) {
-          const s = c * ds
-          L.X[o + c] = x
-          L.Y[o + c] = y
-          L.F[o + c] = phi(s, aR, aL, w, k, L.w)
-          const m = phi(s + ds / 2, aR, aL, w, k, L.w)
-          x += Math.cos(m) * ds
-          y += Math.sin(m) * ds
-        }
-      }
-      writeLeaf(L)
+      bendLeaf(L, kR, kL, hR, hL)
     }
     // Spine board between the cover hinges; thread on the innermost fold.
     const front = leaves[0]!, back = leaves[n - 1]!
@@ -345,36 +308,6 @@ const passport = (tall: boolean): SceneFactory => async (ctx) => {
     // The texture's book rectangle is 1/SHADOW_PAD of the plane: match it to the book, nudged away from the key light.
     shadow.scale.set(CW * (1 + open) * SHADOW_PAD, 1, CH * SHADOW_PAD)
     shadow.position.set(CW / 2 * (1 - open) + 0.0012, -0.0002, 0.0018)
-  }
-
-  function phi(s: number, aR: number, aL: number, w: number, k: number, lw: number) {
-    const lo = aR * g(s), hi = Math.PI - aL * g(s)
-    return Math.min(hi, Math.max(lo, lo + (hi - lo) * w + k * s / lw))
-  }
-
-  function sample(L: Leaf, u: number, v: number) {
-    const cf = Math.min(COLS - 1e-6, Math.max(0, u / L.w * COLS)), rf = Math.min(ROWS - 1e-6, Math.max(0, v / L.h * ROWS))
-    const c = Math.floor(cf), r = Math.floor(rf), fc = cf - c, fr = rf - r
-    const i00 = r * (COLS + 1) + c, i01 = i00 + 1, i10 = i00 + COLS + 1, i11 = i10 + 1
-    const bl = (A: Float32Array) => (A[i00]! * (1 - fc) + A[i01]! * fc) * (1 - fr) + (A[i10]! * (1 - fc) + A[i11]! * fc) * fr
-    return [bl(L.X), bl(L.Y), bl(L.F)] as const
-  }
-
-  function writeLeaf(L: Leaf) {
-    const geo = L.mesh.geometry
-    const pos = geo.attributes.position as THREE.BufferAttribute
-    let i = 0
-    const put = (u: number, v: number, off: number) => {
-      const [x, y, f] = sample(L, u, v)
-      pos.setXYZ(i++, x - off * Math.sin(f), y + off * Math.cos(f), L.h / 2 - v)
-    }
-    for (const off of [L.t / 2, -L.t / 2]) {
-      for (let r = 0; r <= ROWS; r++) for (let c = 0; c <= COLS; c++) put(c / COLS * L.w, r / ROWS * L.h, off)
-    }
-    for (const [u, v] of L.edge) { put(u, v, L.t / 2); put(u, v, -L.t / 2) }
-    pos.needsUpdate = true
-    geo.computeVertexNormals()
-    geo.computeBoundingSphere()
   }
 
   // ── Loop ──
@@ -439,7 +372,7 @@ const passport = (tall: boolean): SceneFactory => async (ctx) => {
       go(name === 'next' ? +1 : -1)
       // Say where the book will land (queued turns included).
       const k = spread + queue.reduce((a, d) => a + d, 0)
-      return k <= 0 ? 'Closed: the cover' : k === 1 ? 'Opened: Makey’s data page' : `Weeks ${2 * k - 3} and ${2 * k - 2}`
+      return k <= 0 ? 'Closed: the cover' : k === 1 ? 'Opened: Makey’s data page' : k >= 4 ? 'Week 4' : `Weeks ${2 * k - 4} and ${2 * k - 3}`
     },
     dispose() {
       disposables.forEach(d => d.dispose())
@@ -455,7 +388,7 @@ export const tall = passport(true)
  * Makey's passport photo: the site's own Makey render (the `mwm-buddy` poster, head and chest, cropped to 35:45
  * as public/img/passport/makey-photo.webp).
  */
-function makeyPortrait(photo: HTMLImageElement) {
+export function makeyPortrait(photo: HTMLImageElement) {
   // Printed straight on the paper (no photo-booth ground); the crop's bottom edge fades out, so the
   // cut through his legs never reads as a hard line.
   const c = document.createElement('canvas')
@@ -484,6 +417,85 @@ function visibleShare(el: HTMLElement) {
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 const smooth = (x: number) => x * x * (3 - 2 * x)
+
+// ── Leaf maths (shared with passport-flip.ts) ──
+
+const g = (s: number) => s < GUTTER ? (1 - s / GUTTER) ** 2 : 0
+function rise(target: number) {
+  // Solve the gutter angle a so the leaf climbs exactly `target` before it lies flat.
+  let lo = -1.5, hi = 1.5
+  for (let it = 0; it < 22; it++) {
+    const a = (lo + hi) / 2
+    let y = 0
+    for (let k = 0; k < 16; k++) y += Math.sin(a * g((k + 0.5) / 16 * GUTTER)) * GUTTER / 16
+    if (y < target) lo = a
+    else hi = a
+  }
+  return (lo + hi) / 2
+}
+
+export function makeLeaf(w: number, h: number, t: number, curl: number, lag: number, dur: number, faces: Faces): Leaf {
+  const n = (ROWS + 1) * (COLS + 1)
+  const mesh = new THREE.Mesh(leafGeometry(w, h, faces.shade, faces.edge), [faces.front, faces.back])
+  return { w, h, t, curl, lag, dur, p: 0, mesh, X: new Float32Array(n), Y: new Float32Array(n), F: new Float32Array(n), edge: perimeter(w, h), key: '' }
+}
+
+/** Bend a leaf for its progress: kR/kL are the packed stack heights at the hinge, hR/hL the lofted ones out on the page. */
+export function bendLeaf(L: Leaf, kR: number, kL: number, hR: number, hL: number) {
+  const ds = L.w / COLS
+  for (let r = 0; r <= ROWS; r++) {
+    // The grabbed corner (bottom, outer) leads the far one.
+    const lag = L.lag * (r / ROWS)
+    const pv = L.p <= 0 || L.p >= 1 ? L.p : clamp01((L.p - lag) / (1 - L.lag))
+    const w = smooth(pv)
+    const hinge = FAN * (kR + (kL - kR) * w)
+    const aR = rise(hR - FAN * kR), aL = rise(hL - FAN * kL)
+    // Lead on the lift, trail on the fall.
+    const k = L.curl * Math.sin(Math.PI * L.p) * (1 - 1.9 * L.p)
+    let x = 0, y = hinge
+    const o = r * (COLS + 1)
+    for (let c = 0; c <= COLS; c++) {
+      const s = c * ds
+      L.X[o + c] = x
+      L.Y[o + c] = y
+      L.F[o + c] = phi(s, aR, aL, w, k, L.w)
+      const m = phi(s + ds / 2, aR, aL, w, k, L.w)
+      x += Math.cos(m) * ds
+      y += Math.sin(m) * ds
+    }
+  }
+  writeLeaf(L)
+}
+
+function phi(s: number, aR: number, aL: number, w: number, k: number, lw: number) {
+  const lo = aR * g(s), hi = Math.PI - aL * g(s)
+  return Math.min(hi, Math.max(lo, lo + (hi - lo) * w + k * s / lw))
+}
+
+function sample(L: Leaf, u: number, v: number) {
+  const cf = Math.min(COLS - 1e-6, Math.max(0, u / L.w * COLS)), rf = Math.min(ROWS - 1e-6, Math.max(0, v / L.h * ROWS))
+  const c = Math.floor(cf), r = Math.floor(rf), fc = cf - c, fr = rf - r
+  const i00 = r * (COLS + 1) + c, i01 = i00 + 1, i10 = i00 + COLS + 1, i11 = i10 + 1
+  const bl = (A: Float32Array) => (A[i00]! * (1 - fc) + A[i01]! * fc) * (1 - fr) + (A[i10]! * (1 - fc) + A[i11]! * fc) * fr
+  return [bl(L.X), bl(L.Y), bl(L.F)] as const
+}
+
+function writeLeaf(L: Leaf) {
+  const geo = L.mesh.geometry
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  let i = 0
+  const put = (u: number, v: number, off: number) => {
+    const [x, y, f] = sample(L, u, v)
+    pos.setXYZ(i++, x - off * Math.sin(f), y + off * Math.cos(f), L.h / 2 - v)
+  }
+  for (const off of [L.t / 2, -L.t / 2]) {
+    for (let r = 0; r <= ROWS; r++) for (let c = 0; c <= COLS; c++) put(c / COLS * L.w, r / ROWS * L.h, off)
+  }
+  for (const [u, v] of L.edge) { put(u, v, L.t / 2); put(u, v, -L.t / 2) }
+  pos.needsUpdate = true
+  geo.computeVertexNormals()
+  geo.computeBoundingSphere()
+}
 
 /** The cut edges: tail, rounded fore corners, fore edge, head. The spine side is the fold. */
 function perimeter(w: number, h: number): [number, number][] {
@@ -553,7 +565,7 @@ function leafGeometry(w: number, h: number, shade: [boolean, boolean], edgeOn: '
 // ── Light and shadow ─────────────────────────────────────────────────────
 
 /** A studio for the foil to reflect: soft grey room, two softboxes overhead, a warm floor. */
-function studio() {
+export function studio() {
   const c = document.createElement('canvas')
   c.width = 512
   c.height = 256
@@ -638,7 +650,7 @@ function texture(c: HTMLCanvasElement, color = true) {
   return t
 }
 
-async function image(src: string) {
+export async function image(src: string) {
   const img = new Image()
   img.src = src
   await img.decode()
@@ -814,13 +826,14 @@ async function paintAll(env: THREE.Texture, tall: boolean) {
     g.globalAlpha = 1
     mrz(g, 112, 3.05, 5.4)
   })
-  // One page per challenge week (1-4), each with an empty slot the week's stamp lands in.
-  const WEEK_INK = ['', RED, GREEN, '#57288A', '#145B78']
+  // One page per week (0-4), each with an empty slot the week's stamp lands in. Week 0 is the
+  // Hello Maker warm-up: it stamps the passport but earns no swag (shared/mwm/rewards.ts).
+  const WEEK_INK = ['#8A4B12', RED, GREEN, '#57288A', '#145B78']
   // The stamp slot: under the title (portrait), or beside it (landscape).
   const [sx, sy] = tall ? [84, 47] : [46, 66]
-  const weeks = WEEKS.filter(w => w.id > 0).map((w, i) => {
+  const weeks = WEEKS.map((w, i) => {
     const spine = i % 2 ? 'left' : 'right'
-    return page(spine, ['#E8C9C3', '#D6E3C8', '#D9D0E8', '#C9DCE6'][i]!, 23 + i * 7, (g) => {
+    return page(spine, ['#EAD9BF', '#E8C9C3', '#D6E3C8', '#D9D0E8', '#C9DCE6'][i]!, 23 + i * 7, (g) => {
       header(g, 'VISAS', spine)
       const x0 = tall ? 8 : 9, y0 = drop(spine)
       text(g, `WEEK ${w.id}`, mm(x0), mm(27 + y0), 3, { weight: 800, track: 0.08 })
@@ -832,7 +845,7 @@ async function paintAll(env: THREE.Texture, tall: boolean) {
       g.beginPath(); g.arc(mm(sx), mm(sy), mm(17), 0, 7); g.stroke()
       g.setLineDash([])
       folio(g, 2 + i, spine)
-    }, [{ x: sx, y: sy, r: 14, ink: WEEK_INK[w.id]!, top: `WEEK ${w.id} · ACCEPTED`, mid: stampDate(w.opens).slice(0, 6), tilt: [-0.12, 0.18, -0.06, 0.12][i]!, seed: 7 + i * 12 }])
+    }, [{ x: sx, y: sy, r: 14, ink: WEEK_INK[w.id]!, top: w.id === 0 ? 'WEEK 0 · WARM-UP' : `WEEK ${w.id} · ACCEPTED`, mid: stampDate(w.opens).slice(0, 6), tilt: [0.08, -0.12, 0.18, -0.06, 0.12][i]!, seed: 7 + i * 12 }])
   })
   await nextTask()
   const blankFront = [0, 1].map(k => page('left', '#C9D3EA', 50 + k, (g) => { header(g, 'VISAS', 'left') }))

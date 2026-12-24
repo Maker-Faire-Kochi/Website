@@ -50,6 +50,8 @@ export default defineNuxtConfig({
       }
       // Firebase and Clerk also wait for consent or sign-in intent.
       Object.keys(manifest).filter(k => /^(app\/)?three\/|(^|\/)node_modules\/(firebase|@clerk)\//.test(k)).forEach(off)
+      // The sprint landing's pictures load as they near the screen; a hint would fetch all of them, for both screen sizes.
+      for (const k in manifest) if (manifest[k]!.resourceType === 'image') manifest[k]!.prefetch = false
     },
   },
 
