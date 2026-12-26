@@ -36,8 +36,8 @@ const SCENES = {
   machines: { ...CHAPTER, phoneFocus: '0 1 0 0.59' },
   // The 404's Makey sits in a fixed SQUARE slot, so one square render is exactly what the live canvas frames at any size.
   makey404: SQUARE,
-  // The landing hero: full bleed over the 1440x684 hero (1440x900 screen) framed for the focus box right
-  // of the copy (MwmHero.vue FOCUS); on a phone a full-width square under the copy.
+  // The old landing's hero: full bleed over 1440x684 (1440x900 screen), framed for a focus box right of the
+  // copy; on a phone a full-width square under the copy.
   'mwm-hero': { desktop: 1440 / 684, focus: '0.44 1 0 1', phone: 1, phoneFocus: '' },
   'mwm-timeline': SQUARE,
   'mwm-rules': SQUARE,

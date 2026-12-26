@@ -1,10 +1,8 @@
 import { soundContext, noiseBuffer } from '~/composables/usePanelSound'
 
-/** One punch (passport-stamp.css `pp-punch`) and where in it the die strikes. */
+/** How long one punch takes, and when in it the die strikes. */
 export const PUNCH_MS = 650
 export const IMPACT_MS = 390
-/** Next punch starts as the last one lifts away: one hand, never two in the air. */
-export const PUNCH_GAP = 560
 
 /** A small stable hash, so a stamp's angle and ink are the same on server and client. */
 export function seed(text: string): number {
@@ -20,33 +18,6 @@ export function stampVars(id: string) {
     '--pp-rot': `${(a * 14 - 7).toFixed(1)}deg`,
     '--pp-mask-pos': `${Math.round(b * 120)}px ${Math.round(c * 120)}px`,
     '--pp-press': `${Math.round(c * 360)}deg`,
-  }
-}
-
-/** An element's layout box in page space, from the offset chain: transforms (a book mid-turn, a jolting slot) do not move it. */
-function layoutBox(el: HTMLElement) {
-  let x = 0, y = 0
-  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) {
-    x += e.offsetLeft + (e === el ? 0 : e.clientLeft)
-    y += e.offsetTop + (e === el ? 0 : e.clientTop)
-  }
-  return { cx: x + el.offsetWidth / 2, cy: y + el.offsetHeight / 2 }
-}
-
-/**
- * Point each punching tool at its colour on the pad: sets --pp-pad-x/y on the
- * tool's positioned box (`origin`, centred on the stamp, where the die lands)
- * to the offset to the felt's centre. Measured in layout space, so it holds
- * while the book is still tilted or turning.
- */
-export function aimAtPad(pad: Element | null, stamps: { origin: HTMLElement, ink: 'blue' | 'red' }[]) {
-  if (!(pad instanceof HTMLElement)) return
-  for (const { origin, ink } of stamps) {
-    const felt = pad.querySelector<HTMLElement>(`[data-ink='${ink}']`) ?? pad
-    const f = layoutBox(felt)
-    const o = layoutBox(origin)
-    origin.style.setProperty('--pp-pad-x', `${Math.round(f.cx - o.cx)}px`)
-    origin.style.setProperty('--pp-pad-y', `${Math.round(f.cy - o.cy)}px`)
   }
 }
 

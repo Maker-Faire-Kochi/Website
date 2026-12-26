@@ -56,7 +56,7 @@ onMounted(() => {
         </div>
         <div class="mwm-home-keys">
           <a href="/makewithmakey/register" class="key key-red">Join the sprint</a>
-          <a href="/makewithmakey#swag" class="key">See all rewards</a>
+          <a href="/makewithmakey#rewards" class="key">See all rewards</a>
           <a href="/makewithmakey/events" class="key">Events near you</a>
         </div>
       </div>

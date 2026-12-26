@@ -5,7 +5,7 @@
 // the page edge, plus any horizontal page scroll.
 //
 //   npm run dev                      (in another terminal)
-//   node scripts/check-overflow.mjs [--base http://localhost:3000]
+//   node scripts/check-overflow.mjs [--base http://localhost:3000] [--only /volunteer,/makewithmakey]
 //
 // Text is measured per text node with a Range (an element's own box spans its
 // container, so it would hide the overflow). Exit 1 on any finding.
@@ -16,7 +16,8 @@ const args = process.argv.slice(2)
 const baseAt = args.indexOf('--base')
 const base = baseAt === -1 ? 'http://localhost:3000' : args[baseAt + 1]
 const SIZES = [[320, 640], [375, 667], [390, 844], [414, 896], [768, 1024], [900, 700], [1024, 768], [1280, 800], [1366, 768], [1440, 900], [1920, 1080], [2560, 1080], [3840, 2160]]
-const PAGES = ['/', '/interestform', '/volunteer', '/media-pack', '/makewithmakey', '/makewithmakey/register', '/makewithmakey/submit', '/makewithmakey/events', '/makewithmakey/events/map', '/makewithmakey/events/request', '/makewithmakey/host', '/makewithmakey/challenges/0', '/makewithmakey/guide', '/admin/login', '/some-missing-page']
+const onlyAt = args.indexOf('--only')
+const PAGES = onlyAt !== -1 ? args[onlyAt + 1].split(',') : ['/', '/interestform', '/volunteer', '/media-pack', '/makewithmakey', '/makewithmakey/register', '/makewithmakey/submit', '/makewithmakey/events', '/makewithmakey/events/map', '/makewithmakey/events/request', '/makewithmakey/host', '/makewithmakey/challenges/0', '/makewithmakey/guide', '/admin/login', '/some-missing-page']
 const BOXES = '.chapter-panel, .stall-board, .hero-copy, .chapter-dock, .hero-under, .footer-container, .wrap'
 
 const CHROME = chromePath()
@@ -48,8 +49,9 @@ for (const path of PAGES) for (const [w, h] of SIZES) {
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement
       if (!el || !n.textContent?.trim()) continue
+      // .sl: the lettering printed on a week's sleeve is part of the drawing.
       // .nuxt-route-announcer: Nuxt's screen-reader-only live region (hidden by its own inline styles).
-      if (el.closest('.visually-hidden, .nuxt-route-announcer, [aria-hidden="true"], .scene-slot')) continue
+      if (el.closest('.visually-hidden, .sl, .nuxt-route-announcer, [aria-hidden="true"], .scene-slot')) continue
       const st = getComputedStyle(el)
       if (st.visibility === 'hidden' || st.display === 'none') continue
       // Screen-reader-only text (the clip pattern, e.g. the phone step labels) is not drawn.
@@ -61,8 +63,8 @@ for (const path of PAGES) for (const [w, h] of SIZES) {
       // Only check boxes inside a local scroll area, such as the aisle's boards.
       // Both scroll sideways by design (the aisle's row can scroll inside a parent). The sprint
       // nav only counts while it actually scrolls; wrapped, its links are checked like any text.
-      const scroller = el.closest('.aisle-track, .mwm-sprint-nav, .admin-layout .sheet-nav')
-      const inScroller = !!scroller && (scroller.classList.contains('aisle-track') || scroller.scrollWidth > scroller.clientWidth)
+      const scroller = el.closest('.aisle-track, .dr-shelf, .mwm-sprint-nav, .admin-layout .sheet-nav')
+      const inScroller = !!scroller && (scroller.matches('.aisle-track, .dr-shelf') || scroller.scrollWidth > scroller.clientWidth)
       // Its own block: the nearest non-inline ancestor (a grid cell's heading is one).
       let own = el
       // (display: contents has no box of its own: the phone hero's words block is one.)
