@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { addLights, contactShadow, fitOrtho } from '../core/kit'
 import type { SceneFactory } from '../core/stage'
-import { FACEPALM_POSTER_T, MakeyFacepalm, facepalmPose } from '../robots/makey/facepalm'
+import { FACEPALM_POSTER_T, MakeyFacepalm, OFFICIAL_TOUCH, facepalmPose } from '../robots/makey/facepalm'
 import { NQ, lerpPose, newPose, poseJoints } from '../robots/makey/gait'
-import { buildMakey, createSkeleton, poseSkeleton } from '../robots/makey/model'
+import { createSkeleton, poseSkeleton } from '../robots/makey/model'
+import { buildOfficialMakey } from '../robots/makey/official'
 
 const create: SceneFactory = (ctx) => {
   const scene = new THREE.Scene()
@@ -12,7 +13,7 @@ const create: SceneFactory = (ctx) => {
   camera.position.set(0.65, 0.42, 1.3)
   camera.lookAt(0, 0.17, 0)
   const sk = createSkeleton()
-  const parts = buildMakey(ctx.materials, 'accent', sk)
+  const parts = buildOfficialMakey(ctx.materials, sk)
   scene.add(sk.root)
   const shadow = contactShadow(ctx.materials, 0.15)
   shadow.position.y = 0.0005
@@ -23,7 +24,7 @@ const create: SceneFactory = (ctx) => {
     scene, camera,
     step(dt) { if (!ctx.posterMode) motion.step(dt) },
     frame(alpha) {
-      if (ctx.posterMode) facepalmPose(FACEPALM_POSTER_T, pose)
+      if (ctx.posterMode) facepalmPose(FACEPALM_POSTER_T, pose, OFFICIAL_TOUCH)
       else lerpPose(motion.prev, motion.cur, alpha, pose)
       poseJoints(pose, q)
       poseSkeleton(sk, pose, q)
