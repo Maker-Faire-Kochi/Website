@@ -70,62 +70,65 @@ onBeforeUnmount(() => {
   <div v-if="firstDocumentRender && !gone" class="loader-deadline" :class="{ 'is-ready': ready }" aria-hidden="true">
     <div ref="panel" class="loader">
       <div class="loader-card">
-        <svg class="loader-makey" viewBox="24 0 252 216" focusable="false">
-          <ellipse cx="128" cy="200" rx="78" ry="7" fill="#222" opacity=".14" />
-          <ellipse cx="234" cy="200" rx="32" ry="5" fill="#222" opacity=".14" />
+        <!-- Makey after the official Maker Faire mark: red shapes, white gaps, round white eyes, never antennae.
+             Each part is laid down three times: ink edge, white edge, then the red on top. -->
+        <svg class="loader-makey" viewBox="24 6 274 204" focusable="false">
+          <defs>
+            <g id="loader-makey-body">
+              <path d="M82 57a38 37 0 0 1 76 0Z" />
+              <rect x="73.5" y="61" width="93" height="67.5" rx="13" />
+              <path d="M70 72v43H35V97q0-25 25-25Z" />
+              <path d="M170 72v43h35V97q0-25-25-25Z" />
+              <path d="M43 118.5h24l3 31H37Z" />
+              <path d="M37 153h33v8q0 12-13 12h-5q-15 0-15-12Z" />
+              <path d="M83 132h26v18.5H83ZM131 132h26v18.5h-26Z" />
+              <path d="M80 154h30.5l1 27H76.5ZM129.5 154H160l3.5 27h-35Z" />
+              <path d="M75 184.5h36.5V196H64v-3.5ZM128.5 184.5H165l11 8v3.5h-47.5Z" />
+            </g>
+            <g id="loader-makey-arm">
+              <path d="M174 116h20l5 31h-30Z" />
+              <path d="M168.5 150.5h31v8q0 11-11 11h-9q-11 0-11-11Z" />
+            </g>
+          </defs>
+          <ellipse cx="120" cy="199" rx="82" ry="6.5" fill="#222" opacity=".14" />
+          <ellipse cx="257" cy="199" rx="33" ry="5" fill="#222" opacity=".14" />
           <g stroke="#262224" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
             <!-- workbench block and the nail being driven in -->
-            <rect x="208" y="177" width="52" height="20" rx="3" fill="#E7A95B" />
-            <path d="M216 186h12m10 4h14" fill="none" stroke-width="2.5" opacity=".55" />
+            <rect x="231" y="177" width="52" height="20" rx="3" fill="#E7A95B" />
+            <path d="M239 186h12m10 4h14" fill="none" stroke-width="2.5" opacity=".55" />
             <g class="loader-nail">
-              <path d="M232 163v13" fill="none" stroke-width="4" />
-              <rect x="225" y="160" width="14" height="4" rx="1.5" fill="#A3ADB7" />
+              <path d="M255 163v13" fill="none" stroke-width="4" />
+              <rect x="248" y="160" width="14" height="4" rx="1.5" fill="#A3ADB7" />
             </g>
 
             <g class="loader-body">
-            <g fill="#A3ADB7">
-              <rect x="82" y="151" width="24" height="38" rx="10" />
-              <rect x="132" y="151" width="24" height="38" rx="10" />
-            </g>
-            <g fill="#ED1C24">
-              <path d="M82 179h19q9 0 9 10v7H68v-5q0-12 14-12Z" />
-              <path d="M138 179h19q14 0 14 12v5h-42v-7q0-10 9-10Z" />
-            </g>
+              <!-- hammer arm, drawn in the strike pose and swung about the elbow -->
+              <g class="loader-hammer">
+                <rect x="212" y="142.5" width="40" height="7" rx="3.5" fill="#C98A4B" />
+                <rect x="247" y="129" width="16" height="31" rx="3" fill="#5E6872" />
+                <g transform="rotate(-43 184 113)">
+                  <use href="#loader-makey-arm" stroke-width="12" />
+                  <use href="#loader-makey-arm" stroke="#FFF9E9" stroke-width="6" />
+                  <use href="#loader-makey-arm" fill="#ED1C24" stroke="none" />
+                </g>
+              </g>
+              <g class="loader-spark" fill="none" stroke="#C4121A" stroke-width="3">
+                <path d="M237 160l-7-4m5 11-8 1m34-10 7-6m-2 15 8 1" />
+              </g>
 
-            <!-- hammer arm, drawn in the strike pose and swung about the shoulder -->
-            <g class="loader-hammer">
-              <path d="M163 124 198 145" fill="none" stroke-width="23" />
-              <path d="M163 124 198 145" fill="none" stroke="#A3ADB7" stroke-width="16" />
-              <rect x="196" y="142" width="38" height="7" rx="3.5" fill="#C98A4B" />
-              <rect x="224" y="128" width="16" height="31" rx="3" fill="#5E6872" />
-              <circle cx="200" cy="146" r="10" fill="#FFF9E9" />
-            </g>
-            <g class="loader-spark" fill="none" stroke="#C4121A" stroke-width="3">
-              <path d="M214 160l-7-4m5 11-8 1m34-10 7-6m-2 15 8 1" />
-            </g>
-
-            <path d="M78 119l-20 8-9 32 16 5 11-27 9-4Z" fill="#A3ADB7" />
-            <path d="M49 155q-11 2-11 13 0 10 10 11l13-3q8-2 8-9l-1-8Z" fill="#FFF9E9" />
-            <g fill="#ED1C24">
-              <circle cx="77" cy="124" r="13" />
-              <circle cx="163" cy="124" r="13" />
-              <rect x="78" y="100" width="85" height="69" rx="21" />
-            </g>
-            <circle cx="120" cy="138" r="19" fill="#FFF9E9" />
-            <path d="M109 147v-19h5l6 7 6-7h5v19h-5v-11l-6 7-6-7v11Z" fill="#C71620" stroke="none" />
-            <path d="M87 53l-7-21m71 21 7-25" fill="none" />
-            <g fill="#ED1C24">
-              <circle cx="78" cy="27" r="6" />
-              <circle cx="160" cy="23" r="6" />
-              <path d="M68 79a52 43 0 0 1 104 0v8q0 24-27 24H95q-27 0-27-24Z" />
-            </g>
-            <path d="M81 58q10-12 28-15" fill="none" stroke="#FF9A8A" />
-            <rect x="76" y="66" width="88" height="37" rx="18.5" fill="#262224" />
-            <!-- eyes on the work: shifted toward the nail -->
-            <g class="loader-eyes" fill="#FFDD61" stroke="none">
-              <circle cx="104" cy="86.5" r="9" />
-              <circle cx="144" cy="86.5" r="9" />
-            </g>
+              <use href="#loader-makey-body" stroke-width="12" />
+              <use href="#loader-makey-body" stroke="#FFF9E9" stroke-width="6" />
+              <g stroke="none">
+                <use href="#loader-makey-body" fill="#ED1C24" />
+                <path d="M73 93.2h94v2.6H73Z" fill="#FFF9E9" />
+                <circle cx="120" cy="94.5" r="25" fill="#FFF9E9" />
+                <path d="M103.5 111V78h10.5l6 19.5 6-19.5h10.5v33h-7.5V91l-6 20h-6l-6-20v20Z" fill="#ED1C24" />
+                <!-- eyes on the work: shifted toward the nail -->
+                <g class="loader-eyes" fill="#FFF9E9">
+                  <circle cx="101" cy="43.5" r="8.5" />
+                  <circle cx="142" cy="43.5" r="8.5" />
+                </g>
+              </g>
             </g>
           </g>
         </svg>
@@ -237,12 +240,12 @@ onBeforeUnmount(() => {
 }
 
 .loader-hammer {
-  transform-origin: 163px 124px;
+  transform-origin: 184px 113px;
   animation: loader-tap 520ms ease-in infinite;
 }
 
 .loader-spark {
-  transform-origin: 232px 162px;
+  transform-origin: 255px 162px;
   animation: loader-spark 520ms linear infinite;
 }
 

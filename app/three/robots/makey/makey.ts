@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import { contactShadow, discGeometry, type MatKey } from '../../core/kit'
+import { contactShadow, discGeometry } from '../../core/kit'
 import type { SceneContext } from '../../core/stage'
 import type { Robot, RobotCommand, RobotOptions } from '../types'
 import { MAKEY_SHAPE, MAKEY_STEP, MakeyGait, NQ, lerpPose, newPose, poseJoints } from './gait'
-import { buildMakey, createSkeleton, poseSkeleton } from './model'
+import { createSkeleton, poseSkeleton } from './model'
+import { buildOfficialMakey } from './official'
 import { playBoing, playHi, playStep, playThud } from './sound'
 
 /**
@@ -11,8 +12,7 @@ import { playBoing, playHi, playStep, playThud } from './sound'
  * steps, ik.ts solves the legs); falls and get-ups are SCRIPTED. This file
  * owns the drawing and the interface.
  *
- * Makey's body is always red (it is the mascot); `opts.accent` colours the
- * antenna tips, and setAccent() recolours them.
+ * Makey keeps the mascot's red shell across every scene and animation.
  *
  * Extras beyond Robot: wave(side) (+1 left arm, -1 right, 0 both),
  * `waving`, `autoWave` (on by default: it greets whatever it is looking at
@@ -31,8 +31,7 @@ export function createMakey(ctx: SceneContext, opts: RobotOptions): MakeyRobot {
   const poster = Boolean(opts.posterMode || ctx.posterMode)
   const gait = new MakeyGait(opts.seed, poster)
   const sk = createSkeleton()
-  const accent: MatKey = opts.accent === 'red' ? 'dark' : opts.accent
-  const parts = buildMakey(ctx.materials, accent, sk)
+  const parts = buildOfficialMakey(ctx.materials, sk)
 
   const shadow = contactShadow(ctx.materials, 0.15)
   const ringGeo = discGeometry(0.16, 0.002, [{ x: 0, y: 0, r: 0.148 }], 48).rotateX(-Math.PI / 2)
@@ -138,9 +137,7 @@ export function createMakey(ctx: SceneContext, opts: RobotOptions): MakeyRobot {
     setSleep(on) {
       gait.setSleep(on)
     },
-    setAccent(key: MatKey | null) {
-      if (parts.tips) parts.tips.material = ctx.materials.face[key ?? accent]
-    },
+    setAccent() {},
     setSelected(on) {
       marker.visible = on
     },

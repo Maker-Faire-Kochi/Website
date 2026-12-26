@@ -95,7 +95,7 @@ export interface Robot extends Body {
   /**
    * Recolour the head's accent (null = its own). Easter egg only ('party'):
    * the one sanctioned break of colour-with-purpose. Swaps a shared material,
-   * so it costs no draw calls.
+   * so it costs no draw calls. Makey keeps its mascot colours.
    */
   setAccent(key: MatKey | null): void
   /** World position of the head as last drawn by frame() (for leader lines). Writes into `out`. */

@@ -1,15 +1,19 @@
 /**
  * Makey gait, IK, wave and scripted fall tests. Run: npx --yes tsx scripts/test-makey.ts
  *
- * Sole checks go through poseJoints() -- the function the renderer calls --
- * and read the soles back with forward kinematics: what is tested is what is drawn.
+ * Sole checks use forward kinematics. The floor check also scans the posed meshes.
  */
+import * as THREE from 'three'
 import { DT, FixedClock } from '../app/three/core/clock'
+import { createMaterials } from '../app/three/core/kit'
+import { readPalette } from '../app/three/core/palette'
 import { rng } from '../app/three/core/rng'
 import { bodyRotation, rotY, type Vec3 } from '../app/three/robots/dog/kin'
 import type { Command } from '../app/three/robots/dog/stepper'
 import { FALL_TOTAL, HOP_TOTAL, MAKEY_GAIT, MakeyGait, NQ, lerpPose, newPose, poseJoints, type MakeyPose } from '../app/three/robots/makey/gait'
 import { JOINTS, LEG, LIMITS, fkLeg, solveLeg } from '../app/three/robots/makey/ik'
+import { createSkeleton, poseSkeleton } from '../app/three/robots/makey/model'
+import { buildOfficialMakey } from '../app/three/robots/makey/official'
 
 let failed = 0
 function assert(cond: boolean, msg: string) {
@@ -207,6 +211,80 @@ for (const [name, nx, nz] of [['backward', 0, -1], ['forward', 0, 1], ['sideways
   const h = new MakeyGait(1)
   h.collide({ x: 0, z: 1 }, 0.003, 0.7, 'robot', 0)
   assert(h.fallen, 'hard hit: falls')
+}
+
+// ── Posed mesh floor clearance ──────────────────────────────────────────
+
+{
+  // Only the radial textures need a canvas in this headless check.
+  const palette = readPalette(), sk = createSkeleton()
+  Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => ({
+    createRadialGradient: () => ({ addColorStop() {} }), fillRect() {},
+  }) }) } })
+  const materials = createMaterials(palette)
+  const parts = buildOfficialMakey(materials, sk)
+  const p = newPose(), v = new THREE.Vector3()
+  const meshes = [...parts.meshes, ...parts.rig.meshes]
+  function floor(g: MakeyGait, alpha: number) {
+    lerpPose(g.prev, g.cur, alpha, p)
+    poseJoints(p, Q)
+    poseSkeleton(sk, p, Q)
+    parts.rig.update()
+    let low = Infinity
+    for (const mesh of meshes) {
+      const pos = mesh.geometry.attributes.position!
+      for (let i = 0; i < pos.count; i++) low = Math.min(low, v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).y)
+    }
+    return low
+  }
+
+  const g = new MakeyGait(9)
+  const standing = floor(g, 1)
+  assert(Math.abs(standing) <= 0.0001, `standing mesh meets floor (${(standing * 1000).toFixed(3)} mm)`)
+  let feet = 0
+  for (const [mat, sources] of parts.rig.src.byMat) {
+    const mesh = parts.rig.meshes.find(mesh => mesh.name === `makey-limbs:${mat}`)!
+    const pos = mesh.geometry.attributes.position!
+    let start = 0
+    for (const source of sources) {
+      const end = start + source.pos.length / 3
+      if (source.node === 8 || source.node === 11) {
+        let low = Infinity
+        for (let i = start; i < end; i++) low = Math.min(low, v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).y)
+        assert(Math.abs(low) <= 0.0001, `standing foot ${++feet}: lowest vertex ${(low * 1000).toFixed(3)} mm`)
+      }
+      start = end
+    }
+  }
+  assert(feet === 2, 'standing mesh includes both feet')
+  const lows: [string, number][] = []
+  for (const [label, x, z] of [['backward', 0, -1], ['forward', 0, 1], ['sideways', 1, 0], ['other side', -1, 0]] as const) {
+    const g = new MakeyGait(9)
+    g.autoWave = false
+    g.startFall(x, z)
+    let low = Infinity
+    for (let i = 0; i < Math.ceil((FALL_TOTAL + 0.3) / DT); i++) {
+      g.step(DT, { speed: 0, yawRate: 0 })
+      low = Math.min(low, floor(g, 0.5), floor(g, 1))
+    }
+    lows.push([`${label} fall and get-up`, low])
+  }
+  for (const sign of [-1, 1]) {
+    const g = new MakeyGait(8)
+    g.autoWave = false
+    let low = Infinity
+    for (let i = 0; i < 4 / DT; i++) {
+      g.step(DT, { speed: i < 2 / DT ? 0 : 0.15, yawRate: 1.4 * sign })
+      low = Math.min(low, floor(g, 0.5), floor(g, 1))
+    }
+    lows.push([`tight turn (${sign})`, low])
+  }
+  // HEAD at 29984fc reached -0.0122743183747 m in the forward fall with the same sampling.
+  const oldFloor = -0.012274319
+  for (const [label, low] of lows) assert(low >= oldFloor, `${label}: lowest mesh vertex ${(low * 1000).toFixed(3)} mm (old limit ${(oldFloor * 1000).toFixed(3)} mm)`)
+  parts.dispose()
+  materials.dispose()
+  Reflect.deleteProperty(globalThis, 'document')
 }
 
 // ── Determinism ──────────────────────────────────────────────────────────

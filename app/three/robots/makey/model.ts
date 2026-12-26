@@ -85,7 +85,7 @@ export function poseSkeleton(sk: MakeySkeleton, p: MakeyPose, q: number[]) {
   }
 }
 
-function roundRect(w: number, h: number, r: number, cx = 0, cy = 0) {
+export function roundRect(w: number, h: number, r: number, cx = 0, cy = 0) {
   const s = new THREE.Shape()
   const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2
   s.moveTo(x0 + r, y0)
@@ -234,13 +234,13 @@ function build(materials: Materials): Shared {
 }
 
 /** Profile drawn in (forward, up), extruded across: shape X -> Z, shape Y -> Y. */
-function orientZY(g: THREE.BufferGeometry) {
+export function orientZY(g: THREE.BufferGeometry) {
   const x = new THREE.Vector3(0, 0, 1), y = new THREE.Vector3(0, 1, 0)
   g.applyMatrix4(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)))
   return g
 }
 
-function mergeSimple(parts: THREE.BufferGeometry[]) {
+export function mergeSimple(parts: THREE.BufferGeometry[]) {
   const nonIdx = parts.map(p => (p.index ? p.toNonIndexed() : p))
   let n = 0
   for (const p of nonIdx) n += p.attributes.position!.count
@@ -259,7 +259,7 @@ function mergeSimple(parts: THREE.BufferGeometry[]) {
   return g
 }
 
-function instance(tpl: THREE.Group, materials: Materials) {
+export function instance(tpl: THREE.Group, materials: Materials) {
   const g = tpl.clone()
   g.traverse((o) => {
     const m = o as THREE.Mesh
