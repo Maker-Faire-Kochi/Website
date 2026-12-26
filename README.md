@@ -26,8 +26,8 @@ This is the source of **[makerfaire.in](https://makerfaire.in/)**, the public we
 Kochi 2027: a festival of invention, creativity and hands-on learning, where inventors, engineers,
 crafters, students and hobbyists show what they make, and how.
 
-Maker Faire Kochi is collectively run by communities, together with **TinkerHub Foundation**,
-**MakerGram** and **Kerala Startup Mission**, giving Kerala’s Fab Labs, tinkering labs, campuses and
+Maker Faire Kochi is collectively run by communities. Its community partners are **TinkerHub**,
+**TinkerSpace**, **MakerGram**, **Kerala Startup Mission** and **Fab Lab Kerala**, giving Kerala’s Fab Labs, tinkering labs, campuses and
 maker communities a shared public stage.
 
 ## The event
@@ -37,9 +37,17 @@ maker communities a shared public stage.
 | **When** | 5–6 February 2027, gates 9:00 AM IST |
 | **Where** | [The Grounds @ Chakola Mill, Kochi, Kerala](https://maps.app.goo.gl/2oxa6AnE5HrnsaJ17) |
 | **Admission** | Free entry |
+| **Register** | [Maker Faire Kochi 2027 on events.makerfaire.in](https://events.makerfaire.in/makerfaire/g/maker-faire-kochi-2027) |
 | **Take part** | [makerfaire.in/interestform](https://makerfaire.in/interestform) (makers, workshops, exhibits) |
 | **Volunteer** | [makerfaire.in/volunteer](https://makerfaire.in/volunteer) |
 | **Contact** | [makerfairekochi@gmail.com](mailto:makerfairekochi@gmail.com) · [Instagram @makerfairekochi](https://instagram.com/makerfairekochi) |
+
+## Screenshots
+
+| | |
+|---|---|
+| <a href="https://makerfaire.in/makewithmakey"><img src="docs/img/readme/make-with-makey.webp" alt="The Make with Makey landing page: huge black lettering on yellow, with a cheering red Makey"></a><br>**Make with Makey**, the online build sprint | <img src="docs/img/readme/kochi.webp" alt="The Why Kochi chapter: a cheena vala, its fishers and coconut palms on the Fort Kochi backwater"><br>**Why Kochi**, a working cheena vala |
+| <img src="docs/img/readme/workshop.webp" alt="The workshop chapter: a carpenter sawing a board at a bench"><br>**Workshop**, a carpenter at the bench | <img src="docs/img/readme/not-found.webp" alt="The 404 page: We ran out of tokens, so we stopped, with Makey slapping his own forehead"><br>**404**, Makey’s facepalm |
 
 ## What’s on the site
 
@@ -55,21 +63,35 @@ A single scrolling page told in chapters, each with a **live, interactive three.
   Boats, Nets & Rope, and Cooking & Fermenting.
 - **Workshop and Bench:** a carpenter building a stool, and a maker soldering at an electronics bench.
 - **Make some noise:** a playable noise machine that drives a pen plotter.
+- **Make with Makey:** the build sprint and its swag, from sticker to T-shirt.
 - **When:** a split-flap countdown driven by a gear train.
 
 Every drawing has a static poster fallback for reduced motion, Save-Data and browsers without WebGL,
 plus keyboard equivalents for every pointer interaction.
 
-Other routes: `/interestform` (interest form, stored in Cloudflare D1), `/volunteer` (media-team call),
-`/media-pack` (make an “I’m going” share card from your own photo, drawn in the browser and never
-uploaded, plus the official logos as PNG and PDF) and `/admin` (owner-only dashboard for responses).
+### Make with Makey
+
+[`/makewithmakey`](https://makerfaire.in/makewithmakey) is a free online build sprint before the Faire: a
+warm-up, then four weekly challenges from 21 December 2026 to 20 January 2027. Makers register once for a
+maker passport, submit builds solo or with a teammate, collect stamps and earn swag to claim at the Faire.
+It also has a community events list and a map of Kerala (`/makewithmakey/events`).
+
+### Other routes
+
+- `/interestform`: partners and exhibitors, stored in Cloudflare D1
+- `/volunteer`: the media-team call
+- `/media-pack`: make an “I’m going” share card from your own photo, drawn in the browser and never
+  uploaded, plus the official logos as PNG and PDF
+- `/admin`: organizers-only dashboard for responses, sprint reviews and event requests
+- `/register`: redirects to the registration page
 
 ## Tech stack
 
 - [Nuxt 4](https://nuxt.com/) / Vue 3, server-rendered
 - [three.js](https://threejs.org/) 0.186: one shared WebGL renderer, scenes in `app/three/`
 - Tailwind CSS 4, Dela Gothic One + Inter + Noto Sans Malayalam
-- Cloudflare D1 for every form, R2 for proof videos, [Clerk](https://clerk.com/) for admin sign-in
+- Cloudflare D1 for every form, R2 for proof videos and passport photos, [Clerk](https://clerk.com/) for
+  maker and organizer sign-in
 - Firebase Analytics + Performance (after consent), Cloudflare Web Analytics, Microsoft Clarity
 - Deployed on **Cloudflare Workers** (Workers Builds on every push to `main`)
 
@@ -98,6 +120,8 @@ There is no test runner; checks are scripts:
 npm run test:three        # robot balance, gait, collisions and every scene
 npm run test:contrast     # WCAG contrast for every colour pair the site paints
 npm run test:interest     # interest form validation
+npm run test:mwm          # Make with Makey schedule, validation, rewards and publication
+npm run test:seo          # sitemap, robots, llms.txt and structured data
 npm run check:overflow    # (dev server running) no text overflows, 320–3840px wide
 npm run posters           # (dev server running) regenerate scene posters in public/img/scenes
 ```
@@ -108,11 +132,11 @@ In development, `/lab/<scene>` shows a single scene on its own.
 
 ```
 app/
-  pages/          index, interestform, volunteer, admin/, lab/
+  pages/          index, makewithmakey/, interestform, volunteer, media-pack, admin/, lab/
   components/     page sections (home/), three.js slots and chapters (three/)
   three/          scenes, people, robots, and the shared stage/clock
-  modules/        interest form and admin dashboard
-server/api/       interest, volunteer and admin endpoints
+  modules/        Make with Makey, interest form, media pack and admin dashboard
+server/api/       Make with Makey, interest, volunteer and admin endpoints
 shared/           validation shared by client and server
 supabase/         the retired Supabase schema (history; data copied to D1)
 scripts/          tests, screenshots, poster renderer

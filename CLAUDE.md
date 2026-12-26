@@ -144,6 +144,11 @@ under 480px so it fits 44px at 320 wide) to `/makewithmakey`, before "Make your 
   The entrance animations' Pause/reduced overrides live in an UNSCOPED `<style>` block: a scoped `:global()`
   drops the descendant half of the selector. The owner asked for the earlier meme cards, tape and captions to
   go: do not re-add them. Only the 404 case changed; other errors keep the old sheet.
+- **Two Makeys (2026-12-26, owner).** The homepage hero, the 404 and the loading screen draw him after the official
+  Maker Faire mark (`three/robots/makey/official.ts`, the SVG in `PageLoader.vue`): all red, plain half dome, round white
+  eyes, M on a white disc, thin white gaps. Never give him antennae, a visor or grey limbs. The Make with Makey scenes keep
+  the earlier Makey (`model.ts`): the owner asked for the sprint pages and the passport to stay as they are. Both share the
+  skeleton and motions; the facepalm's resting hand differs (`OFFICIAL_TOUCH`, since the official dome is lower).
 - **Pointer** (`main.css`, "The pointer"): an angular ink arrow with a white keyline, red with a yellow pin over
   anything pressable. Mouse only (`hover: hover` and `pointer: fine`); text fields keep the I-beam. Hotspot (5, 3).
 - **Browser scripts find Chrome themselves** (`scripts/chrome-path.mjs`): `CHROME_PATH`, else Playwright's

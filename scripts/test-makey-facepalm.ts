@@ -4,9 +4,10 @@ import { DT, FixedClock } from '../app/three/core/clock'
 import { createMaterials } from '../app/three/core/kit'
 import { readPalette } from '../app/three/core/palette'
 import createScene from '../app/three/scenes/makey404'
-import { FACEPALM, FACEPALM_LIMITS, MakeyFacepalm, facepalmPose } from '../app/three/robots/makey/facepalm'
+import { FACEPALM, FACEPALM_LIMITS, FACEPALM_POSTER_T, MakeyFacepalm, OFFICIAL_TOUCH, facepalmPose } from '../app/three/robots/makey/facepalm'
 import { ARM_L, MAKEY_GAIT, NQ, lerpPose, newPose, poseJoints } from '../app/three/robots/makey/gait'
-import { buildMakey, createSkeleton, poseSkeleton } from '../app/three/robots/makey/model'
+import { createSkeleton, poseSkeleton } from '../app/three/robots/makey/model'
+import { buildOfficialMakey } from '../app/three/robots/makey/official'
 
 const sk = createSkeleton(), q = new Array(NQ).fill(0), p = newPose()
 // Only the radial eye/shadow textures need a DOM stand-in in this headless test.
@@ -15,35 +16,36 @@ Object.assign(globalThis, { document: { createElement: () => ({ getContext: () =
   createRadialGradient: () => ({ addColorStop() {} }), fillRect() {},
 }) }) } })
 const materials = createMaterials(palette)
-const parts = buildMakey(materials, 'accent', sk)
+const parts = buildOfficialMakey(materials, sk)
 const v = new THREE.Vector3(), last = new THREE.Vector3(), inv = new THREE.Matrix4()
 let speed = 0, clearance = Infinity, contact = Infinity, maxYaw = 0
-// Actual mitten triangles (vertices, edge midpoints and face centres), and
-// cylinders enclosing both arm members. Test in the moving neck's frame.
-const samples: { joint: THREE.Object3D, points: THREE.Vector3[] }[] = []
-for (const [side, a] of sk.arms.entries()) {
+// The analytic lip and dome enclose the faceted lathe. Sample the actual
+// triangles of both arms, including the 24 mm bell, tapered sleeve and mitten.
+function domeGap(v: THREE.Vector3) {
+  if (v.y < 0 || v.y > 0.072) return Infinity
+  const radius = v.y < 0.003
+    ? 0.060 + Math.sqrt(0.003 ** 2 - (0.003 - v.y) ** 2)
+    : 0.063 * Math.sqrt(1 - (Math.max(0, v.y - 0.012) / 0.060) ** 2)
+  return Math.hypot(v.x, v.z) - radius
+}
+
+const samples: { node: number, points: THREE.Vector3[] }[] = []
+for (const source of [...parts.rig.src.byMat.values()].flat()) {
+  if (source.node >= 6) continue
   const points: THREE.Vector3[] = []
-  const source = parts.rig.src.byMat.get('light')!.find(p => p.node === side * 3 + 2)!.pos
-  for (let i = 0; i < source.length; i += 9) {
-    const a = new THREE.Vector3().fromArray(source, i), b = new THREE.Vector3().fromArray(source, i + 3), c = new THREE.Vector3().fromArray(source, i + 6)
+  for (let i = 0; i < source.pos.length; i += 9) {
+    const a = new THREE.Vector3().fromArray(source.pos, i), b = new THREE.Vector3().fromArray(source.pos, i + 3), c = new THREE.Vector3().fromArray(source.pos, i + 6)
     points.push(a, b, c, a.clone().add(b).multiplyScalar(0.5), b.clone().add(c).multiplyScalar(0.5), c.clone().add(a).multiplyScalar(0.5), a.clone().add(b).add(c).divideScalar(3))
   }
-  samples.push({ joint: a.wrist, points })
-  for (const [joint, length, radius] of [[a.shoulder, 0.044, 0.0165], [a.elbow, 0.04, 0.0155]] as const) {
-    const points: THREE.Vector3[] = []
-    for (let i = 0; i <= 12; i++) for (let j = 0; j < 16; j++) {
-      const t = j * Math.PI / 8
-      points.push(new THREE.Vector3(radius * Math.cos(t), -length * i / 12, radius * Math.sin(t)))
-    }
-    samples.push({ joint, points })
-  }
+  samples.push({ node: source.node, points })
 }
+assert(samples.some(({ node }) => node === 2), 'rig contains the striking hand')
 
 // Half-step samples cover the interpolated drawing too, for two entire rounds.
 for (let i = 0; i <= FACEPALM.duration * 2 / (DT / 2); i++) {
   const t = i * DT / 2
-  const a = facepalmPose(Math.floor(t / DT) * DT, newPose())
-  const b = facepalmPose((Math.floor(t / DT) + 1) * DT, newPose())
+  const a = facepalmPose(Math.floor(t / DT) * DT, newPose(), OFFICIAL_TOUCH)
+  const b = facepalmPose((Math.floor(t / DT) + 1) * DT, newPose(), OFFICIAL_TOUCH)
   lerpPose(a, b, (t / DT) % 1, p)
   poseJoints(p, q)
   poseSkeleton(sk, p, q)
@@ -59,15 +61,13 @@ for (let i = 0; i <= FACEPALM.duration * 2 / (DT / 2); i++) {
   const hand = new THREE.Vector3(0, -0.0156, 0).applyMatrix4(sk.arms[0]!.wrist.matrixWorld)
   if (i) speed = Math.max(speed, hand.distanceTo(last) / (DT / 2))
   last.copy(hand)
-  for (const { joint, points } of samples) for (const point of points) {
-    v.copy(point).applyMatrix4(joint.matrixWorld).applyMatrix4(inv)
-    // The dome's lathed profile is INSIDE this analytic cylinder/ellipsoid.
-    // Passing its conservative envelope also clears the actual polygonal dome.
-    if (v.y < 0 || v.y > 0.092) continue
-    const radius = v.y <= 0.04 ? 0.063 : 0.063 * Math.sqrt(Math.max(0, 1 - ((v.y - 0.04) / 0.052) ** 2))
-    const gap = Math.hypot(v.x, v.z) - radius
-    clearance = Math.min(clearance, gap)
-    if (Math.abs(t - FACEPALM.smack) < 0.0001 && joint === sk.arms[0]!.wrist) contact = Math.min(contact, gap)
+  for (const { node, points } of samples) {
+    const toNeck = new THREE.Matrix4().multiplyMatrices(inv, parts.rig.nodes[node]!.matrixWorld)
+    for (const point of points) {
+      const gap = domeGap(v.copy(point).applyMatrix4(toNeck))
+      clearance = Math.min(clearance, gap)
+      if (Math.abs(t - FACEPALM.smack) < 0.0001 && node === 2) contact = Math.min(contact, gap)
+    }
   }
 }
 assert(contact >= 0 && contact < 0.002, `mitten reaches dome at smack: ${contact} m`)
@@ -88,7 +88,7 @@ function run(hz: number) {
 }
 assert.deepEqual(run(60), run(60), 'identical output twice')
 assert.deepEqual(run(30), run(144), 'identical output across frame rates')
-assert.deepEqual(facepalmPose(0, newPose()), facepalmPose(FACEPALM.duration, newPose()), 'loop closes')
+assert.deepEqual(facepalmPose(0, newPose(), OFFICIAL_TOUCH), facepalmPose(FACEPALM.duration, newPose(), OFFICIAL_TOUCH), 'loop closes')
 
 parts.dispose()
 // Build the actual scene and count its renderable geometry.
@@ -105,19 +105,34 @@ scene.scene.traverse((o) => {
 assert(calls <= 70 && triangles <= 80000, `scene budget: ${calls} calls / ${triangles} triangles`)
 for (let i = 0; i < FACEPALM.smack / DT; i++) scene.step(DT)
 scene.frame(1)
-const neck = scene.scene.getObjectByName('neck')!
-inv.copy(neck.matrixWorld).invert()
-const mittens = scene.scene.getObjectByName('makey-limbs:light') as THREE.Mesh
-const vertices = mittens.geometry.attributes.position!
-let actualContact = Infinity
-for (let i = 0; i < vertices.count; i++) {
-  v.fromBufferAttribute(vertices, i).applyMatrix4(mittens.matrixWorld).applyMatrix4(inv)
-  if (v.y < 0 || v.y > 0.092) continue
-  const radius = v.y <= 0.04 ? 0.063 : 0.063 * Math.sqrt(Math.max(0, 1 - ((v.y - 0.04) / 0.052) ** 2))
-  actualContact = Math.min(actualContact, Math.hypot(v.x, v.z) - radius)
+function checkSceneContact(instance: typeof scene, label: string) {
+  const neck = instance.scene.getObjectByName('neck')!
+  inv.copy(neck.matrixWorld).invert()
+  let actualContact = Infinity
+  for (const [mat, sources] of parts.rig.src.byMat) {
+    const mesh = instance.scene.getObjectByName(`makey-limbs:${mat}`) as THREE.Mesh
+    const vertices = mesh.geometry.attributes.position!
+    const toNeck = new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld)
+    let offset = 0
+    for (const { node, pos } of sources) {
+      const end = offset + pos.length / 3
+      if (node === 2) {
+        for (let i = offset; i < end; i++) actualContact = Math.min(actualContact, domeGap(v.fromBufferAttribute(vertices, i).applyMatrix4(toNeck)))
+      }
+      offset = end
+    }
+  }
+  assert(actualContact >= 0 && actualContact < 0.002, `${label} rendered mitten reaches dome: ${actualContact} m`)
+  console.log(`PASS ${label} rendered contact: ${(actualContact * 1000).toFixed(2)} mm`)
 }
-assert(actualContact >= 0 && actualContact < 0.002, `actual mitten surface reaches dome: ${actualContact} m`)
+checkSceneContact(scene, 'smack')
 scene.dispose()
+
+const poster = await createScene({ materials, palette, width: 600, height: 480, coarse: false, posterMode: true })
+poster.frame(1)
+assert(FACEPALM_POSTER_T > FACEPALM.smack && FACEPALM_POSTER_T < FACEPALM.shake, 'poster time is in the contact hold')
+checkSceneContact(poster, 'poster')
+poster.dispose()
 materials.dispose()
 Reflect.deleteProperty(globalThis, 'document')
 console.log(`PASS facepalm: contact ${(contact * 1000).toFixed(2)} mm; clearance ${(clearance * 1000).toFixed(2)} mm; speed ${speed.toFixed(3)} m/s; yaw ${maxYaw.toFixed(3)} rad; joint limits, interpolation, deterministic loops at 30/60/144 Hz`)
