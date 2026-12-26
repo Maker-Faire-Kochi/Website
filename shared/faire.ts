@@ -37,4 +37,4 @@ export const EVENT_START = new Date(EVENT.startsAt)
 export const EVENT_END = new Date(EVENT.endsAt)
 
 export const FAIRE_SOCIAL_IMAGE = '/img/social/maker-faire-kochi.jpg'
-export const SPRINT_SOCIAL_IMAGE = '/img/social/make-with-makey.jpg'
+export const SPRINT_SOCIAL_IMAGE = '/img/social/make-with-makey-sprint.jpg'

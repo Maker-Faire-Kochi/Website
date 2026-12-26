@@ -34,3 +34,9 @@ export const mwmKeepOut = { version: 0, rects: [] as ScreenRect[] }
 
 /** Written by the Make with Makey forms for the form buddy. */
 export const mwmSignal = { mood: 'idle' as 'idle' | 'wave' | 'typing' | 'celebrate' | 'oops', version: 0 }
+
+/**
+ * Which step the passport booklet (scenes/mwm/passport-flip.ts) should rest on: 0 closed, 1 the data page,
+ * 2..6 Weeks 0-4. Continuous, so a scroll-driven page can scrub it. -1 = nobody drives it: autoplay.
+ */
+export const passportScroll = { step: -1 }
