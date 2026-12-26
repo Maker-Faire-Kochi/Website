@@ -19,7 +19,7 @@ export function useSiteSeo(
 
   const image = computed(() => SITE_ORIGIN + (isSprint.value ? SPRINT_SOCIAL_IMAGE : FAIRE_SOCIAL_IMAGE))
   const imageAlt = computed(() => isSprint.value
-    ? 'Makey the red robot at his workbench, next to the Make with Makey title'
+    ? 'Make with Makey, with Makey the red robot cheering'
     : 'Maker Faire Kochi 2027 event details next to the Faire’s robot mascots')
 
   useHead({

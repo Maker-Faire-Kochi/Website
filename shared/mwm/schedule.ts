@@ -49,17 +49,6 @@ const sprintDate = new Intl.DateTimeFormat('en-GB', {
 })
 export const SPRINT_DATES = sprintDate.format(WEEKS[1]!.opens) + ' to ' + sprintDate.format(FINAL_MINUTE)
 
-export const TIMELINE = [
-  { label: 'Registration opens', when: istDay(REGISTRATION_OPENS), at: REGISTRATION_OPENS },
-  ...WEEKS.map((week) => ({
-    label: week.id === 0 ? 'Kick-off and Week 0' : 'Week ' + week.id + ' · ' + week.short,
-    when: week.opensLabel,
-    at: week.opens,
-  })),
-  { label: 'Final submission deadline', when: FINAL_LABEL, at: FINAL_MINUTE },
-  { label: 'Review and judging · winners’ announcement date to be confirmed', when: 'After the sprint', at: FINAL_DEADLINE },
-]
-
 export const HACKTOBERFEST = [
   { row: 'When', theirs: 'October 2026', ours: SPRINT_DATES },
   { row: 'How to take part', theirs: 'In-person Fests and online open-source AI activities', ours: 'Four weekly challenges online, with build days in Kochi and Calicut' },

@@ -4,15 +4,15 @@
  */
 import { ANALYTICS_EXCLUDED, useConsent } from '~/composables/useAnalytics'
 
-import { isMwmPath } from '~/utils/mwmPath'
+import { isMwmLanding, isMwmPath } from '~/utils/mwmPath'
 
 const route = useRoute()
 const isMwmDocument = isMwmPath(import.meta.server ? route.path : window.location.pathname)
 const { bannerOpen } = useConsent()
 // The loading curtain opens every directly loaded page (homepage, sprint pages, forms...), so a visit
 // always goes loading screen, then the page. Not on the SPA-only admin/lab pages, which render no HTML
-// on the server for it to be part of.
-const curtainLabel = ANALYTICS_EXCLUDED.test(route.path) ? '' : isMwmDocument ? 'Make with Makey' : 'Maker Faire Kochi'
+// on the server for it to be part of, nor on the sprint landing, which opens with Makey's own entrance.
+const curtainLabel = ANALYTICS_EXCLUDED.test(route.path) || isMwmLanding(route.path) ? '' : isMwmDocument ? 'Make with Makey' : 'Maker Faire Kochi'
 
 const showConsent = computed(() => !isMwmDocument && bannerOpen.value && !ANALYTICS_EXCLUDED.test(route.path))
 

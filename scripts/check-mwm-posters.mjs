@@ -2,7 +2,7 @@
 //
 //   npm run dev (or a production server), then: node scripts/check-mwm-posters.mjs [http://localhost:3000]
 //
-// For each scene slot on the landing and the register page it reads the poster file the browser
+// For each scene slot on the register page it reads the poster file the browser
 // actually chose (img.currentSrc) and checks it against the slot's rendered size times the device
 // pixel ratio:
 //   - sharp: the file is at least as wide as the slot's device pixels, or is the largest file (2160).
@@ -16,7 +16,6 @@ import { chromePath } from './chrome-path.mjs'
 const base = process.argv[2] || 'http://localhost:3000'
 // The scenes each page must show (signed out): a page that renders none of them fails instead of passing empty.
 const PAGES = {
-  '/makewithmakey': ['mwm-hero', 'mwm-timeline', 'mwm-stamp', 'mwm-buddy', 'mwm-builddays'],
   '/makewithmakey/register': ['mwm-buddy'],
 }
 // [width, height, device pixel ratio, browser default font size]; the last rows are a raised text setting.
@@ -58,10 +57,10 @@ for (const [w, h, dpr, font = 16] of SIZES) {
       const need = s.width * dpr
       const where = `${w}x${h}@${dpr}${font !== 16 ? ` font ${font}px` : ''} ${path} ${s.scene} (${Math.round(s.width)}px)`
       if (!file) { failures.push(`${where}: no poster chosen`); continue }
-      // Where the phone layout applies, the light 768 file is the policy, whatever the DPR. The breakpoints
-      // are the fixture's own (MwmHero 46rem, SceneSlot's default 767px), not read back from the markup,
-      // so a broken media attribute fails here; rem breakpoints move with the default font size.
-      const phone = w <= (s.scene === 'mwm-hero' ? 46 * font : 767)
+      // Where the phone layout applies, the light 768 file is the policy, whatever the DPR. The breakpoint
+      // is written here (SceneSlot's default 767px), not read back from the markup, so a broken media
+      // attribute fails here.
+      const phone = w <= 767
       if (phone !== s.phone) failures.push(`${where}: phone poster source ${s.phone ? 'matched' : 'did not match'} at ${w}px`)
       if (phone) {
         if (file !== 768) failures.push(`${where}: phone layout fetched ${file}w, expected the 768 poster`)
