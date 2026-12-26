@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import MwmPage from '~/modules/mwm/components/MwmPage.vue'
+import MwmLanding from '~/modules/mwm/landing/MwmLanding.vue'
 import { SPRINT_PATH } from '~~/shared/site-pages'
 import { SPRINT_DATES } from '~~/shared/mwm/schedule'
 import { communityPartners, FAIRE_ID, faqPage, organization, SPRINT_ID, sprintEvent, sprintHowTo, webPage, website } from '~~/shared/seo/jsonld'
 import { SPRINT_FAQ } from '~~/shared/seo/faq'
 
-definePageMeta({ layout: 'form' })
+definePageMeta({ layout: false })
 useHead({ meta: [{ name: 'referrer', content: 'strict-origin' }] })
 
 const title = 'Make with Makey — Online Build Sprint | Maker Faire Kochi'
@@ -22,8 +22,20 @@ useJsonLd('sprint-schema', [
   faqPage(SPRINT_FAQ, SPRINT_PATH),
 ])
 useBreadcrumbs([{ name: 'Make with Makey', path: SPRINT_PATH }])
+
+// Anchors of the earlier landing, still linked from posts and mails.
+const MOVED: Record<string, string> = {
+  '#swag': '#rewards', '#timeline': '#challenges', '#build-days': '#where', '#sprint-faq': '#faq',
+  '#events': '/makewithmakey/events', '#register': '/makewithmakey/register', '#submit': '/makewithmakey/submit',
+  '#document': '/makewithmakey/guide#document', '#rules': '/makewithmakey/guide#rules', '#guidelines': '/makewithmakey/guide#guidelines',
+  '#judging': '/makewithmakey/guide#judging', '#rubric-title': '/makewithmakey/guide#judging', '#hf-title': '/makewithmakey/guide#hacktoberfest',
+}
+onMounted(() => {
+  const to = MOVED[window.location.hash]
+  if (to) window.location.replace(to)
+})
 </script>
 
 <template>
-  <MwmPage />
+  <MwmLanding />
 </template>

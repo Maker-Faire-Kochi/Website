@@ -268,7 +268,7 @@ onBeforeUnmount(() => clearTimeout(qTimer))
           <NuxtLink to="/makewithmakey/events/request" class="key key-red">Request an event</NuxtLink>
           <NuxtLink to="/makewithmakey/register" class="key">Register for the sprint</NuxtLink>
           <NuxtLink to="/makewithmakey/submit" class="key">Submit a build</NuxtLink>
-          <NuxtLink to="/makewithmakey#events" class="key">Upcoming events</NuxtLink>
+          <NuxtLink to="/makewithmakey/events" class="key">Upcoming events</NuxtLink>
         </div>
       </div>
     </header>

@@ -336,7 +336,7 @@ export function mwmSubmittedMail(projectName: string, week: number) {
   return { subject, text, html }
 }
 
-const EVENTS_URL = `${MWM_URL}#events`
+const EVENTS_URL = `${MWM_URL}/events`
 const eventWhen = (iso: string) => new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
 }).format(new Date(iso)) + ' IST'

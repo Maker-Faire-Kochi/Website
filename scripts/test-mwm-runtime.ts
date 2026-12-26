@@ -129,6 +129,11 @@ export async function testMwmRuntime(assert: (condition: boolean, message: strin
       'a link into the sprint navigates natively on the click, before the router starts')
     assert(!click('https://makerfaire.in/volunteer').prevented && !click('https://makerfaire.in/makewithmakey', { metaKey: true }).prevented
       && !click('https://example.com/makewithmakey').prevented, 'same-side, modified and external clicks are left alone')
+    // On a sprint page, the landing is still another document: its styles own the page.
+    Object.assign((g.window as { location: object }).location, { pathname: '/makewithmakey/guide', href: 'https://makerfaire.in/makewithmakey/guide' })
+    ;(isolate as () => void)()
+    assert(click('https://makerfaire.in/makewithmakey').prevented && click('https://makerfaire.in/makewithmakey/#faq').prevented
+      && !click('https://makerfaire.in/makewithmakey/events').prevented, 'the landing opens in a fresh document from the other sprint pages, which share theirs')
     g.document = savedDocument
     const { default: resetScroll } = await import('../app/plugins/scroll-top.client')
     const replaced: string[] = []

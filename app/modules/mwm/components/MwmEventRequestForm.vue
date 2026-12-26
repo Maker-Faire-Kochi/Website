@@ -111,7 +111,7 @@ async function onSubmit() {
             <span class="req-stamp" aria-hidden="true">Received</span>
             <h2 class="thanks-title">Request received</h2>
             <p>We'll email you once an organizer reviews it.</p>
-            <NuxtLink to="/makewithmakey#events" class="key">Back to Make with Makey</NuxtLink>
+            <NuxtLink to="/makewithmakey" class="key">Back to Make with Makey</NuxtLink>
           </div>
           <MwmMakey scene="mwm-stamp" class="req-thanks-makey" />
         </div>
