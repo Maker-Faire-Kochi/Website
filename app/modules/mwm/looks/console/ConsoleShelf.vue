@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** Five cartridges on a shelf. The one you pick leaves a gap, goes into the slot, and the television shows its brief; a sealed one shows snow. Week 0, the warm-up, is a small yellow one. */
+import { vFitWord } from '../../px/fitWord'
 import PxStage from '../../px/PxStage.vue'
 import PxMakey from '../../px/PxMakey.vue'
 import type { LandingContent } from '../../px/content'
@@ -26,7 +27,7 @@ const pick = (n: number) => { if (n === id.value) return; picked.value = n; play
         <PxStage v-if="!week.open" :scene="snow" />
         <div v-for="w in weeks" :key="w.id" class="show" :class="['w' + (w.open ? w.id : 'x')]" :hidden="w.id !== id">
           <p class="no">Week {{ w.id }}<span v-if="w.open">Opened {{ w.day }}</span></p>
-          <h3 class="px-head">{{ w.title }}</h3>
+          <h3 v-fit-word class="px-head">{{ w.title }}</h3>
           <p v-if="w.summary" class="sum">{{ w.summary }}</p>
           <a v-if="w.open" class="px-btn" :href="w.href">{{ w.id === latest.id ? cta.label : 'Read the brief' }}<span class="px-sr"> for week {{ w.id }}</span></a>
         </div>

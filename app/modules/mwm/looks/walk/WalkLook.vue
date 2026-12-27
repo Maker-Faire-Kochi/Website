@@ -11,6 +11,7 @@ import { useWeeks } from '../../px/useWeeks'
 import { replayShift } from '../../px/useShift'
 import { usePxSound } from '../../px/sound'
 import PxStage from '../../px/PxStage.vue'
+import { fitWord, vFitWord } from '../../px/fitWord'
 import PxArt from '../../px/PxArt.vue'
 import PxMakey from '../../px/PxMakey.vue'
 import PxRich from '../../px/PxRich.vue'
@@ -87,6 +88,7 @@ function measure() {
   cam.set = matchMedia('(min-width: 1100px)').matches ? 'd' : 'm'
   cam.pw = Math.ceil(W / u)
   root.value.style.setProperty('--pw', cam.pw * u + 'px'); track.value.style.transform = 'none'
+  track.value.querySelectorAll<HTMLElement>('.crate h3').forEach(fitWord)
   top0 = road.value.getBoundingClientRect().top + scrollY
   const t = track.value.getBoundingClientRect(), wide = cam.set === 'd'
   /** A box in cells: x along the track, rows from the top of the stage. */
@@ -222,14 +224,14 @@ watch(() => weeks.value.map(w => w.title + w.summary).join(), () => nextTick(mea
               <div class="pan join wk-weeks">
                 <div class="sub">
                   <div class="wk-top" data-words data-fit><h2 id="wk-weeks" class="px-head px-out">{{ c.challenges.title }}</h2><p class="wk-lead">{{ c.challenges.lead }} <span class="wk-next">{{ next[0] }}<b>{{ next[1] }}</b></span></p></div>
-                  <article class="crate is-now" data-fit :style="{ order: latest.id }">
-                    <div class="slip"><PxArt :name="weekArt(latest)" /><p class="wk-tag">Week {{ latest.id }}<template v-if="latest.id === 0"> · {{ latest.short }}</template></p><p class="day">{{ latest.day }}</p><h3 class="px-head"><a :href="latest.href">{{ latest.title }}</a></h3><p v-if="latest.summary" class="sum">{{ latest.summary }}</p><a class="px-btn" :href="briefCta.href">{{ briefCta.label }}</a></div>
+                  <article class="crate is-now" :class="{ later: latest.id > 2 }" data-fit :style="{ order: latest.id }">
+                    <div class="slip"><PxArt :name="weekArt(latest)" /><p class="wk-tag">Week {{ latest.id }}<template v-if="latest.id === 0"> · {{ latest.short }}</template></p><p class="day">{{ latest.day }}</p><h3 v-fit-word class="px-head"><a :href="latest.href">{{ latest.title }}</a></h3><p v-if="latest.summary" class="sum">{{ latest.summary }}</p><a class="px-btn" :href="briefCta.href">{{ briefCta.label }}</a></div>
                     <i class="only-m" data-stand="Press" data-dir="Front-right" data-hold="lid" data-to=".crate.is-now .hinge" data-k-m="2" /><i class="hinge" />
                   </article>
                 </div>
-                <div class="sub wk-rest"><div class="pile">
+                <div class="sub wk-rest"><div class="pile" :class="{ full: others.filter(w => w.open).length > 2 }">
                   <article v-for="w in others" :key="w.id" class="crate" data-fit :class="{ sealed: !w.open, warm: w.id === 0 }" :style="{ order: w.id }">
-                    <div class="slip"><template v-if="w.open"><PxArt :name="weekArt(w)" /></template><p class="wk-tag">Week {{ w.id }}<template v-if="w.id === 0"> · {{ w.short }}</template></p><h3 class="px-head"><a v-if="w.open" :href="w.href">{{ w.title }}</a><template v-else>{{ w.title }}</template></h3><p class="day">{{ w.day }}</p><p v-if="w.summary" class="sum">{{ w.summary }}</p></div>
+                    <div class="slip"><template v-if="w.open"><PxArt :name="weekArt(w)" /></template><p class="wk-tag">Week {{ w.id }}<template v-if="w.id === 0"> · {{ w.short }}</template></p><h3 v-fit-word class="px-head"><a v-if="w.open" :href="w.href">{{ w.title }}</a><template v-else>{{ w.title }}</template></h3><p class="day">{{ w.day }}</p><p v-if="w.summary" class="sum">{{ w.summary }}</p></div>
                     <i v-if="w.id === beside" class="only-d" data-stand="Press" :data-dir="beside > current ? 'Front-left' : 'Front-right'" data-hold="lid" data-to=".crate.is-now .hinge" />
                   </article>
                   <i class="only-m on-pile" data-stand="Sit" data-dir="Front-right" />

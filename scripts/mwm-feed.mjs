@@ -15,7 +15,7 @@ export async function mwmFeed(open) {
   if (open === undefined) return { briefs, serve: page => page.route('**/api/mwm/challenges', r => r.fulfill({ json: briefs })) }
   const day = briefs.findLast(b => b.dropsAt).dropsAt
   const list = briefs.map(b => b.dropsAt || b.id > Number(open) ? b : {
-    id: b.id, label: `Rehearsal week ${b.id} name`, short: `Rehearsal ${b.id}`, dropsAt: day,
+    id: b.id, label: `Communications rehearsal ${b.id}`, short: `Rehearsal ${b.id}`, dropsAt: day,
     summary: 'This is not a real brief. Build a rehearsal text of about the usual length, so that the card, its button and its date are measured with real room to fill.', mustHave: [], stretch: [], startingPoints: '', whyHere: '',
   })
   return { briefs: list, serve: async (page) => {

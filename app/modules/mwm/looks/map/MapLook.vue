@@ -7,6 +7,7 @@
  */
 import logo from '~/assets/img/mwm/logo.png'
 import PxStage from '../../px/PxStage.vue'
+import { vFitWord } from '../../px/fitWord'
 import PxArt from '../../px/PxArt.vue'
 import PxRich from '../../px/PxRich.vue'
 import PxToggles from '../../px/PxToggles.vue'
@@ -119,7 +120,7 @@ const parts = (text: string, linked: boolean) => { const i = linked ? 0 : text.i
               <i v-if="w.id === latest.id" class="im-makey" data-makey="Thumbs-up" data-dir="Front-right" /></div>
             <div class="px-board">
               <p class="im-wk"><b>Week {{ w.id }}<template v-if="w.id === 0"> · {{ w.short }}</template></b> <span>{{ w.day }}</span></p>
-              <h3 class="px-head"><a v-if="w.open" :href="w.href">{{ w.title }}</a><template v-else>{{ w.title }}</template></h3>
+              <h3 v-fit-word class="px-head"><a v-if="w.open" :href="w.href">{{ w.title }}</a><template v-else>{{ w.title }}</template></h3>
               <p v-if="w.summary" class="im-sum">{{ w.summary }}</p>
               <a v-if="w.id === latest.id" class="px-btn im-line" :href="briefCta.href">{{ briefCta.label }}</a>
             </div>

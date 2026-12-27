@@ -94,7 +94,7 @@
 :where(.look-console) .cx-room .say p { margin: 22px 0 24px; }
 :where(.look-console) .cx-room .say .next { margin: 20px 0 0; color: #cdd0f2; }
 :where(.look-console) .tv { align-self: end; justify-self: center; width: min(100%, 760px); }
-:where(.look-console) .glass { position: relative; min-height: 360px; background: #0c1443; border: solid #4a4f56; border-width: 18px 18px 26px; box-shadow: 0 0 0 5px #141413, inset 0 0 0 5px #141413; overflow: hidden; display: grid; }
+:where(.look-console) .glass { position: relative; min-height: 360px; background: #0c1443; border: solid #4a4f56; border-width: 18px 18px 26px; box-shadow: 0 0 0 5px #141413, inset 0 0 0 5px #141413; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); }
 :where(.look-console) .show { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 18px; padding: 30px 34px; color: #fff; animation: cx-tune .25s steps(4) both; }
 @keyframes cx-tune { from { clip-path: inset(49% 0); } to { clip-path: inset(0); } }
 :where(.look-console) .show .no { font-weight: 600; font-size: 1.125rem; display: flex; flex-wrap: wrap; gap: 4px 22px; }
