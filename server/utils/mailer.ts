@@ -9,7 +9,7 @@
  * a missing mail setup must not fail a form submission.
  */
 
-import { REVIEW_HOURS, WEEKS } from '../../shared/mwm/schedule'
+import { REVIEW_HOURS, type Sprint } from '../../shared/mwm/schedule'
 
 interface MailInput {
   to: string
@@ -267,11 +267,11 @@ function sheetMail(o: { subject: string, preheader: string, greeting: string, le
 </html>`
 }
 
-export function mwmRegisteredMail(name: string) {
+export function mwmRegisteredMail(name: string, { weeks }: Sprint) {
   const first = greetingName(name)
   const subject = "You're in: Make with Makey"
-  const kickoff = WEEKS[0]!.opensLabel
-  const firstDrop = WEEKS[1]!.opensLabel
+  const kickoff = weeks[0]!.opensLabel
+  const firstDrop = weeks[1]!.opensLabel
   const schedule = `Week 0 kicks off on ${kickoff} with a one-hour warm-up build. The first challenge drops on ${firstDrop}.`
   const text = [
     `Dear ${first},`,

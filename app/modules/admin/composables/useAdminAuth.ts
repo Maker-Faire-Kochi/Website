@@ -3,7 +3,7 @@ import { useClerkLazy, type ClerkInstance } from '~/composables/useClerkLazy'
 
 export { clerkAppearance } from '~/composables/useClerkLazy'
 
-type AdminSession = { userId: string, organizer: boolean, email: string, isOwner: boolean, requested: boolean }
+type AdminSession = { userId: string, organizer: boolean, email: string, isOwner: boolean, requested: boolean, denied: boolean }
 
 /** Module-level: one sign-in state for the whole admin area. */
 const ready = ref(false)
@@ -11,6 +11,7 @@ const userId = ref<string | null>(null)
 const signedIn = computed(() => !!userId.value)
 const email = ref('')
 const requested = ref(false)
+const denied = ref(false)
 /** May use the admin: an approved organizer (admin_users.organizer = 1) or the bootstrap owner. */
 const isOwner = ref(false)
 /** The bootstrap owner (NUXT_ADMIN_OWNER_EMAIL): the only one who can approve organizers. */
@@ -27,6 +28,7 @@ function clearAuthorization() {
   isOwner.value = false
   isBootstrapOwner.value = false
   requested.value = false
+  denied.value = false
 }
 
 function setUser(user: ClerkInstance['user']) {
@@ -90,6 +92,7 @@ function applySession(res: AdminSession): void {
   isOwner.value = res.organizer === true
   isBootstrapOwner.value = res.isOwner === true
   requested.value = res.requested === true
+  denied.value = res.denied === true
   email.value = res.email
 }
 
@@ -120,5 +123,5 @@ async function signOut(): Promise<void> {
  * carries Clerk's `__session` cookie, which `requireConfiguredOwner` checks.
  */
 export function useAdminAuth() {
-  return { userId, ready, signedIn, email, isOwner, isBootstrapOwner, requested, configured, available, signOut, refresh, enroll }
+  return { userId, ready, signedIn, email, isOwner, isBootstrapOwner, requested, denied, configured, available, signOut, refresh, enroll }
 }

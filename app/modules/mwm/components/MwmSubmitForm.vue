@@ -3,7 +3,7 @@ import MwmMakey from './MwmMakey.vue'
 import MwmSteps, { MwmFormSections } from './MwmSteps.vue'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import LoadingSkeleton from '~/components/LoadingSkeleton.vue'
-import { FINAL_LABEL, HARDWARE_CHECKLIST, REVIEW_HOURS, SOFTWARE_CHECKLIST, WEEKS } from '~~/shared/mwm/schedule'
+import { finalLabel, HARDWARE_CHECKLIST, REVIEW_HOURS, SOFTWARE_CHECKLIST } from '~~/shared/mwm/schedule'
 import { BUILD_TYPES, BUILD_TYPE_LABELS, type EntryStatus } from '~~/shared/mwm/types'
 import { MAX_LEN } from '~~/shared/mwm/validate'
 import InterestField from '~/modules/interest/components/InterestField.vue'
@@ -56,7 +56,9 @@ const buildSubmitted = computed(() => !!notice.value && !invitationsSaved.value)
 // 0 sign in, 1 register, 2 your build, 3 in review (something is waiting on a reviewer).
 const step = computed(() => !account.value ? 0 : !account.value.registered ? 1
   : buildSubmitted.value || account.value.entries.some((entry) => entry.status === 'pending_review') ? 3 : 2)
-const weekName = (id: number) => WEEKS.find((week) => week.id === id)?.title ?? ''
+const sprint = useMwmSprint()
+const weeks = useMwmWeeks()
+const weekName = (id: number) => weeks.value.find((week) => week.id === id)?.title ?? ''
 const hardwareAnswered = computed(() => HARDWARE_CHECKLIST.filter(({ id }) => {
   const { state, reason } = hardware[id]
   return state === 'included' || (state === 'not_applicable' && !!reason.trim())
@@ -230,13 +232,13 @@ function onFile(event: Event) {
         <span class="visually-hidden" role="status">{{ enabled && busy && !account ? 'Checking your account' : '' }}</span>
 
         <section v-if="enabled && submissions === 'upcoming'" class="submit-state">
-          <h2>Submissions open {{ WEEKS[0]!.opensLabel }}</h2>
-          <p>The Hello Maker warm-up opens first. Each challenge opens on its release date and accepts builds through {{ FINAL_LABEL }}.</p>
+          <h2>Submissions open {{ weeks[0]!.opensLabel }}</h2>
+          <p>The {{ weeks[0]!.title }} warm-up opens first. Each challenge opens on its release date and accepts builds through {{ finalLabel(sprint) }}.</p>
           <NuxtLink to="/makewithmakey/challenges/0" class="key">View challenges</NuxtLink>
         </section>
         <section v-if="enabled && submissions === 'closed'" class="submit-state">
           <h2>Submissions have closed</h2>
-          <p>The deadline was {{ FINAL_LABEL }}. You can still check your entries for decisions and see earned rewards in your passport.</p>
+          <p>The deadline was {{ finalLabel(sprint) }}. You can still check your entries for decisions and see earned rewards in your passport.</p>
           <NuxtLink v-if="account?.registered" to="/makewithmakey/passport" class="key">Your passport</NuxtLink>
         </section>
 

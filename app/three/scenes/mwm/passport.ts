@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { nextTask, type SceneFactory } from '../../core/stage'
 import { mrzLines } from '~/modules/mwm/components/passport/mrz'
-import { WEEKS } from '~~/shared/mwm/schedule'
+import { DEFAULT_SPRINT } from '~~/shared/mwm/schedule'
 import { stampDate } from '~~/shared/mwm/stampDate'
 
 /**
@@ -831,13 +831,13 @@ async function paintAll(env: THREE.Texture, tall: boolean) {
   const WEEK_INK = ['#8A4B12', RED, GREEN, '#57288A', '#145B78']
   // The stamp slot: under the title (portrait), or beside it (landscape).
   const [sx, sy] = tall ? [84, 47] : [46, 66]
-  const weeks = WEEKS.map((w, i) => {
+  const weeks = DEFAULT_SPRINT.weeks.map((w, i) => {
     const spine = i % 2 ? 'left' : 'right'
     return page(spine, ['#EAD9BF', '#E8C9C3', '#D6E3C8', '#D9D0E8', '#C9DCE6'][i]!, 23 + i * 7, (g) => {
       header(g, 'VISAS', spine)
       const x0 = tall ? 8 : 9, y0 = drop(spine)
       text(g, `WEEK ${w.id}`, mm(x0), mm(27 + y0), 3, { weight: 800, track: 0.08 })
-      text(g, w.short.toUpperCase(), mm(x0), mm(31.5 + y0), 2.1, { weight: 700, track: 0.1, color: '#5A628F' })
+      text(g, w.opens ? w.short.toUpperCase() : 'GET IT STAMPED', mm(x0), mm(31.5 + y0), 2.1, { weight: 700, track: 0.1, color: '#5A628F' })
       // The slot: a dotted ring where the officer's stamp goes.
       g.setLineDash([mm(0.6), mm(1)])
       g.strokeStyle = 'rgba(38,48,107,0.35)'
@@ -845,7 +845,7 @@ async function paintAll(env: THREE.Texture, tall: boolean) {
       g.beginPath(); g.arc(mm(sx), mm(sy), mm(17), 0, 7); g.stroke()
       g.setLineDash([])
       folio(g, 2 + i, spine)
-    }, [{ x: sx, y: sy, r: 14, ink: WEEK_INK[w.id]!, top: w.id === 0 ? 'WEEK 0 · WARM-UP' : `WEEK ${w.id} · ACCEPTED`, mid: stampDate(w.opens).slice(0, 6), tilt: [0.08, -0.12, 0.18, -0.06, 0.12][i]!, seed: 7 + i * 12 }])
+    }, [{ x: sx, y: sy, r: 14, ink: WEEK_INK[w.id]!, top: w.id === 0 ? 'WEEK 0 · WARM-UP' : `WEEK ${w.id} · ACCEPTED`, mid: w.opens ? stampDate(w.opens).slice(0, 6) : `W${w.id}`, tilt: [0.08, -0.12, 0.18, -0.06, 0.12][i]!, seed: 7 + i * 12 }])
   })
   await nextTask()
   const blankFront = [0, 1].map(k => page('left', '#C9D3EA', 50 + k, (g) => { header(g, 'VISAS', 'left') }))

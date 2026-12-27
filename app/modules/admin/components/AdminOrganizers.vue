@@ -48,7 +48,7 @@ const filtered = computed(() => {
   )
 })
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—')
-const accessLabels = { organizer: 'Organizer', removed: 'Access removed', pending: 'Pending approval' } as const
+const accessLabels = { organizer: 'Organizer', removed: 'No access', pending: 'Pending approval' } as const
 const accessTones = { organizer: 'positive', removed: 'closed', pending: 'waiting' } as const
 
 function accessState(user: AdminUserRow): keyof typeof accessLabels {
@@ -85,9 +85,12 @@ async function decide(u: AdminUserRow, organizer: boolean, event: MouseEvent) {
   if (!signal || !canEdit.value || busy.value || loading.value || error.value) return
   const trigger = event.currentTarget as HTMLButtonElement
   const cell = trigger.closest('td')
+  const denying = !organizer && accessState(u) === 'pending'
   if (!organizer) {
-    const confirmed = await confirmation.value?.ask('Remove access',
-      `Remove organizer access for ${u.email}? They will no longer be able to open the admin dashboard.`)
+    const confirmed = await (denying
+      ? confirmation.value?.ask('Deny request', `Deny the access request from ${u.email}? You can still approve them later.`)
+      : confirmation.value?.ask('Remove access',
+          `Remove organizer access for ${u.email}? They will no longer be able to open the admin dashboard.`))
     if (!confirmed || signal.aborted) return
   }
   busy.value = { userId: u.clerk_user_id, organizer }
@@ -99,7 +102,8 @@ async function decide(u: AdminUserRow, organizer: boolean, event: MouseEvent) {
       body: { clerk_user_id: u.clerk_user_id, organizer },
     })
     if (!signal.aborted) {
-      notice.value = organizer ? `Organizer access granted to ${u.email}.` : `Organizer access removed for ${u.email}.`
+      notice.value = organizer ? `Organizer access granted to ${u.email}.`
+        : denying ? `Request from ${u.email} denied.` : `Organizer access removed for ${u.email}.`
       await load()
     }
   } catch (e: unknown) {
@@ -133,7 +137,7 @@ async function decide(u: AdminUserRow, organizer: boolean, event: MouseEvent) {
         </div>
         <p v-if="loaded || initialLoad" class="admin-count">
           <LoadingSkeleton v-if="initialLoad" :width="18" :height="1.3125" />
-          <template v-else>{{ canEdit ? 'Approve access requests or remove organizer access.' : 'Only the site owner can approve or remove organizers.' }}</template>
+          <template v-else>{{ canEdit ? 'Approve or deny access requests, or remove organizer access.' : 'Only the site owner can approve or remove organizers.' }}</template>
         </p>
       </div>
       <div class="admin-actions">
@@ -159,7 +163,7 @@ async function decide(u: AdminUserRow, organizer: boolean, event: MouseEvent) {
             <option value="">All accounts</option>
             <option value="pending">Pending approval</option>
             <option value="organizer">Has access</option>
-            <option value="removed">Access removed</option>
+            <option value="removed">No access</option>
           </select>
         </label>
       </div>
@@ -188,25 +192,27 @@ async function decide(u: AdminUserRow, organizer: boolean, event: MouseEvent) {
               </td>
               <td v-if="canEdit">
                 <template v-if="!u.owner">
-                  <button
-                    v-if="!u.organizer"
-                    type="button"
-                    class="key key-red request-key"
-                    :aria-busy="busy?.userId === u.clerk_user_id && busy.organizer"
-                    :aria-label="`Approve organizer access for ${u.email}`"
-                    :disabled="!!busy || loading || !!error"
-                    @click="decide(u, true, $event)"
-                  >Approve access</button>
-                  <button
-                    v-else
-                    type="button"
-                    class="key request-key"
-                    :aria-busy="busy?.userId === u.clerk_user_id && !busy.organizer"
-                    :aria-label="`Remove organizer access for ${u.email}`"
-                    aria-haspopup="dialog"
-                    :disabled="!!busy || loading || !!error"
-                    @click="decide(u, false, $event)"
-                  >Remove access</button>
+                  <span class="organizer-actions">
+                    <button
+                      v-if="!u.organizer"
+                      type="button"
+                      class="key key-red request-key"
+                      :aria-busy="busy?.userId === u.clerk_user_id && busy.organizer"
+                      :aria-label="`Approve organizer access for ${u.email}`"
+                      :disabled="!!busy || loading || !!error"
+                      @click="decide(u, true, $event)"
+                    >Approve access</button>
+                    <button
+                      v-if="accessState(u) !== 'removed'"
+                      type="button"
+                      class="key request-key"
+                      :aria-busy="busy?.userId === u.clerk_user_id && !busy.organizer"
+                      :aria-label="u.organizer ? `Remove organizer access for ${u.email}` : `Deny the access request from ${u.email}`"
+                      aria-haspopup="dialog"
+                      :disabled="!!busy || loading || !!error"
+                      @click="decide(u, false, $event)"
+                    >{{ u.organizer ? 'Remove access' : 'Deny' }}</button>
+                  </span>
                 </template>
                 <span v-else>—</span>
               </td>
@@ -230,4 +236,5 @@ async function decide(u: AdminUserRow, organizer: boolean, event: MouseEvent) {
 .admin-table th[scope="row"] { min-width: 9rem; width: 30%; }
 .admin-table th[scope="row"] a { font-weight: 400; }
 .account-name { display: block; }
+.organizer-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 </style>

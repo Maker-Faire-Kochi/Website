@@ -6,7 +6,8 @@ import { smooth } from '../../robots/dog/kin'
 import { actPose } from '../../robots/makey/acts'
 import { HOP_TOTAL, MakeyGait, NQ, copyPose, lerpPose, newPose, poseJoints, type MakeyPose } from '../../robots/makey/gait'
 import { LEG } from '../../robots/makey/ik'
-import { buildMakey, createSkeleton, poseSkeleton } from '../../robots/makey/model'
+import { createSkeleton, poseSkeleton } from '../../robots/makey/model'
+import { buildOfficialMakey } from '../../robots/makey/official'
 import { DT } from '../../core/clock'
 
 export const TAU = Math.PI * 2
@@ -114,7 +115,7 @@ export function cheer(t: number, p: MakeyPose) {
 const footCorner = new THREE.Vector3()
 export function actor(scene: THREE.Scene, ctx: SceneContext, antenna = false) {
   const sk = createSkeleton()
-  const model = buildMakey(ctx.materials, 'accent', sk)
+  const model = buildOfficialMakey(ctx.materials, sk)
   const shadow = contactShadow(ctx.materials, 0.16)
   scene.add(sk.root, shadow)
   const lamps = new THREE.Group()

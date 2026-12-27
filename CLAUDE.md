@@ -144,11 +144,10 @@ under 480px so it fits 44px at 320 wide) to `/makewithmakey`, before "Make your 
   The entrance animations' Pause/reduced overrides live in an UNSCOPED `<style>` block: a scoped `:global()`
   drops the descendant half of the selector. The owner asked for the earlier meme cards, tape and captions to
   go: do not re-add them. Only the 404 case changed; other errors keep the old sheet.
-- **Two Makeys (2026-12-26, owner).** The homepage hero, the 404 and the loading screen draw him after the official
-  Maker Faire mark (`three/robots/makey/official.ts`, the SVG in `PageLoader.vue`): all red, plain half dome, round white
-  eyes, M on a white disc, thin white gaps. Never give him antennae, a visor or grey limbs. The Make with Makey scenes keep
-  the earlier Makey (`model.ts`): the owner asked for the sprint pages and the passport to stay as they are. Both share the
-  skeleton and motions; the facepalm's resting hand differs (`OFFICIAL_TOUCH`, since the official dome is lower).
+- **One Makey (2026-12-27, owner).** Every scene draws him after the official Maker Faire mark, as on the sprint landing
+  (`three/robots/makey/official.ts`, the SVG in `PageLoader.vue`): all red, plain half dome, round white eyes, M on a white
+  disc, thin white gaps. Never give him antennae, a visor or grey limbs. `model.ts` holds the skeleton and mesh helpers. The
+  facepalm's resting hand is `OFFICIAL_TOUCH`. After changing him, re-render `npm run posters` and `scripts/render-loops.mjs`.
 - **Pointer** (`main.css`, "The pointer"): an angular ink arrow with a white keyline, red with a yellow pin over
   anything pressable. Mouse only (`hover: hover` and `pointer: fine`); text fields keep the I-beam. Hotspot (5, 3).
 - **Browser scripts find Chrome themselves** (`scripts/chrome-path.mjs`): `CHROME_PATH`, else Playwright's
@@ -255,14 +254,23 @@ robots.
 The December online build sprint before the Faire. **Faire dates still come from `EVENT` (5–6 Feb)**
 in `app/composables/useCountdown.ts`.
 
-- **Public schedule, server clock.** `shared/mwm/schedule.ts` owns the weeks, IST instants (`+05:30`),
-  rules, rewards, rubric and build days. A week accepts builds from its drop through the final deadline.
-  The server decides what is open and freezes `on_time` at first submission. Build IST labels
-  with `formatToParts()` and lowercase `dayPeriod`: workerd and browsers can disagree on `AM` vs `am`.
-- **Sealed briefs stay server-only.** Never import brief text into `app/` or `shared/`.
-  `server/utils/mwmBriefs.ts` feeds `server/utils/mwmChallenge.ts` and the challenge list/detail routes
-  in `server/api/mwm/challenges.get.ts` and `server/api/mwm/challenges/[week].get.ts`. Before the server
-  reaches the drop, they return only `id`, `label` and `dropsAt`, so neither SSR nor shipped JS leaks the brief.
+- **The schedule is in D1, edited at `/admin/challenges`** (2026-12, migration `0011`): `mwm_challenges` (five weeks: name,
+  short name, reveal instant, brief, build day) and `mwm_sprint` (final deadline). `shared/mwm/schedule.ts` keeps the rules,
+  rewards, rubric, the types and `DEFAULT_SPRINT`, which is only what a page shows if D1 cannot be read. A week accepts builds
+  from its reveal through the final deadline. The server decides what is open and freezes `on_time` at first submission.
+  Build IST labels with `formatToParts()` and lowercase `dayPeriod`: workerd and browsers can disagree on `AM` vs `am`.
+- **THIS REPO IS PUBLIC: an unopened week is a secret, all of it** (name, short name, date and time, build day, brief).
+  Never write one into code, tests, docs, comments, artwork, a migration or a commit message. Organizers type it at
+  `/admin/challenges`, or it is loaded from the git-ignored `server/database/private/`. Outsiders see "To be revealed" (`SEALED`).
+  - `readMwmSprint(db)` (`server/utils/mwmSprint.ts`) reads D1 fresh and holds sealed weeks in full: **gates only, never return
+    it**. `publicMwmSprint(event)` is the masked copy for showing (pages, mail, `llms.txt`, `/api/mwm/sprint`): only the masked
+    copy is cached (30 s), so it can be late but never early. `readMwmBriefs` filters by `opens_at` in SQL.
+  - Pages use `useMwmSprint()` / `useMwmWeeks()` (`app/plugins/mwm-sprint.ts` puts the masked schedule in the payload). A sealed
+    week has `opens: null`, so check for it. An open page learns of a reveal from the challenge feed's `X-Mwm-Refresh-In`
+    (a flat minute while a week is sealed: never derive a header from a sealed `opens_at`).
+  - Errors must not name a sealed week's date, and a week's slug only resolves once it has opened.
+  - An opened week's reveal time cannot be changed. Edits are guarded by `revision` (409 when stale).
+  - **Apply `0011` before deploying the code that reads it**, or every gate answers 503.
 - **Clerk accounts, shared instance with admin.** Google + email code. `app/composables/useClerkLazy.ts`
   loads Clerk on demand. `app/modules/mwm/composables/useMwmAccount.ts` starts from a neutral SSR shell
   and reads `/api/mwm/me` after mount. `__client_uat` is only a load hint. Sign in, register once with a
@@ -301,8 +309,8 @@ in `app/composables/useCountdown.ts`.
   `server/utils/mwmAccount.ts` is idempotent by `clerk_user_id`. `server/api/mwm/register.post.ts` sends
   welcome mail only on insert. `mwm_registrations` and `mwm_submissions` are empty legacy tables.
   Check both counts before deployment and keep the tables until a later migration.
-- **Production D1 state (2026-12-12):** migrations 0001-0010 are applied to the live `makerfaire-kochi`
-  (0008 duos, 0009 events, 0010 photos applied that day). The R2 bucket `mwm-proof` exists with the PUT/HEAD
+- **Production D1 state (2026-12-27):** migrations 0001-0011 are applied to the live `makerfaire-kochi`
+  (0011 and the sprint weeks loaded that day). The R2 bucket `mwm-proof` exists with the PUT/HEAD
   CORS rule. Still to set in the Worker's Variables and Secrets (dashboard, Workers Builds): `NUXT_R2_ACCOUNT_ID`,
   `NUXT_R2_ACCESS_KEY_ID`, `NUXT_R2_SECRET_ACCESS_KEY`, `NUXT_R2_BUCKET=mwm-proof`. `wrangler.jsonc` names no Worker.
 - **Profile fields and build types.** Apply additive migration `0007` before deploying. Registration
@@ -417,10 +425,11 @@ in `app/composables/useCountdown.ts`.
     Links in it are plain `<a>`. No loading curtain: Makey's walk-in is the opening.
   - **Paging.** Chromium and Firefox use our own 700 ms wheel glide; WebKit (`'GestureEvent' in window`) uses native
     snapping only, and gets no entrance on Rewards, Challenges and Faire. Both were tuned on recordings: do not merge them.
-  - **Weeks** come from `WEEKS`; a card's one-line summary is the last sentence of the brief from `/api/mwm/challenges`, so
+  - **Weeks** come from `useMwmSprint()`; a card's one-line summary is the last sentence of the brief from `/api/mwm/challenges`, so
     a sealed brief never ships. `LOOKS` holds only each sleeve's stickers and tilt.
   - **The booklet** draws in a worker (OffscreenCanvas), on the page where that fails, and stays a picture without WebGL.
-    Its pages are pictures: after changing `scripts/mwm-booklet/paint.ts` or the schedule run `npm run bake:mwm-booklet`
+    Its pages are pictures drawn from `DEFAULT_SPRINT`, not D1 (an unopened week is only "Challenge N"): after changing
+    `scripts/mwm-booklet/paint.ts` or `shared/mwm/schedule.ts` run `npm run bake:mwm-booklet`
     (`-- --check` fails when they are stale).
   - FAQ questions must match `SPRINT_FAQ` (`npm run test:seo`).
   Reference material stays on `/makewithmakey/guide`: `MwmDocument` (#document), `MwmGuideJudging` (#judging: awards,

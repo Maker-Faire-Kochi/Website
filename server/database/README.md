@@ -6,7 +6,8 @@ Make with Makey accounts and review data (`0004`). Migration `0005` records whic
 came from bootstrap ownership. Migration `0006` adds a separate map count consent.
 Apply `0007` before deploying the profile and build-type changes. Migration `0009` adds
 `mwm_events` (community event requests). Migration `0010` adds private passport photo columns
-(`photo_key`, `photo_updated_at`) to `mwm_participants`. Migrations live in `migrations/`.
+(`photo_key`, `photo_updated_at`) to `mwm_participants`. Migration `0011` adds the sprint schedule
+(`mwm_challenges`, `mwm_sprint`): apply it before deploying the code that reads it. Migrations live in `migrations/`.
 
 ## D1 setup (once, on the Maker Faire Cloudflare account)
 
@@ -20,6 +21,20 @@ Local dev: `npm run dev` runs Nitro's cloudflare-dev preset, which gives the `DB
 D1 under `.wrangler/state`. Create its tables with
 `npx wrangler d1 migrations apply makerfaire-kochi --local`. `node .output/server/index.mjs`
 has no D1, so the Make with Makey and interest forms answer 500 there.
+
+## Sprint schedule (`mwm_challenges`, `mwm_sprint`)
+
+Organizers edit the five weeks and the final deadline at **/admin/challenges**. A week is private until its reveal
+time (`opens_at`, UTC; NULL = not scheduled). This repository is public, so migration `0011` seeds only the weeks that
+had already opened; the others start as "To be revealed". Fill them on the admin page, or once from the git-ignored
+`private/mwm_briefs.sql`, which only touches rows nobody has edited (`revision = 0`):
+
+```bash
+npx wrangler d1 migrations apply makerfaire-kochi --remote
+npx wrangler d1 execute makerfaire-kochi --remote --file server/database/private/mwm_briefs.sql
+```
+
+Use `--local` for `npm run dev`. Never commit an unopened week's name, date or brief.
 
 ## Make with Makey accounts
 

@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { nextTask } from '~/three/core/stage'
 import { mrzLines } from '~/modules/mwm/components/passport/mrz'
-import { WEEKS } from '~~/shared/mwm/schedule'
+import { DEFAULT_SPRINT } from '~~/shared/mwm/schedule'
 import { stampDate } from '~~/shared/mwm/stampDate'
 import { image } from '~/three/scenes/mwm/passport'
+
+const WEEKS = DEFAULT_SPRINT.weeks
 
 /**
  * Paints the landing booklet's cover, pages and stamps. Never shipped to a visitor: `npm run bake:mwm-booklet` runs it
@@ -289,17 +291,17 @@ export async function paint() {
     },
     // W2: wavy lines over the whole page; title top right, set right; hexagon stamp bottom left.
     (g, w) => {
-      wind(g, 'rgba(29,102,68,0.2)')
+      waves(g, 'rgba(29,102,68,0.2)')
       heading(g, w, PW - mm(9), mm(16), 'right')
       return { x: 30, y: 58 }
     },
-    // W3: a blueprint grid with a drawing; the ticket stamp centred.
+    // W3: a blueprint grid; the ticket stamp centred.
     (g, w) => {
       blueprint(g, 'rgba(87,40,138,0.2)')
       heading(g, w, mm(9), mm(16))
       return { x: 46, y: 52 }
     },
-    // W4: Western Ghats contour lines from the top right; title bottom right; postal stamp left.
+    // W4: contour lines from the top right; title bottom right; postal stamp left.
     (g, w) => {
       contours(g, PW * 0.95, PH * 0.05, 'rgba(20,91,120,0.22)')
       heading(g, w, PW - mm(9), mm(66), 'right')
@@ -312,7 +314,7 @@ export async function paint() {
     let rubber: HTMLCanvasElement | undefined // the inked stamp, drawn once
     const tilt = [0.1, -0.08, 0.14, -0.05, 0.09][i]!
     const label = w.id === 0 ? 'WARM-UP' : 'ACCEPTED'
-    const date = stampDate(w.opens).slice(0, 6)
+    const date = w.opens ? stampDate(w.opens).slice(0, 6) : `W${w.id}`
     return page(tints[i]!, 23 + i * 7, (g) => {
       at = layouts[i]!(g, w)
       // The empty slot the stamp lands in.
@@ -347,7 +349,7 @@ export async function paint() {
   const patterns: ((g: Ctx, c: string) => void)[] = [
     (g, c) => rays(g, PW / 2, PH, 150, c, Math.PI),
     (g, c) => waveform(g, PH / 2, 34, c),
-    wind,
+    waves,
     blueprint,
     (g, c) => contours(g, PW * 0.3, PH * 0.8, c),
   ]
@@ -410,8 +412,9 @@ function sign(g: Ctx, x: number, y: number) {
 
 function heading(g: Ctx, w: typeof WEEKS[number], x: number, y: number, align: CanvasTextAlign = 'left') {
   text(g, `WEEK ${w.id}`, x, y, 2.2, { weight: 800, track: 0.2, color: SOFT, align })
-  text(g, w.title, x, y + mm(6.5), 5.2, { font: DISPLAY, weight: 400, align })
-  text(g, `${w.short.toUpperCase()} · OPENS ${stampDate(w.opens).slice(0, 6)}`, x, y + mm(11.5), 1.9, { weight: 700, track: 0.14, color: SOFT, align })
+  // This art is public before a week opens, and is not redrawn after: an unopened week shows only its number.
+  text(g, w.opens ? w.title : `Challenge ${w.id}`, x, y + mm(6.5), 5.2, { font: DISPLAY, weight: 400, align })
+  text(g, w.opens ? `${w.short.toUpperCase()} · OPENS ${stampDate(w.opens).slice(0, 6)}` : 'BUILD IT · GET IT STAMPED', x, y + mm(11.5), 1.9, { weight: 700, track: 0.14, color: SOFT, align })
 }
 
 function rays(g: Ctx, cx: number, cy: number, n: number, color: string, sweep = Math.PI / 2) {
@@ -435,7 +438,7 @@ function waveform(g: Ctx, y: number, rowsN: number, color: string) {
   }
 }
 
-function wind(g: Ctx, color: string) {
+function waves(g: Ctx, color: string) {
   g.strokeStyle = color
   g.lineWidth = mm(0.2)
   for (let k = 0; k < 34; k++) {
@@ -453,17 +456,6 @@ function blueprint(g: Ctx, color: string) {
   g.lineWidth = mm(0.12)
   for (let x = 0; x < PW; x += mm(5)) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, PH); g.stroke() }
   for (let y = 0; y < PH; y += mm(5)) { g.beginPath(); g.moveTo(0, y); g.lineTo(PW, y); g.stroke() }
-  // a drawing.
-  g.lineWidth = mm(0.3)
-  const iso = (x: number, y: number, z: number): [number, number] => [mm(88 + (x - y) * 0.87), mm(60 + (x + y) * 0.5 - z)]
-  const box = (x: number, y: number, z: number, a: number, b: number, c: number) => {
-    const p = [[0, 0, 0], [a, 0, 0], [a, b, 0], [0, b, 0]].map(([u, v]) => [x + u!, y + v!])
-    for (const zz of [z, z + c]) { g.beginPath(); p.forEach(([u, v], k) => { const [px, py] = iso(u!, v!, zz); k ? g.lineTo(px, py) : g.moveTo(px, py) }); g.closePath(); g.stroke() }
-    for (const [u, v] of p) { const [ax, ay] = iso(u!, v!, z), [bx, by] = iso(u!, v!, z + c); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke() }
-  }
-  box(-14, -8, 0, 28, 16, 2)
-  box(-3, -3, 2, 6, 6, 7)
-  box(-2, -2, 9, 4, 4, 4)
 }
 
 function contours(g: Ctx, cx: number, cy: number, color: string) {
@@ -549,7 +541,7 @@ function hexStamp(g: Ctx, ink: string, top: string, mid: string, seed: number) {
     }
     font(s, 800, 1.9); s.fillText(top, c, c - mm(4.5))
     font(s, 900, 4.8); s.fillText(mid, c, c + mm(1.8))
-    font(s, 700, 1.7); s.fillText('To be revealed', c, c + mm(5.6))
+    font(s, 700, 1.7); s.fillText('KOCHI 2027', c, c + mm(5.6))
   })
 }
 function ticketStamp(g: Ctx, ink: string, top: string, mid: string, seed: number) {

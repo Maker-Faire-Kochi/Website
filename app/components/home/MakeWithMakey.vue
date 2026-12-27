@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CLAIM_NOTE, currentPhase, REWARDS, SPRINT_DATES, TOP_PRIZE } from '~~/shared/mwm/schedule'
+import { CLAIM_NOTE, currentPhase, REWARDS, sprintDates, TOP_PRIZE } from '~~/shared/mwm/schedule'
 import MwmSwag from '~/modules/mwm/components/MwmSwag.vue'
 
 /**
@@ -12,10 +12,11 @@ import MwmSwag from '~/modules/mwm/components/MwmSwag.vue'
  * on the first client render, and only filled after mount: no hydration mismatch.
  * Its line height is reserved, so filling it moves nothing.
  */
+const sprint = useMwmSprint()
 const live = ref('')
 onMounted(() => {
-  const phase = currentPhase(new Date())
-  if (phase.kind === 'before') live.value = `The warm-up opens ${phase.next.opensLabel}`
+  const phase = currentPhase(new Date(), sprint.value)
+  if (phase.kind === 'before') live.value = phase.next.opens ? `The warm-up opens ${phase.next.opensLabel}` : 'The warm-up opens soon'
   else if (phase.kind === 'week') live.value = phase.week.id === 0 ? 'The warm-up week is open' : `Week ${phase.week.id} is open`
 })
 </script>
@@ -25,7 +26,7 @@ onMounted(() => {
     <div class="wrap mwm-home">
       <div class="mwm-home-head">
         <div class="mwm-home-title-box">
-          <p class="label mwm-home-kicker">Make with Makey · {{ SPRINT_DATES }}</p>
+          <p class="label mwm-home-kicker">Make with Makey · {{ sprintDates(sprint) }}</p>
           <h2 id="mwm-home-title" class="display mwm-home-title">Build now.<br>Earn swag.</h2>
         </div>
         <div class="mwm-home-intro">

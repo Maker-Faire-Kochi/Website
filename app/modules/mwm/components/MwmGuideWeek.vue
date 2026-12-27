@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { HACKTOBERFEST, WEEKLY_RHYTHM } from '~~/shared/mwm/schedule'
+import { hacktoberfest, weeklyRhythm } from '~~/shared/mwm/schedule'
+
+const sprint = useMwmSprint()
 </script>
 
 <template>
@@ -8,7 +10,7 @@ import { HACKTOBERFEST, WEEKLY_RHYTHM } from '~~/shared/mwm/schedule'
       <div class="how-block">
         <div class="hbox"><h2 id="week-title" class="display-3 block-title">A week of the sprint</h2></div>
         <dl class="rhythm">
-          <div v-for="r in WEEKLY_RHYTHM" :key="r.day" class="rhythm-row">
+          <div v-for="r in weeklyRhythm(sprint)" :key="r.day" class="rhythm-row">
             <dt class="label">{{ r.day }}</dt>
             <dd>{{ r.text }}</dd>
           </div>
@@ -26,7 +28,7 @@ import { HACKTOBERFEST, WEEKLY_RHYTHM } from '~~/shared/mwm/schedule'
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in HACKTOBERFEST" :key="r.row">
+            <tr v-for="r in hacktoberfest(sprint)" :key="r.row">
               <th scope="row">{{ r.row }}</th>
               <td data-label="Hacktoberfest">{{ r.theirs }}</td>
               <td data-label="Make with Makey" class="ours">{{ r.ours }}</td>

@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted, watch, type Ref } from 'vue'
-import { WEEKS, type WindowPhase } from '~~/shared/mwm/schedule'
+import { WEEK_IDS, type WindowPhase } from '~~/shared/mwm/schedule'
 import type { MwmChallenge } from '~~/shared/mwm/types'
 import { useMwmAccount } from './useMwmAccount'
 
@@ -47,6 +47,8 @@ export function useChallengeFeed({ lazy, timeout }: { lazy?: boolean, timeout?: 
   const { openWeeks } = useMwmAccount()
   const windows = useMwmWindows()
   const refreshAt = useState<number | null>('mwm-window-refresh-at', () => null)
+  const sprint = useMwmSprint()
+  const { load: loadSprint } = useMwmSprintLoader()
   const feed = useFetch<MwmChallenge[]>('/api/mwm/challenges', {
     key: 'mwm-challenges',
     credentials: 'omit',
@@ -60,9 +62,13 @@ export function useChallengeFeed({ lazy, timeout }: { lazy?: boolean, timeout?: 
       const open = response.headers.get('X-Mwm-Open-Weeks')
       if (!registration || !submissions || open === null) return
       const ids = open.split(',')
-      openWeeks.value = WEEKS.filter(({ id }) => ids.includes(String(id))).map(({ id }) => id)
+      openWeeks.value = WEEK_IDS.filter(id => ids.includes(String(id)))
       windows.value = { registration, submissions }
-      if (import.meta.client) refreshAt.value = scheduleRefreshAt(response.headers)
+      if (import.meta.client) {
+        refreshAt.value = scheduleRefreshAt(response.headers)
+        // A week opened while the page was up: fetch its name for the rest of the page.
+        if (sprint.value.weeks.some(week => !week.opens && ids.includes(String(week.id)))) void loadSprint()
+      }
     },
   })
 

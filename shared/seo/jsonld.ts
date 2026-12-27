@@ -5,7 +5,7 @@
  */
 import { CONTACT_EMAIL, EVENT, FAIRE_SOCIAL_IMAGE, INSTAGRAM_URL, ORGANIZERS, SITE_ORIGIN, SPRINT_SOCIAL_IMAGE } from '../faire'
 import { SPRINT_PATH } from '../site-pages'
-import { FINAL_LABEL, FINAL_MINUTE, REGISTRATION_OPENS, SPRINT_NAME, STEPS, WEEKS } from '../mwm/schedule'
+import { finalLabel, finalMinute, REGISTRATION_OPENS, SPRINT_NAME, STEPS, type Sprint, type Week } from '../mwm/schedule'
 import type { PublicEvent } from '../mwm/events'
 import { COMMUNITY_PARTNERS } from '../partners'
 
@@ -106,18 +106,18 @@ export function faireEvent(): Node {
   }
 }
 
-const DAY = 86_400_000
 
 /** One challenge week: from its drop for seven days (the last one stops at the final deadline). */
-function weekEvent(week: (typeof WEEKS)[number]): Node {
+function weekEvent(week: Week & { opens: Date }, sprint: Sprint): Node {
   const url = abs(`${SPRINT_PATH}/challenges/${week.id}`)
   return {
     '@type': 'Event',
     name: `${SPRINT_NAME} Week ${week.id}: ${week.title}`,
     url,
-    description: `Week ${week.id} of ${SPRINT_NAME}. The challenge brief drops ${week.opensLabel}; builds are accepted until ${FINAL_LABEL}.`,
+    description: `Week ${week.id} of ${SPRINT_NAME}. The challenge opened ${week.opensLabel}; builds are accepted until ${finalLabel(sprint)}.`,
     startDate: istIso(week.opens),
-    endDate: istIso(new Date(Math.min(week.opens.getTime() + 7 * DAY, FINAL_MINUTE.getTime()))),
+    // Open until the deadline. "A week later" would give away when the next one opens.
+    endDate: istIso(finalMinute(sprint)),
     eventStatus: SCHEDULED,
     eventAttendanceMode: ONLINE,
     location: { '@type': 'VirtualLocation', url },
@@ -127,7 +127,7 @@ function weekEvent(week: (typeof WEEKS)[number]): Node {
 }
 
 /** The online sprint, with its weeks as sub-events. Needs `organization()` in the same graph. */
-export function sprintEvent(description: string): Node {
+export function sprintEvent(description: string, sprint: Sprint): Node {
   const url = abs(SPRINT_PATH)
   return {
     '@type': 'Event',
@@ -137,8 +137,8 @@ export function sprintEvent(description: string): Node {
     url,
     description,
     image: [abs(SPRINT_SOCIAL_IMAGE)],
-    startDate: istIso(WEEKS[0]!.opens),
-    endDate: istIso(FINAL_MINUTE),
+    startDate: istIso(sprint.weeks[0]!.opens ?? REGISTRATION_OPENS),
+    endDate: istIso(finalMinute(sprint)),
     eventStatus: SCHEDULED,
     eventAttendanceMode: ONLINE,
     location: { '@type': 'VirtualLocation', url },
@@ -148,7 +148,8 @@ export function sprintEvent(description: string): Node {
     organizer: { '@id': ORG_ID },
     audience: { '@type': 'Audience', audienceType: 'Students, makers, hobbyists and engineers' },
     keywords: 'online build sprint, hardware hackathon, maker challenge, open-source hardware, ESP32, Raspberry Pi Pico, Kerala, India',
-    subEvent: WEEKS.map(weekEvent),
+    // Only weeks that have opened: the others are still to be revealed.
+    subEvent: sprint.weeks.flatMap(week => week.opens ? [weekEvent({ ...week, opens: week.opens }, sprint)] : []),
   }
 }
 

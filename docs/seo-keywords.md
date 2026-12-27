@@ -20,7 +20,7 @@ Rules: answer-first copy, no stuffing, no hidden text, no `meta keywords` tag. F
 | `/makewithmakey/events` | maker events Kerala | makerspace Kochi events, build day Kerala, Arduino / Raspberry Pi / PCB workshop Kerala | Local discovery | Title ("Maker Events in Kerala"), description, ItemList of Event JSON-LD (venue + district + Kerala) |
 | `/makewithmakey/events/map` | maker community map Kerala | makers by district | Exploratory | Title, description (district names) |
 | `/makewithmakey/events/request`, `/host` | host a build day | college tech event Kerala, makerspace workshop | Transactional (organisers) | Titles, descriptions |
-| `/makewithmakey/challenges/<n>` | the week's title + "Make with Makey" | the brief's topic (To be revealed, To be revealed...) | Informational | Title, description, breadcrumb |
+| `/makewithmakey/challenges/<n>` | the week's title + "Make with Makey" | the brief's topic, once the week has opened | Informational | Title, description, breadcrumb |
 | entry / passport pages | project title / maker name | — | Navigational (shared links) | Title, clamped summary, breadcrumb |
 
 ## Community partners (owner-confirmed 2026-12-12)

@@ -1,4 +1,4 @@
-import { WEEKS } from './mwm/schedule'
+import { WEEK_IDS } from './mwm/schedule'
 
 export const SPRINT_PATH = '/makewithmakey'
 
@@ -15,5 +15,5 @@ export const SITEMAP_PATHS = [
   `${SPRINT_PATH}/events/request`,
   `${SPRINT_PATH}/register`,
   `${SPRINT_PATH}/submit`,
-  ...WEEKS.map(({ id }) => `${SPRINT_PATH}/challenges/${id}`),
+  ...WEEK_IDS.map(id => `${SPRINT_PATH}/challenges/${id}`),
 ]

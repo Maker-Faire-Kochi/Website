@@ -5,7 +5,7 @@ import MwmSteps, { MwmFormSections } from './MwmSteps.vue'
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import LoadingSkeleton from '~/components/LoadingSkeleton.vue'
 import { KERALA_DISTRICTS } from '~~/shared/mwm/places'
-import { FINAL_LABEL, REGISTRATION_OPENS, istDay } from '~~/shared/mwm/schedule'
+import { finalLabel, REGISTRATION_OPENS, istDay } from '~~/shared/mwm/schedule'
 import { BUILDATHON, DESIGNATIONS } from '~~/shared/mwm/types'
 import { MAX_LEN, needsOrganisation } from '~~/shared/mwm/validate'
 import { clerkAppearance } from '~/composables/useClerkLazy'
@@ -15,6 +15,8 @@ import { PASSPORT_LINK, REGISTER_LINK, SUBMIT_LINK, useMwmAccount } from '../com
 import { useChallengeFeed, useMwmWindows } from '../composables/useChallengeFeed'
 import { setMwmMood, useMwmMood } from '../composables/useMwmMood'
 import { useRegisterForm } from '../composables/useRegisterForm'
+
+const sprint = useMwmSprint()
 
 const { account, enabled, busy, errors: accountErrors, authBusy, authErrors, signInOpen, refresh, signIn, signOut } = useMwmAccount()
 const { form, submitting, saved, errors, validationErrors, completeProfile, submit } = useRegisterForm()
@@ -159,7 +161,7 @@ async function submitRegistration() {
             </template>
             <template v-else-if="registration === 'closed'">
               <h2 class="register-heading">Registration has closed</h2>
-              <p>The sprint closed on {{ FINAL_LABEL }}. If you registered, sign in to view your passport and review results.</p>
+              <p>The sprint closed on {{ finalLabel(sprint) }}. If you registered, sign in to view your passport and review results.</p>
             </template>
             <h2 v-else-if="scheduleLoading" class="register-heading" role="status">Checking the registration schedule…</h2>
             <template v-else>

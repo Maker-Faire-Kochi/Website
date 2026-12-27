@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DOC_CHECKLIST, FINAL_LABEL, REVIEW_HOURS, WEEKS, sprintWindows } from '~~/shared/mwm/schedule'
+import { DOC_CHECKLIST, finalLabel, REVIEW_HOURS, sprintWindows } from '~~/shared/mwm/schedule'
 import { BUILDATHON, BUILD_TYPE_LABELS, type EntryChecklist, type EntryStatus, type FindingRow, type MwmAdminData, type RejectReason } from '~~/shared/mwm/types'
 import { isHttpsUrl, MAX_LEN } from '~~/shared/mwm/validate'
 import { useAdminAuth } from '../composables/useAdminAuth'
@@ -57,7 +57,9 @@ onMounted(() => {
 })
 onUnmounted(() => clearInterval(clockTimer))
 
-const windows = computed(() => nowMs.value === null ? null : sprintWindows(new Date(nowMs.value)))
+const sprint = useMwmSprint()
+const weeks = useMwmWeeks()
+const windows = computed(() => nowMs.value === null ? null : sprintWindows(new Date(nowMs.value), sprint.value))
 const isOverdue = (entry: MwmAdminEntry) => nowMs.value !== null && entry.status === 'pending_review'
   && entry.review_due_at !== null && Date.parse(entry.review_due_at) <= nowMs.value
 const overdueCount = computed(() => data.value?.entries.filter(isOverdue).length ?? 0)
@@ -66,7 +68,7 @@ const participants = computed(() => new Map(data.value?.participants.map(row => 
 const entryIndex = computed(() => new Map(data.value?.entries.map(row => [row.id, row])))
 const totals = computed(() => {
   const byStatus: Record<EntryStatus, number> = { pending_review: 0, accepted: 0, requires_action: 0, rejected: 0 }
-  const byWeek = new Map(WEEKS.map(({ id }) => [id, 0]))
+  const byWeek = new Map(weeks.value.map(({ id }) => [id, 0]))
   for (const entry of data.value?.entries ?? []) {
     byStatus[entry.status]++
     byWeek.set(entry.week, (byWeek.get(entry.week) ?? 0) + 1)
@@ -83,7 +85,7 @@ const analytics = computed(() => {
     cities: tally(makers, maker => maker.city.trim().toLowerCase(), city => cities.get(city) ?? city),
     districts: tally(makers, maker => maker.district, district => district),
     buildDays: tally(makers, maker => maker.buildathon, labelMap(BUILDATHON)),
-    weeks: WEEKS.map(({ id, title }) => {
+    weeks: weeks.value.map(({ id, title }) => {
       const count = totals.value.byWeek.get(id) ?? 0
       return { value: String(id), label: `Week ${id} · ${title}`, count, pct: percent(count) }
     }),
@@ -444,8 +446,8 @@ async function exportCsv(kind: MwmExportKind) {
         </p>
         <p v-if="windows" class="admin-count">
           Registration {{ windows.registration }} · Submissions {{ windows.submissions }}
-          <template v-if="windows.submissions === 'upcoming'"> · Opens {{ WEEKS[0]!.opensLabel }}</template>
-          <template v-else-if="windows.submissions === 'open'"> · Closes {{ FINAL_LABEL }}</template>
+          <template v-if="windows.submissions === 'upcoming'"> · Opens {{ weeks[0]!.opensLabel }}</template>
+          <template v-else-if="windows.submissions === 'open'"> · Closes {{ finalLabel(sprint) }}</template>
         </p>
       </div>
       <div class="admin-actions">
@@ -502,7 +504,7 @@ async function exportCsv(kind: MwmExportKind) {
           <label class="admin-field">Week
             <select v-model="filterWeek" class="admin-input">
               <option value="">All weeks</option>
-              <option v-for="week in WEEKS" :key="week.id" :value="String(week.id)">
+              <option v-for="week in weeks" :key="week.id" :value="String(week.id)">
                 Week {{ week.id }} · {{ week.title }} {{ initialLoad ? '' : `(${totals.byWeek.get(week.id)})` }}
               </option>
             </select>

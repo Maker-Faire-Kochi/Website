@@ -1,4 +1,4 @@
-import { WEEKS, weekIsOpen, type WeekId } from '../../../../shared/mwm/schedule'
+import { weekIsOpen, type WeekId } from '../../../../shared/mwm/schedule'
 
 export default defineEventHandler(async (event) => {
   const { db, participant } = await requireMwmParticipant(event, false)
@@ -17,8 +17,9 @@ export default defineEventHandler(async (event) => {
   if (!entry) throw mwmNotFound()
   if (entry.status === 'accepted') throw mwmConflict('The accepted entry roster is locked')
   if (action === 'accept') {
-    const week = WEEKS.find(item => item.id === entry.week)
-    if (!week || !weekIsOpen(week, mwmSubmissionTime())) {
+    const { weeks, deadline } = await readMwmSprint(db)
+    const week = weeks.find(item => item.id === entry.week)
+    if (!week || !weekIsOpen(week, mwmSubmissionTime(deadline), deadline)) {
       throw createError({ statusCode: 400, statusMessage: 'This challenge week has not opened' })
     }
   }
