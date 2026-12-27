@@ -1,6 +1,8 @@
 // Merged by Nitro into the generated deploy config (Workers Builds). Holds the
 // bindings and observability; name, main, assets and compatibility come from Nitro.
 {
+  // Old versions stay readable on their preview links, sealed weeks included. Keep these off.
+  "preview_urls": false,
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
