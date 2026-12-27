@@ -1,0 +1,56 @@
+/* The 8-bit dimension's own tokens and the few parts all four layouts share. Everything hangs under .px8, so nothing leaks
+   into the other sprint pages. Fonts: Jersey 10 (headlines) and the real IBM Plex Mono (everything small), both OFL. */
+@font-face { font-family: 'Jersey 10'; font-weight: 400; font-display: block; src: url(~/assets/fonts/mwm8/jersey-10.woff2) format('woff2'); }
+@font-face { font-family: 'Plex 8'; font-weight: 500; font-display: swap; src: url(~/assets/fonts/mwm8/plex-mono-500.woff2) format('woff2'); }
+@font-face { font-family: 'Plex 8'; font-weight: 600; font-display: swap; src: url(~/assets/fonts/mwm8/plex-mono-600.woff2) format('woff2'); }
+
+/* --u: one cell of the world, in whole px. Set on the root so the server and the canvases agree. */
+:root { --u: 3px; }
+@media (min-width: 700px) { :root { --u: 4px; } }
+@media (min-width: 1200px) { :root { --u: 5px; } }
+@media (min-width: 1700px) { :root { --u: 6px; } }
+@media (min-width: 2300px) { :root { --u: 8px; } }
+
+.px8 {
+  --navy: #0c1443; --ink: #141413; --yel: #fee107; --red: #f31d23; --red-deep: #c4000f; --sky: #9fd5f4; --grass: #2fb56b; --lav: #cdd0f2; --deep: #7176af;
+  --f: calc(var(--u) * .5); /* half a cell: borders and shadows of the type */
+  color: var(--navy); font: 500 1rem/1.5 'Plex 8', ui-monospace, monospace; -webkit-font-smoothing: antialiased; text-size-adjust: 100%;
+}
+.px8 *, .px8 *::before, .px8 *::after { box-sizing: border-box; }
+.px8 :where(h1, h2, h3, h4, p, ol, ul, dl, dd, figure) { margin: 0; padding: 0; }
+.px8 :where(p, h1, h2, h3, h4) { font-family: inherit; } /* main.css names the site's own faces on these tags */
+.px8 :where(ol, ul) { list-style: none; }
+.px8 :where(a) { color: inherit; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+.px8 :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: inherit; text-align: inherit; }
+.px8 :where(b) { font-weight: 600; }
+.px8 :where(em) { font-style: normal; }
+.px8 :focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; box-shadow: 0 0 0 3px #fff; }
+
+.px-stage { position: absolute; left: 0; bottom: 0; image-rendering: pixelated; pointer-events: none; }
+.px-makey { display: block; image-rendering: pixelated; width: calc(87 * var(--u) * var(--k)); height: calc(64 * var(--u) * var(--k)); }
+.px-art { display: block; image-rendering: pixelated; width: calc(var(--w, 32) * var(--u) * var(--k)); height: calc(var(--h, 32) * var(--u) * var(--k)); }
+
+/* Jersey headline. --p: the size of ONE font pixel; keep it a whole px so the letters stay crisp. */
+.px-head { --p: 4px; font: 400 calc(var(--p) * 18.6667) / .72 'Jersey 10', 'Plex 8', monospace; letter-spacing: 0; text-transform: uppercase; font-kerning: none; -webkit-font-smoothing: none; text-wrap: balance; }
+/* navy outline and a one-step shadow, as on the posters */
+.px-out { color: #fff; text-shadow:
+  calc(var(--p) * -.5) 0 var(--navy), calc(var(--p) * .5) 0 var(--navy), 0 calc(var(--p) * -.5) var(--navy), 0 calc(var(--p) * .5) var(--navy),
+  calc(var(--p) * -.5) calc(var(--p) * -.5) var(--navy), calc(var(--p) * .5) calc(var(--p) * -.5) var(--navy), calc(var(--p) * -.5) calc(var(--p) * .5) var(--navy),
+  calc(var(--p) * .5) calc(var(--p) * .5) var(--navy), calc(var(--p) * 1) calc(var(--p) * .5) var(--navy), calc(var(--p) * .5) calc(var(--p) * 1) var(--navy), calc(var(--p) * 1) calc(var(--p) * 1) var(--navy); }
+
+/* the yellow label: black edge, hard shadow. It is the campaign's action. */
+.px-btn { display: inline-flex; align-items: center; min-height: 44px; padding: .55em .8em; border: 4px solid var(--ink); background: var(--yel); color: var(--ink); box-shadow: 5px 5px 0 var(--ink); font: 600 1.0625rem/1.1 'Plex 8', monospace; text-decoration: none; text-transform: uppercase; }
+.px-btn:hover { background: #fff; }
+.px-btn:active { transform: translate(5px, 5px); box-shadow: none; }
+.px-btn.is-red { background: var(--red-deep); color: #fff; }
+.px-btn.is-red:hover { background: var(--ink); }
+.px-btn.is-plain { background: #fff; }
+.px-btn.is-plain:hover { background: var(--yel); }
+
+/* a white board with the kit's stepped corners */
+.px-board { --e: 4px; position: relative; background: #fff; color: var(--navy); border: 0; box-shadow: 0 calc(var(--e) * -1) 0 var(--navy), 0 var(--e) 0 var(--navy), calc(var(--e) * -1) 0 0 var(--navy), var(--e) 0 0 var(--navy); margin: var(--e); }
+
+.px-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.px-skip { position: fixed; left: 12px; top: -80px; z-index: 90; }
+.px-skip:focus { top: 12px; }
+@media (prefers-reduced-motion: no-preference) { html:has(.px8) { scroll-behavior: auto; } }

@@ -271,6 +271,18 @@ in `app/composables/useCountdown.ts`.
   - Errors must not name a sealed week's date, and a week's slug only resolves once it has opened.
   - An opened week's reveal time cannot be changed. Edits are guarded by `revision` (409 when stale).
   - **Apply `0011` before deploying the code that reads it**, or every gate answers 503.
+- **The landing is being redrawn in the 8-bit dimension** (`app/modules/mwm/looks/`, 2026-12, waiting for a choice). Four
+  layouts of the same content, `?look=walk|map|console|os`; `?look=print` is the page before them. All four share
+  `app/modules/mwm/px/`: every published word is in `px/content.ts`, the weeks come from `px/useWeeks.ts`, and the opening in
+  which Evil Makey shifts the page is `px/PxIntro.vue` (`?intro=1` plays it, `?intro=0` leaves it out; it runs once per
+  session and not with reduced motion). Pixels are drawn one per cell and enlarged by a whole number; nothing glides or blurs.
+  Each look's CSS stays under its own `.look-<name>`. When one is chosen, delete the other three folders.
+  - `npm run sync:challenges` copies the weeks the live site has opened into the LOCAL D1. Without it, `npm run dev` shows
+    `DEFAULT_SPRINT`.
+  - `node scripts/check-mwm-8bit.mjs <look> [--open=4]` checks that a layout says everything, with the live weeks or with a
+    rehearsal of later ones. `node scripts/shot-mwm.mjs <look> <folder>` takes pictures.
+  - The art is baked from the campaign repo's kit by `scripts/bake-mwm-8bit.mjs`. The kit names every week, sealed ones too:
+    never bake a challenge title.
 - **Clerk accounts, shared instance with admin.** Google + email code. `app/composables/useClerkLazy.ts`
   loads Clerk on demand. `app/modules/mwm/composables/useMwmAccount.ts` starts from a neutral SSR shell
   and reads `/api/mwm/me` after mount. `__client_uat` is only a load hint. Sign in, register once with a

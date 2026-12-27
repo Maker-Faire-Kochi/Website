@@ -27,6 +27,7 @@
     "posters": "node scripts/render-poster.mjs",
     "bake:mwm-booklet": "node scripts/bake-mwm-booklet.mjs",
     "test:collisions": "npx --yes tsx scripts/test-collisions.ts",
+    "sync:challenges": "node scripts/sync-mwm-challenges.mjs",
     "migrate:supabase": "node --env-file-if-exists=.env scripts/migrate-supabase-to-d1.mjs"
   },
   "dependencies": {

@@ -1,0 +1,316 @@
+/* The console look. Everything is under .look-console. */
+.look-console { background: #07081c; --bar: 56px; }
+:where(.look-console) .cx-s { isolation: isolate; }
+:where(.look-console) .cx-s > .px-stage { z-index: -1; }
+:where(.look-console) .px-btn.is-navy { background: #0c1443; color: #fff; } :where(.look-console) .px-btn.is-navy:hover { background: #c4000f; }
+.look-console [hidden] { display: none !important; }
+:where(.look-console) .cx-s { position: relative; min-height: 100svh; overflow: hidden; padding: calc(var(--bar) + 32px) 4vw 40px; scroll-margin-top: 0; }
+:where(.look-console) .cx-s > :not(.px-stage) { position: relative; }
+.look-console :is(p, li, dt, dd, small, b, a, i, button):not(.px-head, .px-btn, .key, .cart i) { font-family: 'Plex 8', ui-monospace, monospace; }
+.look-console p:not(.px-head) { font-size: 1.0625rem; line-height: 1.5; letter-spacing: 0; }
+
+/* ---- HUD ---- */
+:where(.look-console) .hud { position: fixed; inset: 0 0 auto; z-index: 60; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 4vw; background: #07081c; border-bottom: 4px solid #3a3d8c; color: #fff; }
+:where(.look-console) .hud .logo { display: block; flex: none; padding: 6px 0; }
+:where(.look-console) .hud .logo img { display: block; height: 28px; width: auto; }
+:where(.look-console) .where-now { flex: 1; display: flex; align-items: center; gap: 16px; margin-left: 14px; font: 400 28px/1 'Jersey 10', monospace; text-transform: uppercase; white-space: nowrap; }
+:where(.look-console) .where-now span { display: flex; gap: 5px; }
+:where(.look-console) .where-now i { width: 10px; height: 10px; background: #3a3d8c; }
+:where(.look-console) .where-now i.on { background: #fff; }
+.look-console .key { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 12px; border: 3px solid #fff; background: #07081c; color: #fff; font: 600 .9375rem/1 'Plex 8', monospace; text-decoration: none; white-space: nowrap; }
+.look-console .key:hover, .look-console .key[aria-pressed=true] { background: #fff; color: #07081c; }
+.look-console .key.quiet { padding: 0 6px; border-color: transparent; color: #cdd0f2; font-weight: 500; }
+.look-console .key.solid { background: #fee107; color: #141413; border-color: #fee107; }
+.look-console .key.solid:hover { background: #fff; border-color: #fff; }
+:where(.look-console) .pause { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0c1443; color: #fff; }
+:where(.look-console) .pause::backdrop { background: #07081c; }
+:where(.look-console) .pause nav { min-height: 100%; display: grid; grid-template-columns: 1fr minmax(260px, 340px); gap: 5vw; padding: 6vh 6vw; align-items: center; }
+:where(.look-console) .pause ol a { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 22px; padding: 11px 0 11px 44px; text-decoration: none; position: relative; }
+:where(.look-console) .pause ol .px-head { --p: 4px; line-height: .6; }
+:where(.look-console) .pause ol small { font-size: 1rem; color: #cdd0f2; }
+:where(.look-console) .pause ol a:is(:hover, :focus-visible, [aria-current]) .px-head { color: #fee107; }
+:where(.look-console) .pause ol a:is(:hover, :focus-visible)::before { content: ''; position: absolute; left: 6px; top: calc(50% - 12px); border: solid transparent; border-width: 12px 0 12px 18px; border-left-color: #f31d23; }
+:where(.look-console) .pause .side { display: grid; gap: 18px; justify-items: start; }
+:where(.look-console) .pause .side ul a { display: block; padding: 8px 0; font-size: 1.0625rem; }
+:where(.look-console) .pause .toggles { display: flex; gap: 10px; }
+
+/* ---- 1. title screen ---- */
+:where(.look-console) .cx-hero { color: #fff; height: max(100svh, 680px); }
+:where(.look-console) .cx-hero h1 { --p: round(clamp(11px, min(1.12vw, 1.8svh), 28px), 1px); }
+:where(.look-console) .cx-hero h1 span { display: block; white-space: nowrap; }
+:where(.look-console) .cx-hero h1 .y { color: #fee107; }
+:where(.look-console) .cx-lead { --p: round(down, clamp(3px, min(.29vw, .46svh), 8px), 1px); margin-top: 28px !important; white-space: nowrap; }
+:where(.look-console) .cx-span { --p: round(down, clamp(3px, min(.35vw, .56svh), 9px), 1px); margin-top: 10px !important; color: #fee107; }
+:where(.look-console) .cx-land { position: absolute !important; left: calc(100% - 48 * var(--u)); bottom: calc(9 * var(--u)); }
+:where(.look-console) .cx-go { margin-top: 18px; min-height: 64px; font-size: 1.625rem; white-space: nowrap; }
+/* on the moon's own plain ground */
+:where(.look-console) .cx-start { position: absolute !important; left: 4vw; bottom: 22px; width: min(840px, 60vw); color: #0c1443; }
+:where(.look-console) .cx-now { font-weight: 600; margin-bottom: 4px; }
+
+/* links in running text */
+.look-console .cx-s p a:not(.px-btn) { text-decoration: underline; text-underline-offset: .2em; }
+
+/* ---- 2. shop ---- */
+:where(.look-console) .cx-shop { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr calc(42 * var(--u)); gap: 0 3vw; min-height: max(100svh, 720px); padding-top: calc(var(--bar) + 26 * var(--u) - 26px); padding-bottom: 0; }
+:where(.look-console) .cx-shop h2 { --p: round(clamp(4px, .4vw, 8px), 1px); color: #0c1443; }
+:where(.look-console) .cx-shop h2 em { color: #c4000f; }
+:where(.look-console) .cx-show { grid-column: 2; grid-row: 1 / 3; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -22px; }
+:where(.look-console) .cx-big { position: relative; display: block; animation: cx-pop .3s steps(3) both; }
+:where(.look-console) .cx-big::after { content: ''; position: absolute; z-index: -1; left: 6%; right: -4%; bottom: -8px; height: 16px; background: #b0692c; } /* its shadow on the counter */
+:where(.look-console) .cx-big .px-art { --z: 14; width: calc(var(--w) * var(--z) * 1px); height: calc(var(--h) * var(--z) * 1px); }
+:where(.look-console) .cx-big.g0 .px-art { --z: 11; } :where(.look-console) .cx-big.g2 .px-art { --z: 12; } :where(.look-console) .cx-big.g4 .px-art { --z: 4; }
+@media (max-width: 1399px), (max-height: 859px) { :where(.look-console) .cx-big .px-art { --z: 10; } :where(.look-console) .cx-big.g0 .px-art { --z: 8; } :where(.look-console) .cx-big.g2 .px-art { --z: 9; } :where(.look-console) .cx-big.g4 .px-art { --z: 3; } }
+@keyframes cx-pop { from { transform: translateY(-40px); } }
+:where(.look-console) .cx-said { grid-column: 1; grid-row: 2; align-self: center; }
+:where(.look-console) .cx-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 22px; }
+:where(.look-console) .cx-pick .px-head { --p: 4px; color: #0c1443; }
+:where(.look-console) .cx-price { padding: 5px 12px; background: #0c1443; color: #fff; font-weight: 600; }
+:where(.look-console) .cx-claim { max-width: 34em; margin: 18px 0 !important; }
+/* builds 1, 2, 3, 4 on one track, then the grand prize */
+:where(.look-console) .cx-goods { grid-column: 1 / -1; grid-row: 3; align-self: center; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.75fr); gap: 0; align-items: end; }
+:where(.look-console) .cx-goods li:not(.rare) { position: relative; padding-right: 14px; }
+:where(.look-console) .cx-goods li:not(.rare)::before { content: ''; position: absolute; left: 0; right: 0; top: 14px; height: 8px; background: #0c1443; }
+:where(.look-console) .cx-goods button { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: 44px 1fr 1fr; gap: 0 12px; width: 100%; text-align: left; line-height: 1.25; }
+:where(.look-console) .cx-goods button > i { --p: 2px; grid-column: 1 / -1; justify-self: start; display: grid; place-items: center; width: 36px; height: 36px; background: #fff; color: #0c1443; border: 4px solid #0c1443; }
+:where(.look-console) .cx-goods .pic { grid-row: 2 / 4; display: grid; place-items: center; width: 92px; height: 92px; background: #fff; border: 4px solid #0c1443; }
+:where(.look-console) .cx-goods .px-art { width: calc(var(--w) * 2px); height: calc(var(--h) * 2px); }
+:where(.look-console) .cx-goods li:not(.rare) :is(b, small) { color: #141413; }
+@media (min-width: 900px) { /* a plain card under each, so the wood never runs behind the words */
+  :where(.look-console) .cx-goods li:not(.rare) button::before { content: ''; position: absolute; z-index: -1; inset: 44px 0 0; background: #fff; border: 4px solid #0c1443; }
+  :where(.look-console) .cx-goods li:not(.rare) button { isolation: isolate; } :where(.look-console) .cx-goods li:not(.rare) .pic { width: 88px; height: 104px; background: none; border: 0; } :where(.look-console) .cx-goods li:not(.rare) button { gap: 0; } :where(.look-console) .cx-goods button[aria-pressed=true]::before { box-shadow: 0 0 0 4px #fff, 0 0 0 8px #f31d23; }
+}
+:where(.look-console) .cx-goods b { align-self: end; } :where(.look-console) .cx-goods small { font-size: 1rem; font-weight: 600; }
+:where(.look-console) .cx-goods button[aria-pressed=true] > i { background: #f31d23; color: #fff; }
+@media (max-width: 899px) { :where(.look-console) .cx-goods li:not(.rare) button[aria-pressed=true] .pic { box-shadow: 0 0 0 4px #fff, 0 0 0 8px #f31d23; } }
+:where(.look-console) .cx-goods .rare button { grid-template-rows: 1fr 1fr; padding: 16px 18px; background: #c4000f; color: #fff; border: 5px solid #0c1443; box-shadow: inset 0 0 0 5px #fee107; }
+:where(.look-console) .cx-goods .rare .pic { grid-row: 1 / 3; width: 179px; height: 88px; } :where(.look-console) .cx-goods .rare .px-art { width: 163px; height: 72px; }
+:where(.look-console) .cx-goods .rare b { font-size: 1.1875rem; } :where(.look-console) .cx-goods .rare small { align-self: start; margin-top: 4px; font-size: 1rem; }
+:where(.look-console) .cx-goods .rare button[aria-pressed=true] { box-shadow: inset 0 0 0 5px #fee107, 0 0 0 4px #fff; }
+
+/* ---- 3. living room ---- */
+:where(.look-console) .cx-room { color: #fff; display: grid; grid-template-columns: minmax(300px, 5fr) 8fr; grid-template-rows: 1fr auto; gap: 26px 4vw; padding-top: calc(var(--bar) + 20px); padding-bottom: calc(12 * var(--u)); }
+:where(.look-console) .cx-room .say { align-self: center; }
+:where(.look-console) .cx-room h2 { --p: round(clamp(5px, .43vw, 9px), 1px); color: #fee107; }
+:where(.look-console) .cx-room .say p { margin: 22px 0 24px; }
+:where(.look-console) .cx-room .say .next { margin: 20px 0 0; color: #cdd0f2; }
+:where(.look-console) .tv { align-self: end; justify-self: center; width: min(100%, 760px); }
+:where(.look-console) .glass { position: relative; min-height: 360px; background: #0c1443; border: solid #4a4f56; border-width: 18px 18px 26px; box-shadow: 0 0 0 5px #141413, inset 0 0 0 5px #141413; overflow: hidden; display: grid; }
+:where(.look-console) .show { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 18px; padding: 30px 34px; color: #fff; animation: cx-tune .25s steps(4) both; }
+@keyframes cx-tune { from { clip-path: inset(49% 0); } to { clip-path: inset(0); } }
+:where(.look-console) .show .no { font-weight: 600; font-size: 1.125rem; display: flex; flex-wrap: wrap; gap: 4px 22px; }
+:where(.look-console) .show .no span { font-weight: 500; }
+:where(.look-console) .show .px-head { --p: round(clamp(5px, .5vw, 8px), 1px); }
+:where(.look-console) .show.w0 { background: #1a7a45; } :where(.look-console) .show.w1 { background: #26306b; } :where(.look-console) .show.w2 { background: #9fd5f4; color: #0c1443; } :where(.look-console) .show.w3, :where(.look-console) .show.w4 { background: #26306b; }
+:where(.look-console) .show.wx { align-self: center; justify-self: center; background: #141413; text-align: left; }
+:where(.look-console) .deck { position: relative; width: 74%; height: 84px; margin: 5px auto 0; background: #c4c9ce; border: 5px solid #141413; box-shadow: inset 0 -12px 0 #7a8088; }
+/* the slot is in the deck's own front, clear of the set above it; the cartridge's label shows inside */
+:where(.look-console) .deck .slot { position: absolute; left: 50%; top: 14px; width: 236px; height: 36px; margin-left: -118px; overflow: hidden; background: #141413; border: 5px solid #141413; }
+:where(.look-console) .deck .in { display: block; height: 100%; background: var(--c, #a9adb3); border: solid #7a8088; border-width: 5px 12px 0; animation: cx-in .35s steps(5) both; }
+@keyframes cx-in { from { transform: translateY(100%); } }
+:where(.look-console) .deck .lamp { position: absolute; left: 24px; top: 22px; width: 12px; height: 12px; background: #f31d23; }
+:where(.look-console) .deck .pad { position: absolute; right: 24px; top: 24px; width: 64px; height: 10px; background: #4a4f56; }
+:where(.look-console) :is(.cart, .in).w0 { --c: #fff; } :where(.look-console) :is(.cart, .in).w1 { --c: #26306b; } :where(.look-console) :is(.cart, .in).w2 { --c: #9fd5f4; } :where(.look-console) :is(.cart, .in):is(.w3, .w4) { --c: #26306b; }
+:where(.look-console) .cart { position: relative; display: flex; flex-direction: column; justify-content: flex-start; width: 100%; height: 176px; padding: 18px 16px 0; background: #7a8088; border: 5px solid #141413; border-bottom-width: 0; color: #fff; text-align: left; }
+:where(.look-console) .cart::before { content: ''; position: absolute; inset: 14px 16px 38px; background: var(--c, #a9adb3); }
+:where(.look-console) .cart::after { content: ''; position: absolute; left: 16px; right: 16px; bottom: 8px; height: 18px; background: repeating-linear-gradient(90deg, #4a4f56 0 8px, transparent 8px 16px); }
+:where(.look-console) .cart > * { position: relative; padding: 0 12px; }
+.look-console .cart i { font-style: normal; font: 400 37.333px/1 'Jersey 10', monospace; text-transform: uppercase; padding-top: 8px; }
+.look-console .cart b { font-size: 1.0625rem; line-height: 1.2; }
+:where(.look-console) .cart.w2, :where(.look-console) .cart.wx { color: #141413; }
+/* the warm-up: a smaller yellow one with a notched top, unlike the four that follow */
+:where(.look-console) .cart.w0 { height: 132px; background: #fee107; color: #0c1443; clip-path: polygon(0 20px, 20px 20px, 20px 0, calc(100% - 20px) 0, calc(100% - 20px) 20px, 100% 20px, 100% 100%, 0 100%); padding-top: 14px; }
+:where(.look-console) .cart.w0::before { inset: 16px 16px 30px; border-top: 5px solid #141413; background: none; inset: 0 15px auto; height: 5px; }
+:where(.look-console) .cart.w0::after { height: 12px; background: repeating-linear-gradient(90deg, #141413 0 8px, transparent 8px 16px); }
+:where(.look-console) .shelf { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 200px)); gap: 20px; align-items: end; padding-right: calc(52 * var(--u)) !important; }
+:where(.look-console) .shelf button { transition: transform .16s steps(2); }
+:where(.look-console) .shelf button:hover { transform: translateY(-10px); }
+/* the gap it left */
+:where(.look-console) .shelf button.out { transform: none; background: #1c0b38; border-color: #1c0b38; clip-path: none; }
+:where(.look-console) .shelf button.out > * { opacity: 0; } :where(.look-console) .shelf button.out::before, :where(.look-console) .shelf button.out::after { display: none; }
+:where(.look-console) .fan { position: absolute !important; right: calc(4vw - 20 * var(--u)); bottom: calc(7 * var(--u)); }
+
+/* ---- 4. platformer ---- */
+:where(.look-console) .cx-level { padding: calc(var(--bar) + 32px) 3vw 0; display: grid; align-items: end; }
+:where(.look-console) .cx-lh { position: absolute !important; left: 4vw; top: calc(var(--bar) + 32px); color: #fff; }
+:where(.look-console) .cx-lh h2 { --p: round(clamp(6px, .56vw, 11px), 1px); white-space: nowrap; }
+:where(.look-console) .cx-lh p { margin-top: 14px; font-weight: 600; font-size: 1.1875rem !important; }
+:where(.look-console) .stairs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
+/* the first block stops low enough for him to stand under the title */
+:where(.look-console) .st { --g: 0px; position: relative; min-height: calc(max(100svh, 700px) - 236px - 50 * var(--u) + var(--g)); padding: 34px 20px 20px; background: #a8642c; border: solid #0c1443; border-width: 5px 0 0 5px; color: #fff; }
+:where(.look-console) .st::before { content: ''; position: absolute; inset: 0 0 auto; height: 14px; background: #2fb56b; border-bottom: 5px solid #14573a; box-sizing: content-box; }
+:where(.look-console) .st:last-child { border-right-width: 5px; }
+:where(.look-console) .s1 { background: #8a4a1c; } :where(.look-console) .s2 { --g: 44px; background: #7d4118; } :where(.look-console) .s3 { --g: 88px; background: #703914; } :where(.look-console) .s4 { --g: 132px; background: #633110; }
+:where(.look-console) .st .hd { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+:where(.look-console) .st .hd button { --p: 3px; width: 48px; height: 48px; flex: none; text-align: center; background: #fee107; color: #141413; border: 4px solid #141413; line-height: 38px; }
+:where(.look-console) .st.on .hd button { background: #fff; }
+:where(.look-console) .st h3 { --p: 4px; line-height: .6; }
+.look-console .st > p { font-size: clamp(1.125rem, 1.4vw, 1.5rem); line-height: 1.45; }
+:where(.look-console) .cx-mk { position: absolute !important; left: 0; top: 0; pointer-events: none; }
+:where(.look-console) .cx-mk.hop { transition: transform .4s steps(6); }
+:where(.look-console) .cx-mk .px-makey { margin: calc(-59 * var(--u)) 0 0 calc(-43 * var(--u)); }
+:where(.look-console) .cx-mk.hop .px-makey { animation: cx-hop .4s steps(6); }
+@keyframes cx-hop { 50% { transform: translateY(calc(-8 * var(--u))); } }
+:where(.look-console) .goal { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 0 5vw; min-height: max(100svh, 700px); padding-top: calc(var(--bar) + 60px); padding-bottom: 0; color: #fff; }
+:where(.look-console) .goal h3 { --p: round(down, clamp(5px, .38vw, 8px), 1px); margin-bottom: 30px; color: #fee107; }
+.look-console .goal .reply p { font-size: 1.1875rem; } :where(.look-console) .goal p + p { margin-top: 12px; }
+:where(.look-console) .goal .end { grid-column: 1; grid-row: 2; align-self: end; margin: 0 0 calc(9 * var(--u)) calc(-12 * var(--u)); }
+:where(.look-console) .repo { grid-column: 2; grid-row: 1 / 3; align-self: start; padding: 24px 28px 26px; background: #fff; color: #0c1443; border: 5px solid #141413; box-shadow: 10px 10px 0 #141413; }
+:where(.look-console) .repo > b { font-size: 1.25rem; } :where(.look-console) .repo ul { margin-top: 12px; } :where(.look-console) .repo li { padding: 9px 0; border-top: 3px solid #cdd0f2; font-size: 1.1875rem; line-height: 1.35; }
+:where(.look-console) .repo li span { display: block; font-weight: 600; color: #c4000f; } :where(.look-console) .repo small { font-size: 1.0625rem; }
+
+/* ---- 5. stage select ---- */
+:where(.look-console) .cx-where { background: #f31d23; padding: var(--bar) 0 0; display: grid; grid-template-rows: auto 1fr; color: #fff; height: max(100svh, 720px); }
+:where(.look-console) .cx-where h2 { --p: round(clamp(6px, .56vw, 11px), 1px); padding: 34px 4vw 28px; white-space: nowrap; }
+:where(.look-console) .cx-where ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 5px solid #141413; }
+:where(.look-console) .cx-where li { display: grid; grid-template-rows: 1fr 280px; background: #0c1443; }
+:where(.look-console) .cx-where li + li .txt { border-left: 5px solid #141413; } :where(.look-console) .cx-where li + li .pic { box-shadow: inset 5px 0 0 #141413; }
+:where(.look-console) .cx-where li:is(:hover, :focus-within) { background: #26306b; }
+:where(.look-console) .cx-where .pic { --u: 3px; position: relative; overflow: hidden; }
+:where(.look-console) .cx-where .txt { padding: 24px 20px 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; border-top: 5px solid #141413; }
+:where(.look-console) .cx-where h3 { --p: round(down, clamp(3px, .29vw, 7px), 1px); white-space: nowrap; color: #fee107; }
+:where(.look-console) .cx-where .sub { font-weight: 600; } :where(.look-console) .cx-where .sub span::before { content: ' · '; }
+:where(.look-console) .cx-where .px-btn { margin-top: auto; }
+
+/* ---- 6. save file ---- */
+:where(.look-console) .cx-pass { display: grid; grid-template-columns: minmax(0, 24vw) minmax(0, 1fr); gap: 3vw; align-items: center; padding-right: 0; color: #fff; min-height: max(100svh, 700px); }
+:where(.look-console) .cx-file h2 { --p: round(down, clamp(4px, .35vw, 8px), 1px); }
+:where(.look-console) .cx-file p { margin: 26px 0 24px; font-size: 1.1875rem !important; } :where(.look-console) .cx-file p b { color: #fee107; }
+/* the book runs off the right edge: only its near corner shows */
+:where(.look-console) .cx-open { margin-right: -30px; }
+:where(.look-console) .cx-book { display: grid; grid-template-columns: 4fr 5fr; background: #0c1443; padding: calc(2 * var(--u)); padding-right: 0; box-shadow: 0 calc(2 * var(--u)) 0 #0a3a28; }
+:where(.look-console) .cx-book .page { position: relative; height: clamp(560px, calc(100svh - 150px), 860px); padding: 36px; background: #fbf3dc; color: #0c1443; }
+:where(.look-console) .cx-book .page:first-child { border-right: var(--u) solid #d9c9a0; }
+:where(.look-console) .page .in { height: 100%; display: flex; flex-direction: column; gap: 14px; }
+:where(.look-console) .page .photo { display: grid; place-items: center; padding: calc(9 * var(--u)) 0; background: #9fd5f4; border: var(--u) solid #0c1443; }
+:where(.look-console) .page .no { --p: round(clamp(3px, .35vw, 6px), 1px); white-space: nowrap; margin: 12px 0 4px; }
+:where(.look-console) .page .photo + .no { --p: round(down, clamp(3px, .28vw, 6px), 1px); }
+:where(.look-console) .page .in p:not(.px-head) { font-size: 1.1875rem; }
+:where(.look-console) .page .px-makey { position: absolute; left: 50%; bottom: 76px; margin-left: calc(-43 * var(--u)); }
+/* the five slots lie like the five on a die */
+:where(.look-console) .five { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); place-items: center; padding: 14px 44px 64px 6px !important; }
+:where(.look-console) .five li:nth-child(1) { grid-area: 1 / 1; } :where(.look-console) .five li:nth-child(2) { grid-area: 1 / 3; } :where(.look-console) .five li:nth-child(3) { grid-area: 2 / 2; } :where(.look-console) .five li:nth-child(4) { grid-area: 3 / 1; } :where(.look-console) .five li:nth-child(5) { grid-area: 3 / 3; }
+:where(.look-console) .five button { display: block; } :where(.look-console) .five .px-art { width: 165px; height: 165px; }
+@media (max-width: 1399px), (max-height: 819px) { :where(.look-console) .five .px-art { width: 132px; height: 132px; } }
+/* inked by hand: each a little off its place */
+:where(.look-console) .five .got:nth-child(1) { transform: translate(8px, 10px); } :where(.look-console) .five .got:nth-child(2) { transform: translate(-14px, -4px); } :where(.look-console) .five .got:nth-child(3) { transform: translate(10px, -8px); } :where(.look-console) .five .got:nth-child(4) { transform: translate(-4px, 8px); } :where(.look-console) .five .got:nth-child(5) { transform: translate(-10px, -8px); }
+:where(.look-console) .five li:not(.got) .px-art { filter: brightness(.7); }
+:where(.look-console) .five li.now .px-art { animation: cx-press .3s steps(3) both; }
+@keyframes cx-press { from { transform: translateY(-60px); } }
+/* the page turns are the book's own corners, folded */
+:where(.look-console) .turn { position: absolute; right: 30px; bottom: calc(2 * var(--u)); min-height: 60px; padding: 0 28px 0 52px; background: #e9d9ac; color: #0c1443; font: 600 1.125rem/1 'Plex 8', monospace; clip-path: polygon(0 100%, 0 45px, 15px 45px, 15px 30px, 30px 30px, 30px 15px, 45px 15px, 45px 0, 100% 0, 100% 100%); }
+:where(.look-console) .turn.back { right: auto; left: calc(2 * var(--u)); padding: 0 52px 0 24px; clip-path: polygon(100% 100%, 100% 45px, calc(100% - 15px) 45px, calc(100% - 15px) 30px, calc(100% - 30px) 30px, calc(100% - 30px) 15px, calc(100% - 45px) 15px, calc(100% - 45px) 0, 0 0, 0 100%); }
+:where(.look-console) .turn:hover { background: #fee107; } :where(.look-console) .turn:disabled { display: none; }
+:where(.look-console) .cx-open { position: relative; }
+
+/* ---- 7. last stage ---- */
+:where(.look-console) .cx-faire { color: #fff; min-height: max(100svh, 860px); display: grid; grid-template-rows: 1fr auto; padding-bottom: 0; }
+:where(.look-console) .cx-date h2 { --p: round(down, clamp(4px, .35vw, 7px), 1px); }
+:where(.look-console) .cx-date .name { --p: round(down, clamp(4px, .35vw, 7px), 1px); margin-top: 34px; }
+:where(.look-console) .cx-date .when { --p: round(clamp(11px, 1.1vw, 24px), 1px); margin-top: 12px; color: #fee107; }
+/* a board on the stage, beside him */
+:where(.look-console) .cx-spot { --p: 3px; position: absolute !important; left: calc(79% - 1 * var(--u)); top: 68%; width: calc(54 * var(--u)); margin-top: calc(-18 * var(--u) - 34px) !important; padding: 20px 10px 16px; transform: translateY(-100%); background: #fff; border: 5px solid #0c1443; color: #0c1443; text-align: center; }
+:where(.look-console) .cx-spot::before, :where(.look-console) .cx-spot::after { content: ''; position: absolute; top: calc(100% + 5px); width: 15px; height: 34px; background: #a8642c; border: solid #0c1443; border-width: 0 5px; }
+:where(.look-console) .cx-spot::before { left: 30px; } :where(.look-console) .cx-spot::after { right: 30px; }
+:where(.look-console) .cx-visit { margin: 0 -4vw; padding: 26px 4vw 30px; display: grid; grid-template-columns: 1.1fr 1.2fr 1fr; gap: 4vw; background: #0c1443; border-top: 5px solid #141413; }
+:where(.look-console) .cx-visit .px-btn { margin-top: 14px; } :where(.look-console) .cx-visit b { color: #fee107; }
+:where(.look-console) .cx-visit .by a { display: inline-block; }
+
+/* ---- 8. talk ---- */
+:where(.look-console) .cx-talk { --head: 61; /* cells of him above the screen's edge */ color: #fff; min-height: max(100svh, 720px); display: grid; grid-template-rows: auto auto 1fr; gap: 34px; padding-bottom: 26px; }
+:where(.look-console) .cx-talk h2 { --p: round(clamp(6px, .55vw, 11px), 1px); }
+/* he stands beside the list and says the answer; the screen's own edge cuts him at the waist */
+:where(.look-console) .cx-talk .who { position: absolute !important; left: calc(76% - 87 * var(--u)); bottom: calc((var(--head) - 96) * var(--u)); }
+:where(.look-console) .cx-talk .ask { position: static; width: 41vw; border: 5px solid #fff; background: #26306b; padding: 10px 0; }
+:where(.look-console) .ask button { position: relative; display: block; width: 100%; padding: 10px 22px 10px 52px; font-size: 1.125rem; line-height: 1.35; }
+:where(.look-console) .ask button:hover { background: #3a47a0; }
+:where(.look-console) .ask button[aria-expanded=true] { color: #fee107; font-weight: 600; }
+:where(.look-console) .ask button[aria-expanded=true]::before { content: ''; position: absolute; left: 24px; top: calc(50% - 9px); border: solid transparent; border-width: 9px 0 9px 14px; border-left-color: #f31d23; }
+/* the chosen answer: his speech box, its foot always just over his head, so a short answer is a small box */
+.look-console .ask .box { position: absolute; left: calc(4vw + 41vw + 32px); right: 4vw; bottom: calc((var(--head) + 2) * var(--u) + 34px); padding: 20px 28px 22px; background: #fff; color: #0c1443; font-size: clamp(1.25rem, 1.6vw, 1.75rem); line-height: 1.4; animation: cx-say .3s steps(4) both; }
+:where(.look-console) .ask .box::after { content: ''; position: absolute; left: 60%; top: 100%; width: 30px; height: 30px; background: #fff; clip-path: polygon(0 0, 100% 0, 100% 10px, 66.7% 10px, 66.7% 20px, 33.4% 20px, 33.4% 100%, 0 100%); }
+@keyframes cx-say { from { transform: translateY(24px); } }
+:where(.look-console) .cx-talk .more { max-width: 41vw; color: #cdd0f2; }
+
+/* ---- 9. credits ---- */
+:where(.look-console) .cx-end { color: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; }
+:where(.look-console) .cx-end h2 { --p: round(clamp(5px, .5vw, 9px), 1px); }
+.look-console .cx-huge { font: 400 calc(var(--p) * 18.6667) / .6 'Jersey 10', monospace; --p: round(clamp(7px, .7vw, 12px), 1px); padding: .3em .45em .34em; min-height: 0; }
+:where(.look-console) .cx-end dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 5vw; margin-top: 20px; }
+:where(.look-console) .cx-end dt { color: #fee107; font-weight: 600; margin-bottom: 6px; } :where(.look-console) .cx-end dd a { display: block; padding: 7px 0; }
+:where(.look-console) .cx-end .legal { max-width: 62em; font-size: .9375rem; color: #cdd0f2; }
+:where(.look-console) .cx-end .again { padding: 8px 4px; text-decoration: underline; text-underline-offset: .2em; }
+
+.look-console:has(.cx) .cx-s :focus-visible { outline-color: #fee107; }
+
+/* ---- smaller laptops ---- */
+@media (min-width: 900px) and (max-height: 819px) { :where(.look-console) .cx-shop { grid-template-rows: auto 1fr calc(30 * var(--u)); } :where(.look-console) .cx-claim { margin: 12px 0 !important; } :where(.look-console) .cx-where .pic { --u: 2px; } :where(.look-console) .cx-talk { --head: 50; } :where(.look-console) .cx-room h2 { --p: 5px; } :where(.look-console) .glass { min-height: 290px; } :where(.look-console) .show { padding: 18px 28px; gap: 12px; } :where(.look-console) .cart { height: 140px; } :where(.look-console) .cart.w0 { height: 112px; } :where(.look-console) .shelf .cart.wx, :where(.look-console) .shelf .cart { padding-top: 12px; } }
+@media (min-width: 900px) and (max-height: 800px) { :where(.look-console) .cx-hero h1 { --p: 11px; } :where(.look-console) .cx-lead { margin-top: 20px !important; } :where(.look-console) .cx-go { margin-top: 12px; min-height: 56px; font-size: 1.375rem; } :where(.look-console) .page .photo { padding: calc(4 * var(--u)) 0; } :where(.look-console) .goal { padding-top: calc(var(--bar) + 32px); } :where(.look-console) .repo { padding: 14px 24px; } :where(.look-console) .repo li { padding: 6px 0; } }
+@media (max-width: 1199px) { .look-console .hud .quiet { display: none; } }
+@media (min-width: 900px) and (max-width: 1399px) {
+  :where(.look-console) .st h3 { --p: 3px; } :where(.look-console) .st { padding-inline: 14px; } :where(.look-console) .fan { display: none; } :where(.look-console) .shelf { padding-right: 0 !important; }
+  :where(.look-console) .cx-goods { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.75fr); } :where(.look-console) .cx-goods li:not(.rare) { padding-right: 10px; } :where(.look-console) .cx-goods li:not(.rare) .pic { width: 96px; } :where(.look-console) .cx-goods li:not(.rare) button { gap: 0 2px; } :where(.look-console) .cx-goods small { font-size: .875rem; }
+  :where(.look-console) .cx-goods .rare .pic { width: 98px; } :where(.look-console) .cx-goods .rare .px-art { width: 81.5px; height: 36px; } :where(.look-console) .cx-goods b { font-size: .9375rem; } :where(.look-console) .cx-goods .rare b { font-size: 1.0625rem; }
+}
+/* ---- tablets on their side ---- */
+@media (min-width: 900px) and (max-width: 1199px) {
+  :where(.look-console) .where-now span { display: none; }
+  .look-console .cx-start p { font-size: 1rem; }
+  :where(.look-console) .cx-level { min-height: 900px; } :where(.look-console) .st { min-height: calc(440px + var(--g)); } :where(.look-console) .st .hd { flex-direction: column; align-items: flex-start; gap: 12px; } .look-console .st > p { font-size: 1.0625rem; }
+  :where(.look-console) .cx-shop { grid-template-rows: auto 1fr calc(42 * var(--u)); } :where(.look-console) .cx-goods li:not(.rare) .pic { width: 56px; height: 80px; } :where(.look-console) .cx-goods li:not(.rare) .px-art { width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); }
+  :where(.look-console) .cx-where { height: auto; } :where(.look-console) .cx-where ul { grid-template-columns: 1fr 1fr; } :where(.look-console) .cx-where li { grid-template-rows: 300px 230px; border-bottom: 5px solid #141413; }
+  :where(.look-console) .shelf .cart b { font-size: .9375rem; padding: 0 4px 0 12px; }
+  :where(.look-console) .cx-pass { grid-template-columns: minmax(0, 1fr); padding-right: 4vw; gap: 24px; } :where(.look-console) .cx-open { margin-right: calc(-4vw - 30px); } :where(.look-console) .cx-file p { margin: 14px 0; }
+  :where(.look-console) .cx-talk { min-height: 768px; }
+}
+
+/* ---- phones and small tablets ---- */
+@media (max-width: 899px) {
+  .look-console { --bar: 52px; }
+  :where(.look-console) .hud { height: 52px; padding: 0 14px; gap: 8px; } :where(.look-console) .hud .logo { margin-right: auto; } :where(.look-console) .hud .logo img { height: 22px; } :where(.look-console) .hud .wide-only, :where(.look-console) .where-now { display: none; }
+  .look-console .hud .key { padding: 0 9px; min-height: 34px; font-size: .875rem; }
+  :where(.look-console) .cx-s { padding: calc(var(--bar) + 24px) 20px 32px; }
+  .look-console p:not(.px-head) { font-size: 1rem; }
+  :where(.look-console) .pause nav { grid-template-columns: 1fr; gap: 24px; padding: 24px 20px; align-items: start; } :where(.look-console) .pause ol a { padding: 9px 0 9px 26px; } :where(.look-console) .pause ol .px-head { --p: 2px; } :where(.look-console) .pause ol small { font-size: .9375rem; width: 100%; } :where(.look-console) .pause .side ul { columns: 2; gap: 24px; } :where(.look-console) .pause .side > .px-btn.is-plain { position: fixed; right: 20px; bottom: 20px; z-index: 1; } :where(.look-console) .pause ol a::before { left: 0 !important; }
+
+  :where(.look-console) .cx-hero { height: max(100svh, 760px); padding-top: calc(var(--bar) + 16px); }
+  :where(.look-console) .cx-hero h1 { --p: 7px; } :where(.look-console) .cx-hero h1 span:first-child { --p: 4px; font-size: calc(4px * 18.6667); line-height: .74; }
+  :where(.look-console) .cx-land { left: 62%; bottom: calc(5 * var(--u)); }
+  :where(.look-console) .cx-lead { --p: 3px; white-space: normal; margin-top: 16px !important; } :where(.look-console) .cx-span { --p: 3px; margin-top: 10px !important; }
+  :where(.look-console) .cx-go { margin-top: 14px; min-height: 56px; font-size: 1.375rem; }
+  :where(.look-console) .cx-start { position: relative !important; left: 0; bottom: 0; width: 100%; margin-top: 14px; color: #fff; } .look-console .cx-start p { font-size: .9375rem; line-height: 1.4; } .look-console .cx-start .cx-now { margin-bottom: 8px; color: #fee107; }
+
+  :where(.look-console) .cx-shop { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 14px; min-height: 0; padding-top: calc(var(--bar) + 26 * var(--u) - 34px); padding-bottom: 32px; } :where(.look-console) .cx-shop h2 { --p: 3px; }
+  :where(.look-console) .cx-show { grid-column: 1; grid-row: auto; margin: 0; min-height: 264px; } :where(.look-console) .cx-big .px-art { --z: 7; } :where(.look-console) .cx-big.g0 .px-art { --z: 5; } :where(.look-console) .cx-big.g2 .px-art { --z: 6; } :where(.look-console) .cx-big.g4 .px-art { --z: 2; } :where(.look-console) .cx-big::after { background: #d9b400; }
+  :where(.look-console) .cx-said { display: contents; } :where(.look-console) .cx-said > * { position: relative; } :where(.look-console) .cx-pick .px-head { --p: 2px; } :where(.look-console) .cx-claim { order: 2; margin: 4px 0 0 !important; } :where(.look-console) .cx-said .px-btn { order: 3; justify-self: start; }
+  :where(.look-console) .cx-goods { grid-column: 1; grid-row: auto; align-self: auto; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 0; align-items: start; } :where(.look-console) .cx-goods .rare { grid-column: 1 / -1; } :where(.look-console) .cx-goods li:not(.rare) { padding-right: 6px; }
+  :where(.look-console) .cx-goods li:not(.rare) button { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 4px; } :where(.look-console) .cx-goods .pic { grid-row: auto; width: 100%; height: 60px; } :where(.look-console) .cx-goods li:not(.rare) .px-art { width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); } :where(.look-console) .cx-goods li:not(.rare) :is(b, small) { font-size: .875rem; } :where(.look-console) .cx-goods .rare button { padding: 14px; } :where(.look-console) .cx-goods .rare .pic { width: 98px; height: 60px; } :where(.look-console) .cx-goods .rare .px-art { width: 81.5px; height: 36px; } :where(.look-console) .cx-goods .rare b { font-size: 1rem; }
+
+  :where(.look-console) .cx-room { grid-template-columns: minmax(0, 1fr); gap: 20px; grid-template-rows: none; padding: calc(var(--bar) + 24px) 20px calc(12 * var(--u)); } :where(.look-console) .cx-room h2 { --p: 4px; } :where(.look-console) .cx-room .say p { margin: 14px 0 0; } :where(.look-console) .fan { display: none; }
+  :where(.look-console) .glass { min-height: 300px; border-width: 12px 12px 16px; } :where(.look-console) .show { padding: 18px; gap: 12px; } :where(.look-console) .show .px-head { --p: 3px; } :where(.look-console) .deck { height: 66px; } :where(.look-console) .deck .slot { top: 8px; width: 150px; margin-left: -75px; } :where(.look-console) .deck .pad { width: 34px; right: 16px; top: 18px; } :where(.look-console) .deck .lamp { left: 16px; top: 16px; }
+  :where(.look-console) .shelf { gap: 6px; padding-right: 0 !important; } :where(.look-console) .shelf button { height: 100px; padding: 8px 2px 0; border-width: 3px; border-bottom-width: 0; } :where(.look-console) .shelf .cart::before { inset: 6px 5px 22px; } :where(.look-console) .shelf .cart::after { left: 5px; right: 5px; bottom: 5px; height: 10px; } .look-console .shelf .cart b { display: none; } .look-console .shelf .cart i { font-size: 18.667px; padding: 6px 4px; line-height: 1; white-space: nowrap; }
+  :where(.look-console) .shelf .cart.w0 { height: 84px; clip-path: polygon(0 10px, 10px 10px, 10px 0, calc(100% - 10px) 0, calc(100% - 10px) 10px, 100% 10px, 100% 100%, 0 100%); } :where(.look-console) .shelf .cart.w0::before { inset: 0 7px auto; height: 3px; } .look-console .shelf .cart.w0 b { display: block; font-size: .8125rem; padding: 0; letter-spacing: -.4px; white-space: nowrap; text-align: center; }
+
+  :where(.look-console) .cx-level { display: block; min-height: 0; padding: calc(var(--bar) + 24px) 0 0; } :where(.look-console) .cx-lh { position: relative !important; left: 0; top: 0; padding: 0 20px; } :where(.look-console) .cx-lh h2 { --p: 4px; } :where(.look-console) .cx-lh p { margin-top: 12px; font-size: 1rem !important; max-width: 60%; }
+  :where(.look-console) .stairs { display: block; padding: 0 14px; margin-top: 76px; } :where(.look-console) .st { min-height: 0; padding: 26px 14px 14px; border-width: 4px 4px 0 !important; } :where(.look-console) .st .hd { gap: 10px; margin-bottom: 10px; } :where(.look-console) .st .hd button { --p: 2px; width: 34px; height: 34px; border-width: 3px; line-height: 28px; } :where(.look-console) .st.on .hd button { background: #fee107; } :where(.look-console) .st h3 { --p: 2px; } .look-console .st > p { font-size: 1rem; }
+  :where(.look-console) .goal { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 20px; min-height: 0; padding: 28px 20px 28px; border-top: 4px solid #141413; } :where(.look-console) .goal h3 { --p: 3px; margin-bottom: 16px; } .look-console .goal .reply p { font-size: 1rem; } :where(.look-console) .goal .end { display: none; } :where(.look-console) .repo { grid-column: 1; grid-row: auto; padding: 12px 14px; box-shadow: none; } :where(.look-console) .repo > b { font-size: 1rem; } :where(.look-console) .repo ul { margin-top: 6px; } :where(.look-console) .repo li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 3px 0; font-size: .9375rem; } :where(.look-console) .repo small { font-size: .9375rem; }
+
+  :where(.look-console) .cx-where { display: block; height: auto; min-height: 0; padding: var(--bar) 0 0; } :where(.look-console) .cx-where h2 { white-space: normal; --p: 4px; padding: 24px 20px 20px; } :where(.look-console) .cx-where ul { display: block; } :where(.look-console) .cx-where .pic { --u: 1px; width: 112px; height: 112px; border: 4px solid #141413; } .look-console .cx-where li .pic { box-shadow: none; } :where(.look-console) .cx-where li { grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto; gap: 16px; padding: 18px 16px 20px; border-bottom: 4px solid #141413; } .look-console .cx-where li .txt { padding: 0; border: 0; gap: 7px; } :where(.look-console) .cx-where h3 { --p: 3px; } :where(.look-console) .cx-where .txt p { font-size: .9375rem !important; line-height: 1.4 !important; } :where(.look-console) .cx-where .px-btn { margin-top: 6px; font-size: .9375rem; }
+
+  /* the passport opens upwards on a phone, as real ones do */
+  :where(.look-console) .cx-pass { grid-template-columns: minmax(0, 1fr); gap: 22px; align-content: start; min-height: 0; padding-right: 20px; } :where(.look-console) .cx-open { margin-right: -28px; } :where(.look-console) .cx-file h2 { --p: 4px; } :where(.look-console) .cx-file p { margin: 14px 0 16px; font-size: 1rem !important; }
+  :where(.look-console) .cx-book { grid-template-columns: 1fr; } :where(.look-console) .cx-book .page { height: auto; min-height: 370px; padding: 16px 48px 16px 16px; } :where(.look-console) .cx-book .page:first-child { min-height: 316px; border-right: 0; border-bottom: var(--u) solid #d9c9a0; } :where(.look-console) .page .no { --p: 3px; margin: 6px 0 2px; } :where(.look-console) .page .photo { padding: 9px 0; } :where(.look-console) .page .in { gap: 8px; } .look-console .page .photo + .no { --p: round(down, clamp(3px, .28vw, 6px), 1px); }
+:where(.look-console) .page .in p:not(.px-head) { font-size: 1rem; } :where(.look-console) .page .px-makey { left: 74%; bottom: 8px; }
+  :where(.look-console) .five { padding: 8px 36px 56px 8px !important; } :where(.look-console) .five .px-art { width: 99px; height: 99px; } :where(.look-console) .turn { right: 28px; min-height: 45px; padding: 0 14px 0 50px; font-size: .9375rem; clip-path: polygon(0 100%, 0 30px, 15px 30px, 15px 15px, 30px 15px, 30px 0, 100% 0, 100% 100%); } :where(.look-console) .turn.back { padding: 0 44px 0 12px; clip-path: polygon(100% 100%, 100% 30px, calc(100% - 15px) 30px, calc(100% - 15px) 15px, calc(100% - 30px) 15px, calc(100% - 30px) 0, 0 0, 0 100%); }
+
+  :where(.look-console) .cx-faire { min-height: 0; padding-bottom: 0; grid-template-rows: 560px auto; } :where(.look-console) .cx-date h2 { --p: 3px; } :where(.look-console) .cx-date .name { --p: 3px; margin-top: 24px; } :where(.look-console) .cx-date .when { --p: 7px; margin-top: 12px; white-space: nowrap; }
+  :where(.look-console) .cx-spot { --p: 2px; left: calc(50% - 4 * var(--u)); top: 56%; margin-top: calc(-18 * var(--u) - 20px) !important; padding: 14px 6px 10px; border-width: 4px; width: calc(58 * var(--u)); } :where(.look-console) .cx-spot::before, :where(.look-console) .cx-spot::after { top: calc(100% + 4px); height: 20px; width: 12px; border-width: 0 4px; }
+  :where(.look-console) .cx-visit { grid-template-columns: 1fr; margin: 0 -20px; gap: 16px; padding: 20px; }
+
+  :where(.look-console) .cx-talk { display: block; min-height: 0; } :where(.look-console) .cx-talk h2 { --p: 4px; min-height: 148px; padding-top: 28px; } :where(.look-console) .cx-talk .who { left: auto; bottom: auto; top: calc(var(--bar) + 24px + 148px - 59 * var(--u)); right: -56px; height: calc(59 * var(--u)); overflow: hidden; } :where(.look-console) .cx-talk .who .px-makey { width: calc(87 * var(--u)); height: calc(64 * var(--u)); }
+  :where(.look-console) .cx-talk .ask { position: relative; width: auto; border-width: 3px; padding: 6px 0; } :where(.look-console) .ask button { padding: 10px 12px 10px 32px; font-size: 1rem; } :where(.look-console) .ask button[aria-expanded=true]::before { left: 12px; }
+  .look-console .ask .box { position: relative; inset: auto; padding: 12px 14px 14px 32px; font-size: 1rem; background: #fff; animation: none; } :where(.look-console) .ask .box::after { display: none; } :where(.look-console) .cx-talk .more { margin-top: 20px; max-width: none; }
+
+  :where(.look-console) .cx-end { gap: 24px; } .look-console .cx-huge { --p: 5px; line-height: .8; } :where(.look-console) .cx-end h2 { --p: 3px; } :where(.look-console) .cx-end dl { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 600px) and (max-width: 899px) { :where(.look-console) .cx-shop { padding-bottom: 60px; } :where(.look-console) .cx-claim { max-width: none; } :where(.look-console) .cx-faire { grid-template-rows: 720px auto; } }
+@media (prefers-reduced-motion: reduce) { .look-console *, .look-console *::before { animation: none !important; transition: none !important; } }
