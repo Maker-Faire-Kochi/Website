@@ -7,12 +7,12 @@ import { CONTACT_EMAIL, EVENT, SITE_ORIGIN } from '../shared/faire'
 import { SITEMAP_PATHS } from '../shared/site-pages'
 import { COMMUNITY_PARTNERS } from '../shared/partners'
 import { toPublicEvent, type EventRow } from '../shared/mwm/events'
-import { WEEKS } from '../shared/mwm/schedule'
+import { DEFAULT_SPRINT, SEALED, toSprint } from '../shared/mwm/schedule'
 import {
   breadcrumbList, clampDescription, communityEventList, faireEvent, faqPage, graph, istIso, jsonLd, organization,
   sprintEvent, sprintHowTo, website,
 } from '../shared/seo/jsonld'
-import { FAIRE_FAQ, SPRINT_FAQ } from '../shared/seo/faq'
+import { FAIRE_FAQ, sprintFaq } from '../shared/seo/faq'
 import { AI_CRAWLERS, robotsTxt } from '../shared/seo/robots'
 import { publicSitemapUrls, sitemapXml, staticSitemapUrls } from '../shared/seo/sitemap'
 import { llmsFullTxt, llmsTxt } from '../shared/seo/llms'
@@ -43,10 +43,10 @@ assert(faire.offers.price === 0 && faire.offers.priceCurrency === 'INR' && faire
 assert(faire.contributor.length === COMMUNITY_PARTNERS.length && !('sponsor' in faire) && !('funder' in faire), 'partners are contributors, never sponsor/funder')
 
 // The sprint
-const sprint = roundTrip(sprintEvent('d'))
+const sprint = roundTrip(sprintEvent('d', DEFAULT_SPRINT))
 assert(sprint.eventAttendanceMode.endsWith('OnlineEventAttendanceMode') && sprint.location['@type'] === 'VirtualLocation' && sprint.location.url, 'sprint is online with a VirtualLocation')
-assert(sprint.subEvent.length === WEEKS.length && sprint.subEvent.every((w: any) => w.startDate < w.endDate && w.url && w.location.url), 'every week is a sub-event with a window and URL')
-assert(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+05:30$/.test(sprint.startDate) && istIso(WEEKS[0]!.opens) === '2026-12-14T00:00:00+05:30', 'sprint dates are IST ISO 8601')
+assert(sprint.subEvent.length === 2 && sprint.subEvent.every((w: any) => w.startDate < w.endDate && w.url && w.location.url), 'every opened week, and no sealed one, is a sub-event with a window and URL')
+assert(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+05:30$/.test(sprint.startDate) && istIso(DEFAULT_SPRINT.weeks[0]!.opens!) === '2026-12-14T00:00:00+05:30', 'sprint dates are IST ISO 8601')
 const howTo = roundTrip(sprintHowTo())
 assert(howTo.step.length === 4 && howTo.step.every((s: any, i: number) => s.position === i + 1 && s.text), 'HowTo has the four numbered steps')
 
@@ -56,7 +56,7 @@ assert(faq.mainEntity.length === FAIRE_FAQ.length && faq.mainEntity.every((q: an
 const visit = readFileSync(new URL('../app/components/home/VisitFaq.vue', import.meta.url), 'utf8')
 const landing = readFileSync(new URL('../app/modules/mwm/landing/MwmLanding.vue', import.meta.url), 'utf8')
 assert(FAIRE_FAQ.every(({ q }) => visit.includes(q)), 'every Faire FAQ question is shown in VisitFaq.vue')
-assert(SPRINT_FAQ.every(({ q }) => landing.includes(q)), 'every Sprint FAQ question is shown in MwmLanding.vue')
+assert(sprintFaq(DEFAULT_SPRINT).every(({ q }) => landing.includes(q)), 'every Sprint FAQ question is shown in MwmLanding.vue')
 const crumbs = roundTrip(breadcrumbList([{ name: 'Make with Makey', path: '/makewithmakey' }]))
 assert(crumbs.itemListElement.length === 2 && crumbs.itemListElement[0].item === SITE_ORIGIN + '/' && crumbs.itemListElement[1].position === 2, 'BreadcrumbList starts at Home, positions from 1')
 
@@ -106,13 +106,22 @@ assert(robots.split('Disallow: /admin').length - 1 === 2 && AI_CRAWLERS.every(bo
 assert(!/Disallow: \/\s*$/m.test(robots), 'nothing disallows the whole site')
 
 // llms.txt
-const llms = llmsTxt()
+const llms = llmsTxt(DEFAULT_SPRINT)
 assert(llms.startsWith(`# ${EVENT.name}\n\n> `), 'llms.txt opens with an H1 and a blockquote summary')
 for (const fact of [EVENT.dateLabel, EVENT.venueLabel, EVENT.admissionLabel, 'Raspberry Pi Pico', 'PCB badge', '/makewithmakey/guide', ...COMMUNITY_PARTNERS.map(p => p.url)]) {
   assert(llms.includes(fact), `llms.txt mentions ${fact}`)
 }
 assert(/^## /m.test(llms) && /^- \[[^\]]+\]\(https:\/\/[^)]+\): /m.test(llms), 'llms.txt has sections of links with notes')
-assert(llmsFullTxt().includes('## Judging rubric') && llmsFullTxt().includes(FAIRE_FAQ[0]!.q), 'llms-full.txt adds rubric and FAQs')
+assert(llmsFullTxt(DEFAULT_SPRINT).includes('## Judging rubric') && llmsFullTxt(DEFAULT_SPRINT).includes(FAIRE_FAQ[0]!.q), 'llms-full.txt adds rubric and FAQs')
+
+// A sealed week says only that it is still to come; once its week is in the public schedule, it is described in full.
+const opened = toSprint({ deadline: DEFAULT_SPRINT.deadline.toISOString(), weeks: DEFAULT_SPRINT.weeks.map(({ opens, ...week }) => week.id === 2
+  ? { id: 2, title: 'Test week two', short: 'Fixture two', opens: '2026-12-24T03:50:00.000Z', build: { date: '2026-12-29', event: 'Fixture build day', what: 'Made-up details' } }
+  : { ...week, opens: opens?.toISOString() ?? null }) })
+const [sealedFull, openedFull] = [llmsFullTxt(DEFAULT_SPRINT), llmsFullTxt(opened)]
+assert(sealedFull.includes(`Week 2: ${SEALED.toLowerCase()}`) && !/null|undefined|Invalid Date|1970/.test(sealedFull), 'llms-full.txt calls an unopened week "to be revealed"')
+assert(['Test week two', '24 December 2026', '29 December 2026', 'Fixture build day'].every(text => openedFull.includes(text) && !sealedFull.includes(text))
+  && roundTrip(sprintEvent('d', opened)).subEvent.length === 3, 'an opened week joins llms-full.txt and the sprint event')
 
 // descriptions
 assert(clampDescription('a '.repeat(200))!.length <= 160 && clampDescription('short') === 'short' && clampDescription('') === undefined, 'clampDescription keeps descriptions <= 160 chars')

@@ -3,14 +3,17 @@
  * /makewithmakey: one screen per section, with its own top bar and index instead of the site's.
  * The markup is static; landing.js moves it. Dates come from the schedule.
  */
-import { FINAL_LABEL } from '~~/shared/mwm/schedule'
+import { finalLabel, sprintSpan } from '~~/shared/mwm/schedule'
 import makeyWide from '~/assets/img/mwm/hero/makey.webp'
 import makeyPhone from '~/assets/img/mwm/hero/makey-phone.webp'
 import libreFranklin from '~/assets/fonts/mwm/a582c3cf9b00b009.woff2?url'
 import { startLanding } from './landing.js'
 import landingCss from './landing.css?inline'
 
-const DEADLINE = FINAL_LABEL.replace(/(\d) /g, '$1\u00A0')
+const sprint = useMwmSprint()
+const weeks = useMwmWeeks()
+const { load } = useMwmSprintLoader()
+const DEADLINE = finalLabel(sprint.value).replace(/(\d) /g, '$1\u00A0')
 
 useHead({
   // Before the first paint, so nothing is drawn open and then folded.
@@ -26,7 +29,7 @@ useHead({
 // sprint pages, and that would apply its CSS to them.
 if (import.meta.server) useHead({ style: [{ innerHTML: landingCss }] })
 
-onMounted(startLanding)
+onMounted(() => startLanding(sprint.value, load))
 </script>
 
 <template>
@@ -77,7 +80,7 @@ onMounted(startLanding)
         <p><b>A free four-week build sprint.</b> A real problem drops every Monday. Build an answer, alone or with a friend. Earn swag and collect it at Maker Faire Kochi.</p>
         <a class="cta" href="/makewithmakey/register">Register free</a>
       </div>
-      <a class="now" id="hrNow" href="/makewithmakey/challenges/1"><b>21 Dec – 20 Jan</b></a>
+      <a class="now" id="hrNow" href="/makewithmakey/challenges/1"><b>{{ sprintSpan(sprint) }}</b></a>
     </div>
   </section>
 
@@ -208,11 +211,11 @@ onMounted(startLanding)
         <ol class="pp-caps" id="ppCaps" aria-live="polite">
           <li class="on">Register once and get a numbered <b>Maker Passport</b>.</li>
           <li><b>MWM-27-00001.</b> Your passport shows your maker handle, which a teammate needs to add you. Build solo or as a pair.</li>
-          <li><b>Week 0 · Hello Maker.</b> The warm-up, and your first stamp.</li>
-          <li><b>Week 1 · Capture the conversation.</b> Submit a build; a reviewer answers within 48&nbsp;hours.</li>
-          <li><b>Week 2 · Breathe easy.</b> Every accepted build gets its week’s stamp.</li>
-          <li><b>Week 3 · Build a desk buddy.</b> Start with any open week. Submit by {{ DEADLINE }}.</li>
-          <li><b>Week 4 · Know your neighbours.</b> Bring your passport to Maker Faire Kochi, 5–6&nbsp;Feb.</li>
+          <li><b>Week 0 · {{ weeks[0]!.title }}.</b> The warm-up, and your first stamp.</li>
+          <li><b>Week 1 · {{ weeks[1]!.title }}.</b> Submit a build; a reviewer answers within 48&nbsp;hours.</li>
+          <li><b>Week 2 · {{ weeks[2]!.title }}.</b> Every accepted build gets its week’s stamp.</li>
+          <li><b>Week 3 · {{ weeks[3]!.title }}.</b> Start with any open week. Submit by {{ DEADLINE }}.</li>
+          <li><b>Week 4 · {{ weeks[4]!.title }}.</b> Bring your passport to Maker Faire Kochi, 5–6&nbsp;Feb.</li>
         </ol>
         <div class="pp-row">
           <a class="pp-cta" href="/makewithmakey/register">Get your passport</a>
@@ -232,7 +235,7 @@ onMounted(startLanding)
       <a class="fa-go" href="/#visit">Plan your visit</a>
     </div>
     <div class="fa-table">
-      <img loading="lazy" class="fa-on fa-monitor fa-lay" style="--i:0;--from:-40% 0" src="~/assets/img/mwm/faire/monitor.webp" alt="An orange 3D-printed air-quality monitor reading 42">
+      <img loading="lazy" class="fa-on fa-monitor fa-lay" style="--i:0;--from:-40% 0" src="~/assets/img/mwm/faire/monitor.webp" alt="An orange 3D-printed desk display reading 42">
       <div class="fa-on fa-spot"><span class="fa-card fa-lay" style="--i:2;--from:0 -60px">Your&nbsp;build here?</span></div>
       <img loading="lazy" class="fa-on fa-recorder fa-lay" style="--i:1;--from:40% 0" src="~/assets/img/mwm/faire/recorder.webp" alt="A wooden pocket voice recorder with a big red button">
       <p class="fa-who"><b>Finishers and award winners show their builds here.</b>Everyone else: come and collect the swag you earned, in the Make with Makey zone.</p>

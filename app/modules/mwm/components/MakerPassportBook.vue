@@ -10,7 +10,7 @@
  *   - stamping: new stamps are pressed one by one, seen from above (StampMark)
  * Server render and reduced motion show the finished, open book.
  */
-import { WEEKS, type WeekId } from '~~/shared/mwm/schedule'
+import { type WeekId } from '~~/shared/mwm/schedule'
 import type { EntryStatus, PassportStamp } from '~~/shared/mwm/types'
 import PassportPage from './passport/PassportPage.vue'
 import PassportLeaf from './passport/PassportLeaf.vue'
@@ -67,7 +67,8 @@ const book = computed(() => ({
   published: !!props.published, disqualified: !!props.disqualified, finisher: !!props.finisher,
   milestone: props.milestone, photoUrl: props.photoUrl, photoEditable: props.photoEditable,
 }))
-const weeks = computed(() => WEEKS.map(week => ({
+const schedule = useMwmWeeks()
+const weeks = computed(() => schedule.value.map(week => ({
   ...week,
   stamp: props.stamps.find(s => s.week === week.id),
   state: props.states?.find(s => s.week === week.id)?.status,

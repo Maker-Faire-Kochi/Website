@@ -17,7 +17,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'An entry ID and revision are required' })
   }
   const revision = body.revision
-  const now = mwmSubmissionTime()
+  const sprint = await readMwmSprint(db)
+  const now = mwmSubmissionTime(sprint.deadline)
   const current = await getMwmLeadEntry(db, id, participant.id)
   if (!current) throw mwmNotFound()
   if (current.revision !== revision || current.status === 'accepted') throw mwmConflict()
@@ -36,7 +37,7 @@ export default defineEventHandler(async (event) => {
     checklist: JSON.parse(current.checklist),
     ...body,
     week: current.week,
-  }, now) : null
+  }, now, sprint) : null
 
   const inviteHandles = data?.invite_handles ?? validInviteHandles(body.invite_handles)
   if (!inviteHandles) {
@@ -60,7 +61,7 @@ export default defineEventHandler(async (event) => {
   const invitees = await resolveMwmInvites(db, participant, inviteHandles)
 
   const eligibleIds = [participant.id, ...invitees]
-  const updatedAt = mwmSubmissionTime().toISOString()
+  const updatedAt = mwmSubmissionTime(sprint.deadline).toISOString()
   const guard = `id = ? AND revision = ? AND status != 'accepted'
     AND ${mwmActiveGuard(eligibleIds)}
     ${newProof ? `AND EXISTS (SELECT 1 FROM mwm_upload_intents WHERE ${mwmProofWhere(target)})` : ''}`

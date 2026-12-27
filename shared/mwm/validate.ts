@@ -1,4 +1,4 @@
-import { DOC_CHECKLIST, HARDWARE_CHECKLIST, MAX_TEAM_SIZE, PROOF_VIDEO, SOFTWARE_CHECKLIST, WEEKS, weekIsOpen, type WeekId } from './schedule'
+import { DOC_CHECKLIST, HARDWARE_CHECKLIST, MAX_TEAM_SIZE, PROOF_VIDEO, SOFTWARE_CHECKLIST, DEFAULT_SPRINT, isRevealed, weekIsOpen, type Sprint, type WeekId } from './schedule'
 import { KERALA_DISTRICTS } from './places'
 import { BUILDATHON, BUILD_TYPES, DESIGNATIONS, type RegistrationInput, type RegistrationRow, type SubmissionInput, type SubmissionRow } from './types'
 import type { BuildType, ChecklistId, Designation, EntryChecklist, EntryDetails, EntryInput, HardwareCheck, ParticipantDetails, ParticipantInput, ProfileDetails, ProfileInput } from './types'
@@ -99,7 +99,7 @@ export function validateSubmission(raw: Partial<SubmissionInput>, now: Date): Re
   if (trim(raw.website)) return { ok: false, errors: ['Rejected'] }
 
   const email = trim(raw.email).toLowerCase()
-  const week = WEEKS.find((w) => w.id === raw.week)
+  const week = DEFAULT_SPRINT.weeks.find((w) => w.id === raw.week)
   const projectName = trim(raw.projectName)
   const team = trim(raw.team)
   const city = trim(raw.city)
@@ -111,7 +111,7 @@ export function validateSubmission(raw: Partial<SubmissionInput>, now: Date): Re
 
   checkEmail(email, errors)
   if (!week) errors.push('Choose a challenge week')
-  else if (now < week.opens) errors.push(`Week ${week.id} opens ${week.opensLabel}`)
+  else if (!isRevealed(week, now)) errors.push(`Week ${week.id} has not opened yet`) // never its date
   if (!projectName) errors.push('Project name is required')
   checkLen(projectName, MAX_LEN.short, 'Project name', errors)
   if (!team) errors.push('Team members are required')
@@ -152,8 +152,8 @@ export function validateUploadRequest(raw: Partial<UploadRequest>, now: Date): R
   const errors: string[] = []
   const email = trim(raw.email).toLowerCase()
   checkEmail(email, errors)
-  const week = WEEKS.find((w) => w.id === raw.week)
-  if (!week || now < week.opens) errors.push('Choose an open challenge week')
+  const week = DEFAULT_SPRINT.weeks.find((w) => w.id === raw.week)
+  if (!week || !isRevealed(week, now)) errors.push('Choose an open challenge week')
   const ext = PROOF_VIDEO.types[trim(raw.contentType)]
   if (!ext) errors.push('Upload an MP4, WebM or MOV video')
   const size = raw.size
@@ -279,15 +279,15 @@ export function validInviteHandles(raw: unknown, maxHandles = MAX_TEAM_SIZE - 1)
   return handles.every((handle) => HANDLE_RE.test(handle)) && new Set(handles).size === handles.length ? handles : null
 }
 
-/** The server supplies its clock and checks invite eligibility and proof ownership before writing. */
+/** The server supplies its clock and the schedule from D1, and checks invite eligibility and proof ownership before writing. */
 export function validateEntry(
-  raw: Partial<EntryInput> | null, now: Date,
+  raw: Partial<EntryInput> | null, now: Date, { weeks, deadline }: Sprint,
 ): Result<EntryDetails & { build_type: BuildType, checklist: EntryChecklist, invite_handles: string[] }> {
   raw ??= {}
   const errors: string[] = []
   if (trim(raw.website)) return { ok: false, errors: ['Rejected'] }
 
-  const week = WEEKS.find((w) => w.id === raw.week)
+  const week = weeks.find((w) => w.id === raw.week)
   const teamName = trim(raw.team_name)
   const title = trim(raw.project_title)
   const summary = trim(raw.summary)
@@ -302,7 +302,7 @@ export function validateEntry(
   const checklist = validateChecklist(raw.checklist, buildType === 'hardware' || buildType === 'both', errors)
   const handles = validInviteHandles(raw.invite_handles)
 
-  if (!week || !weekIsOpen(week, now)) errors.push('Choose an open challenge week')
+  if (!week || !weekIsOpen(week, now, deadline)) errors.push('Choose an open challenge week')
   checkText(teamName, 1, MAX_LEN.short, 'Team name', errors)
   checkText(title, 3, MAX_LEN.title, 'Project title', errors)
   checkText(summary, 20, MAX_LEN.summary, 'Summary', errors)

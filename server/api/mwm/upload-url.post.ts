@@ -1,4 +1,4 @@
-import { PROOF_VIDEO, WEEKS, weekIsOpen } from '../../../shared/mwm/schedule'
+import { PROOF_VIDEO, weekIsOpen } from '../../../shared/mwm/schedule'
 import { presignPut, r2Configured } from '../../utils/r2'
 
 /** Hands out a create-only PUT, scoped to the caller's draft or existing entry. */
@@ -11,9 +11,10 @@ export default defineEventHandler(async (event) => {
   const body = await readJsonBodyLimited<{ week?: unknown, contentType?: unknown, size?: unknown, entryId?: unknown }>(
     event, 8 * 1024,
   )
-  const week = WEEKS.find((item) => item.id === body?.week)
+  const { weeks, deadline } = await readMwmSprint(db)
+  const week = weeks.find((item) => item.id === body?.week)
   const { contentType, size, entryId } = body || {}
-  if (!week || !weekIsOpen(week, new Date())) {
+  if (!week || !weekIsOpen(week, new Date(), deadline)) {
     throw createError({ statusCode: 400, statusMessage: 'Choose an open challenge week' })
   }
   if (typeof contentType !== 'string' || !Object.hasOwn(PROOF_VIDEO.types, contentType)
@@ -30,7 +31,7 @@ export default defineEventHandler(async (event) => {
   }
   const draftId = entryId === undefined ? crypto.randomUUID() : null
   const key = `proof/w${week.id}/${entryId ?? draftId}/${crypto.randomUUID()}.${PROOF_VIDEO.types[contentType]}`
-  const now = mwmSubmissionTime()
+  const now = mwmSubmissionTime(deadline)
   const url = await presignPut(key, contentType, size, { createOnly: true })
   const { meta } = await db.prepare(
     `INSERT INTO mwm_upload_intents (key, participant_id, week, entry_id, draft_id, content_type, size, expires_at)

@@ -22,6 +22,8 @@ interface AdminSession {
   email: string
   isOwner: boolean
   requested: boolean
+  /** The owner said no, or removed them. */
+  denied: boolean
 }
 
 function requireOwnerEmail(event: H3Event): string {
@@ -37,8 +39,8 @@ function isBootstrapOwner(owner: string, user: ClerkUser): boolean {
 }
 
 function adminRow(db: D1Database, userId: string) {
-  return db.prepare('SELECT email, organizer, via_bootstrap FROM admin_users WHERE clerk_user_id = ?')
-    .bind(userId).first<{ email: string, organizer: number, via_bootstrap: number }>()
+  return db.prepare('SELECT email, organizer, via_bootstrap, decided_at FROM admin_users WHERE clerk_user_id = ?')
+    .bind(userId).first<{ email: string, organizer: number, via_bootstrap: number, decided_at: string | null }>()
 }
 
 async function upsertBootstrapOwner(db: D1Database, userId: string, email: string, user: ClerkUser): Promise<void> {
@@ -73,7 +75,7 @@ async function adminSession(event: H3Event, enroll: boolean): Promise<AdminSessi
 
   if (isBootstrapOwner(owner, user)) {
     await upsertBootstrapOwner(db, userId, owner, user)
-    return { userId, organizer: true, email: owner, isOwner: true, requested: true }
+    return { userId, organizer: true, email: owner, isOwner: true, requested: true, denied: false }
   }
 
   const email = verifiedEmail(user)
@@ -88,7 +90,7 @@ async function adminSession(event: H3Event, enroll: boolean): Promise<AdminSessi
   if (row?.organizer === 1 && row.via_bootstrap === 1) {
     throw createError({ statusCode: 403, statusMessage: 'Organizer access required' })
   }
-  return { userId, organizer: row?.organizer === 1, email, isOwner: false, requested: !!row }
+  return { userId, organizer: row?.organizer === 1, email, isOwner: false, requested: !!row, denied: row?.organizer === 0 && !!row.decided_at }
 }
 
 /**

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { publicEntry } from '~~/shared/mwm/publish'
-import { WEEKS } from '~~/shared/mwm/schedule'
 import { isHttpsUrl } from '~~/shared/mwm/validate'
 import { clampDescription } from '~~/shared/seo/jsonld'
 import MwmSprintNav from '~/modules/mwm/components/MwmSprintNav.vue'
@@ -29,7 +28,8 @@ if (import.meta.server) {
   })
 }
 
-const week = computed(() => WEEKS.find(week => week.id === entry.value?.week))
+const weeks = useMwmWeeks()
+const week = computed(() => weeks.value.find(week => week.id === entry.value?.week))
 const links = computed(() => [
   { label: 'Project repository', url: entry.value?.repo_url },
   { label: 'Demo', url: entry.value?.demo_url },

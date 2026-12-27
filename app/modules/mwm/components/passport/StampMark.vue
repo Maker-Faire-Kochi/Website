@@ -22,7 +22,9 @@ const props = withDefaults(defineProps<{
   /** Seeds the angle-independent ink look (pressure side, double strike, grain). */
   seedId: string
   pressing?: boolean
-}>(), { date: '', kind: 'stamp', pressing: false })
+  /** The week's name, printed on the stamps of Weeks 2-4 (theirs is not in this public repo). */
+  title?: string
+}>(), { date: '', title: '', kind: 'stamp', pressing: false })
 const emit = defineEmits<{ done: [] }>()
 
 const uid = useId()
@@ -41,6 +43,11 @@ const look = computed(() => {
     grain: Math.round(c * 90) + 1,
   }
 })
+
+const caps = computed(() => props.title.toUpperCase())
+/** The largest type, up to `max`, that keeps the name inside `width`. */
+const fit = (max: number, width: number) => Math.min(max, width / (Math.max(caps.value.length, 1) * 0.68)).toFixed(1)
+const STAR = 'M0-22 6.5-7 22-5.5 10 5 14 21 0 12.500-14 21-10 5-22-5.500-6.500-7Z'
 
 // Shapes and their viewBoxes. Round stamps get a round mount.
 const VIEW: Record<string, [number, number]> = { w0: [240, 150], w1: [200, 200], w2: [250, 130], w3: [230, 160], w4: [200, 200], office: [210, 74] }
@@ -130,48 +137,34 @@ const office = computed(() => ({
               <text x="100" y="130" class="t-date t-knock" font-size="14" text-anchor="middle" stroke="none">{{ date }}</text>
             </template>
 
-            <!-- W2 · capsule: a breath of wind beside the words. -->
+            <!-- W2 · capsule: a star beside the words. -->
             <template v-else-if="shape === 'w2'">
               <rect x="4" y="4" width="242" height="122" rx="61" fill="none" stroke-width="5" />
               <rect x="13" y="13" width="224" height="104" rx="52" fill="none" stroke-width="1.6" stroke-dasharray="5 4" />
-              <g fill="none" stroke-width="4" stroke-linecap="round">
-                <path d="M34 54h34a10 10 0 1 0-10-10" />
-                <path d="M30 68h48a11 11 0 1 1-11 11" />
-                <path d="M38 82h16" />
-              </g>
-              <text x="156" y="50" class="t-cap" font-size="15" text-anchor="middle" stroke="none">BREATHE EASY</text>
+              <path :d="STAR" transform="translate(56 66)" fill="none" stroke-width="4" stroke-linejoin="round" />
+              <text x="156" y="50" class="t-cap" :font-size="fit(15, 130)" text-anchor="middle" stroke="none">{{ caps }}</text>
               <text x="156" y="86" class="t-num" font-size="32" text-anchor="middle" stroke="none">W2</text>
               <text x="156" y="106" class="t-date" font-size="13" text-anchor="middle" stroke="none">{{ date }}</text>
             </template>
 
-            <!-- W3 · notched ticket: a small desk robot. -->
+            <!-- W3 · notched ticket: a star. -->
             <template v-else-if="shape === 'w3'">
               <path :d="TICKET(4, 16)" fill="none" stroke-width="5" />
               <path :d="TICKET(13, 12)" fill="none" stroke-width="1.6" />
-              <g fill="none" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
-                <rect x="30" y="52" width="44" height="34" rx="6" />
-                <path d="M52 52v-10M40 86v12h24V86M30 104h44" />
-              </g>
-              <circle cx="52" cy="40" r="4" stroke="none" />
-              <circle cx="43" cy="68" r="4" stroke="none" />
-              <circle cx="61" cy="68" r="4" stroke="none" />
-              <text x="150" y="52" class="t-cap" font-size="16" text-anchor="middle" stroke="none">DESK BUDDY</text>
+              <path :d="STAR" transform="translate(53 80)" fill="none" stroke-width="4" stroke-linejoin="round" />
+              <text x="150" y="52" class="t-cap" :font-size="fit(16, 122)" text-anchor="middle" stroke="none">{{ caps }}</text>
               <text x="150" y="98" class="t-num" font-size="44" text-anchor="middle" stroke="none">W3</text>
               <text x="150" y="122" class="t-date" font-size="13" text-anchor="middle" stroke="none">{{ date }}</text>
               <text x="150" y="139" class="t-cap" font-size="9.5" text-anchor="middle" stroke="none">ACCEPTED</text>
             </template>
 
-            <!-- W4 · scalloped postal seal: a bird, the title around the top. -->
+            <!-- W4 · scalloped postal seal: a star, the title around the top. -->
             <template v-else-if="shape === 'w4'">
               <path :id="`${ids.art}-top`" d="M36 100A64 64 0 0 1 164 100" fill="none" stroke="none" />
               <path :d="SCALLOP" fill="none" stroke-width="4" stroke-linejoin="round" />
               <circle cx="100" cy="100" r="80" fill="none" stroke-width="1.6" />
-              <text class="t-cap" font-size="12" stroke="none"><textPath :href="`#${ids.art}-top`" startOffset="50%" text-anchor="middle">KNOW YOUR NEIGHBOURS</textPath></text>
-              <!-- A songbird on a twig, solid, the way a rubber die cuts it. -->
-              <path d="M74 110c0-15 13-25 28-24 7-8 20-8 25 1l11 3-10 5c0 14-11 25-26 25H90l-19 10 7-13c-3-2-4-4-4-7Z" stroke="none" />
-              <path d="M89 103q12-8 24 2" fill="none" stroke-width="2.6" stroke-linecap="round" class="t-knock-stroke" />
-              <circle cx="121" cy="88" r="2.4" stroke="none" class="t-knock" />
-              <path d="M58 132H142M95 120l-2 12M107 120l2 12" fill="none" stroke-width="3.2" stroke-linecap="round" />
+              <text class="t-cap" :font-size="fit(12, 190)" stroke="none"><textPath :href="`#${ids.art}-top`" startOffset="50%" text-anchor="middle">{{ caps }}</textPath></text>
+              <path :d="STAR" transform="translate(100 104) scale(1.35)" stroke="none" />
               <text x="100" y="152" class="t-date" font-size="13" text-anchor="middle" stroke="none">W4 · {{ date }}</text>
             </template>
 

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import MwmMakey from './MwmMakey.vue'
-import { RULES } from '~~/shared/mwm/schedule'
+import { rules } from '~~/shared/mwm/schedule'
+
+const sprint = useMwmSprint()
 </script>
 
 <template>
@@ -12,7 +14,7 @@ import { RULES } from '~~/shared/mwm/schedule'
         <MwmMakey scene="mwm-rules" />
       </div>
       <ol class="rules-list">
-        <li v-for="(r, i) in RULES" :key="r">
+        <li v-for="(r, i) in rules(sprint)" :key="r">
           <span class="rule-n" aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</span>
           <span>{{ r }}</span>
         </li>

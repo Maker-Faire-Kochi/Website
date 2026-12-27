@@ -7,8 +7,7 @@ import { NECK_AT, instance, mergeSimple, orientZY, roundRect, type MakeySkeleton
 /**
  * Makey as the official Maker Faire mark draws him: all red, a plain half dome with two round white
  * eyes (never antennae or a visor), a tall M on a white disc, and thin white gaps between the parts.
- * The homepage and the 404 use him. The Make with Makey scenes keep the Makey in model.ts, on the
- * owner's request; both share one skeleton and one set of motions.
+ * The only Makey on the site (2026-12-27); model.ts holds his skeleton and the mesh helpers.
  */
 
 const TORSO = { w: 0.13, y0: 0.008, y1: 0.122, d: 0.085, r: 0.022 }

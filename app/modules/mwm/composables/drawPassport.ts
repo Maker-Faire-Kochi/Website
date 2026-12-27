@@ -4,7 +4,7 @@
  * of `MakerPassportBook.vue` / `passport-stamp.css` (blue board, guilloché paper, MRZ, rubber-stamp ink)
  * without depending on them. Client-only: call after mount, once `loadPassportFonts()` has resolved.
  */
-import { REWARDS, TOP_PRIZE, WEEKS, type WeekId } from '~~/shared/mwm/schedule'
+import { REWARDS, TOP_PRIZE, WEEK_IDS, type Week, type WeekId } from '~~/shared/mwm/schedule'
 import { stampDate } from '~~/shared/mwm/stampDate'
 
 export type PassportFormat = 'landscape' | 'story'
@@ -22,6 +22,7 @@ export interface PassportArt {
   designation: string | null
   district: string | null
   stamps: { week: WeekId, stamped_at: string | null }[]
+  weeks: readonly Pick<Week, 'id' | 'short'>[]
   milestone: number
   finisher: boolean
   /** The owner's photo, already decoded from the same-origin route (never a cross-origin image). */
@@ -648,7 +649,7 @@ function drawMilestone(ctx: Ctx, art: PassportArt, cell: Rect, u: number) {
 function drawStampGrid(ctx: Ctx, art: PassportArt, area: Rect, u: number) {
   const cols = 3
   const cw = area.w / cols, ch = area.h / 2
-  WEEKS.forEach(({ id, short }, i) => {
+  art.weeks.forEach(({ id, short }, i) => {
     const cell = { x: area.x + (i % cols) * cw, y: area.y + Math.floor(i / cols) * ch, w: cw, h: ch }
     const stamp = art.stamps.find(s => s.week === id)
     // Stamp and caption as one group, centred in the cell.
@@ -808,7 +809,7 @@ function drawStampPage(ctx: Ctx, sheet: Sheet, art: PassportArt) {
   const pad = 44 * u
   ctx.fillStyle = C.blue
   ctx.fillText(fit(ctx, 'WEEKLY STAMPS', w * 0.6, 34 * u, DISPLAY), pad, pad + 30 * u)
-  label(ctx, `${art.stamps.length} of ${WEEKS.length} weeks stamped`, w - pad, pad + 28 * u, 15 * u, w * 0.35, C.label, 'right')
+  label(ctx, `${art.stamps.length} of ${WEEK_IDS.length} weeks stamped`, w - pad, pad + 28 * u, 15 * u, w * 0.35, C.label, 'right')
   ctx.fillStyle = C.blue
   ctx.fillRect(pad, pad + 46 * u, w - 2 * pad, 2.5 * u)
   const rewardsH = 250 * u

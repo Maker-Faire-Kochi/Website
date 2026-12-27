@@ -1,4 +1,3 @@
-import { FINAL_DEADLINE } from '../../shared/mwm/schedule'
 import type { EntryChecklist, EntryDetails, EntryRow, UploadIntentRow } from '../../shared/mwm/types'
 import { validateEntry } from '../../shared/mwm/validate'
 import type { D1Database } from './d1'
@@ -21,9 +20,9 @@ export function validRevision(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
 
-export function mwmSubmissionTime() {
+export function mwmSubmissionTime(deadline: Date) {
   const now = new Date()
-  if (now < FINAL_DEADLINE) return now
+  if (now < deadline) return now
   throw createError({ statusCode: 400, statusMessage: 'The final deadline has passed' })
 }
 

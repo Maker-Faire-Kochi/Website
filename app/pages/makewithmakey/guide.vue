@@ -6,9 +6,11 @@ import MwmRules from '~/modules/mwm/components/MwmRules.vue'
 import MwmGuidelines from '~/modules/mwm/components/MwmGuidelines.vue'
 import MwmGuideWeek from '~/modules/mwm/components/MwmGuideWeek.vue'
 import { EVENT } from '~~/shared/faire'
-import { FINAL_LABEL, MAX_TEAM_SIZE, REVIEW_HOURS, REWARDS, SPRINT_DATES, TOP_PRIZE, WEEKS } from '~~/shared/mwm/schedule'
+import { finalLabel, MAX_TEAM_SIZE, REVIEW_HOURS, REWARDS, sprintDates, TOP_PRIZE } from '~~/shared/mwm/schedule'
 
 definePageMeta({ layout: 'form' })
+const sprint = useMwmSprint()
+const weeks = useMwmWeeks()
 const description = 'The Make with Makey sprint guide: how to document your build, judging and awards, the rules and guidelines, and what to expect in each week.'
 useSiteSeo('Sprint Guide: Rules, Judging and Documentation · Make with Makey', description)
 useBreadcrumbs([{ name: 'Make with Makey', path: '/makewithmakey' }, { name: 'Sprint guide', path: '/makewithmakey/guide' }])
@@ -40,7 +42,7 @@ const swag = items.slice(0, -1).join(', ') + ' and ' + items.at(-1)
         <h2 id="facts-title" class="display-3">Quick facts</h2>
         <dl class="facts">
           <div><dt>What</dt><dd>A free online build sprint before Maker Faire Kochi: one real-world challenge a week.</dd></div>
-          <div><dt>When</dt><dd>Kick-off {{ WEEKS[0]!.opensLabel }}; challenge weeks {{ SPRINT_DATES }}. Final deadline {{ FINAL_LABEL }}.</dd></div>
+          <div><dt>When</dt><dd>Kick-off {{ weeks[0]!.opensLabel }}; challenge weeks {{ sprintDates(sprint) }}. Final deadline {{ finalLabel(sprint) }}.</dd></div>
           <div><dt>Who</dt><dd>Anyone, from anywhere, solo or in a team of {{ MAX_TEAM_SIZE }}. Under-18s need a parent or guardian’s permission.</dd></div>
           <div><dt>Cost</dt><dd>Free to enter.</dd></div>
           <div><dt>Rewards</dt><dd>One per accepted challenge build: {{ swag }}. Top projects win a {{ TOP_PRIZE.reward }}. Claimed in person at the Faire, {{ EVENT.dateLabel }}.</dd></div>
