@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FINAL_LABEL, FINAL_MINUTE, WEEKS } from '~~/shared/mwm/schedule'
+import { finalLabel, finalMinute, SEALED } from '~~/shared/mwm/schedule'
 import type { MwmChallenge } from '~~/shared/mwm/types'
 import MwmSprintNav from '~/modules/mwm/components/MwmSprintNav.vue'
 import { scheduleRefreshAt, useScheduledRefresh } from '~/modules/mwm/composables/useChallengeFeed'
@@ -33,13 +33,21 @@ if (import.meta.server) {
 }
 
 const brief = computed(() => data.value && 'summary' in data.value ? data.value : null)
-const week = computed(() => WEEKS.find(({ id }) => id === data.value?.id))
-const dropTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const sprint = useMwmSprint()
+const weeks = useMwmWeeks()
+const week = computed(() => weeks.value.find(({ id }) => id === data.value?.id))
+// Out, but nobody has written it yet: say so instead of calling it sealed.
+const late = computed(() => !!data.value?.dropsAt && !brief.value)
+// It opened while this page was up: the rest of the page learns its name too.
+const { load: loadSprint } = useMwmSprintLoader()
+watch(() => data.value?.dropsAt, (at) => { if (import.meta.client && at && !week.value?.opens) void loadSprint() })
+
+const sealed = computed(() => data.value?.label === SEALED)
 
 useSiteSeo(
-  () => `${data.value?.label ?? 'Challenge brief'} · Make with Makey`,
+  () => `${sealed.value ? `Week ${data.value!.id}` : data.value?.label ?? 'Challenge brief'} · Make with Makey`,
   () => brief.value?.summary ?? (week.value
-    ? `${week.value.title} is Week ${week.value.id} of Make with Makey, the free Maker Faire Kochi build sprint. The brief drops ${week.value.opensLabel}.`
+    ? `Week ${week.value.id} of Make with Makey, the free Maker Faire Kochi build sprint. The challenge is revealed here when it opens.`
     : undefined),
   () => week.value ? `/makewithmakey/challenges/${week.value.id}` : undefined,
 )
@@ -54,12 +62,11 @@ useBreadcrumbs(() => [{ name: 'Make with Makey', path: '/makewithmakey' }, { nam
         <MwmSprintNav />
         <div class="challenge-heading" :aria-busy="loading">
           <template v-if="data">
-            <p class="label">Week {{ data.id }}<template v-if="!brief"> · Locked</template></p>
+            <p class="label">Week {{ data.id }}<template v-if="!brief && !late"> · Locked</template></p>
             <div class="hbox"><h1 class="display">{{ data.label }}</h1></div>
             <p v-if="brief" class="copy">{{ brief.summary }}</p>
-            <p v-else class="copy">
-              Drops <time :datetime="data.dropsAt">{{ week?.opensLabel }}, {{ dropTime.format(new Date(data.dropsAt)) }} IST</time>.
-            </p>
+            <p v-else-if="late" class="copy">This brief is on its way. Check back soon.</p>
+            <p v-else class="copy">This challenge is sealed. Its name and brief appear here the moment it opens.</p>
           </template>
           <template v-else-if="loading">
             <h1 class="visually-hidden">Challenge brief</h1>
@@ -105,12 +112,12 @@ useBreadcrumbs(() => [{ name: 'Make with Makey', path: '/makewithmakey' }, { nam
             </section>
           </div>
           <div class="sheet-ruled">
-            <p>Final deadline <time :datetime="FINAL_MINUTE.toISOString()">{{ FINAL_LABEL }}</time></p>
+            <p>Final deadline <time :datetime="finalMinute(sprint).toISOString()">{{ finalLabel(sprint) }}</time></p>
             <NuxtLink to="/makewithmakey/submit" class="key key-red">{{ closed ? 'View your entries' : 'Submit a build' }}</NuxtLink>
           </div>
         </template>
         <nav class="sheet-actions" aria-label="Challenge weeks">
-          <NuxtLink v-for="w in WEEKS" :key="w.id" :to="`/makewithmakey/challenges/${w.id}`" class="key"
+          <NuxtLink v-for="w in weeks" :key="w.id" :to="`/makewithmakey/challenges/${w.id}`" class="key"
             :class="{ 'is-lit': w.id === data?.id }" :aria-current="w.id === data?.id ? 'page' : undefined">
             Week {{ w.id }}
           </NuxtLink>

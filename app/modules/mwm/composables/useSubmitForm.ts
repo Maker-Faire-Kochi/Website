@@ -1,5 +1,5 @@
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
-import { FINAL_DEADLINE, HARDWARE_CHECKLIST, MAX_TEAM_SIZE, WEEKS, type WeekId } from '~~/shared/mwm/schedule'
+import { HARDWARE_CHECKLIST, MAX_TEAM_SIZE, type WeekId } from '~~/shared/mwm/schedule'
 import type { BuildType, EntryChecklist, EntryCreateInput, HardwareCheck, HardwareChecklistId } from '~~/shared/mwm/types'
 import { validateEntry } from '~~/shared/mwm/validate'
 import { errorList, errorStatus } from './errors'
@@ -35,6 +35,8 @@ function hardwareFields(checklist: EntryChecklist = []) {
 
 export function useSubmitForm() {
   const { account, openWeeks, refresh } = useMwmAccount()
+  const sprint = useMwmSprint()
+  const weeks = useMwmWeeks()
   const form = reactive(emptyEntry())
   const hardware = reactive(hardwareFields())
   const hasHardware = computed(() => form.build_type === 'hardware' || form.build_type === 'both')
@@ -56,7 +58,7 @@ export function useSubmitForm() {
     entry.roster.some((member) => member.handle === account.value?.participant?.handle && member.state === 'confirmed'),
   ) ?? [])
   const occupied = computed(() => new Set(entries.value.map(({ week }) => week)))
-  const choices = computed(() => WEEKS.filter(({ id }) => openWeeks.value?.includes(id) &&
+  const choices = computed(() => weeks.value.filter(({ id }) => openWeeks.value?.includes(id) &&
     (editing.value ? id === editing.value.week : !occupied.value.has(id))))
   const pending = computed(() => editing.value?.roster.filter((member) => member.state === 'invited') ?? [])
   const inviteSlots = computed(() => Math.max(0, MAX_TEAM_SIZE - (editing.value?.roster.filter((member) =>
@@ -86,7 +88,7 @@ export function useSubmitForm() {
 
   const validationErrors = computed(() => {
     // Check draft fields against the shared rules. The server clock still gates the write.
-    const check = validateEntry(entryBody.value, new Date(FINAL_DEADLINE.getTime() - 1))
+    const check = validateEntry(entryBody.value, new Date(sprint.value.deadline.getTime() - 1), sprint.value)
     const issues = check.ok ? [] : check.errors
     const weekError = 'Choose an open challenge week'
     if (!weekAvailable.value && !issues.includes(weekError)) issues.push(weekError)

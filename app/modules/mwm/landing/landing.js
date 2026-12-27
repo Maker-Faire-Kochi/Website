@@ -3,7 +3,7 @@
  * Plain DOM code on purpose. MwmLanding.vue renders the markup once and Vue never touches it again, and this
  * runs once per document: the landing is always a full page load (mwm-isolation.client.ts), so nothing is torn down.
  */
-import { FINAL_DEADLINE, WEEKS } from '~~/shared/mwm/schedule'
+import { finalLabel, finalMinute, istDay, sprintSpan } from '~~/shared/mwm/schedule'
 import makeyWide from '~/assets/img/mwm/hero/makey.webp'
 import makeyPhone from '~/assets/img/mwm/hero/makey-phone.webp'
 import sleeveOpen from '~/assets/img/mwm/drops/open-empty.webp'
@@ -15,7 +15,9 @@ import { openBooklet } from './booklet'
 
 const STICKERS = { makey: stickerMakey, think: stickerThink, wave: stickerWave }
 
-export function startLanding() {
+/** `sprint`: the public schedule from D1 (useMwmSprint). An unopened week has no name or date until the feed
+ * reveals it; `reload` then refreshes the page's own copy. */
+export function startLanding(sprint, reload) {
   // iPhones only show a pressed state (:active) on a page that listens for touches
   document.addEventListener('touchstart', () => {}, { passive: true })
   const idxMenu = document.getElementById('indexMenu'),
@@ -426,9 +428,10 @@ export function startLanding() {
       ],
     },
   ]
-  const DROPS = WEEKS.map((w, i) => ({ ...w, ...LOOKS[i], at: w.opens, day: w.opensLabel }))
+  const DROPS = sprint.weeks.map((w, i) => ({ ...w, ...LOOKS[i], at: w.opens, day: w.opensLabel }))
   const nowAt = () => new Date()
-  const isOpen = (w) => nowAt() >= w.at
+  // The server only dates a week once it has opened, so a wrong device clock cannot seal it again.
+  const isOpen = (w) => w.at !== null
   const two = (n) => String(n).padStart(2, '0')
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   const briefUrl = (w) => `/makewithmakey/challenges/${w.id}`
@@ -461,13 +464,13 @@ export function startLanding() {
       )
       .join('')
     const ink = open
-      ? `<span class="sl-ink sl-side l">Make with Makey · four-week build sprint</span><span class="sl-ink sl-side r">21 Dec 2026 – 20 Jan 2027 · Kerala</span>
+      ? `<span class="sl-ink sl-side l">Make with Makey · four-week build sprint</span><span class="sl-ink sl-side r">${sprintSpan(sprint, true)} · Kerala</span>
        <span class="sl-ink sl-check"></span><span class="sl-ink sl-url">makerfaire.in/makewithmakey</span>`
       : `<span class="sl-ink sl-bar">${BARCODE}</span><span class="sl-ink sl-open"><i>↑</i>OPEN</span><span class="sl-ink sl-top">Make with Makey · Week ${two(w.id)}</span>
        <span class="sl-ink sl-arrows">${'<svg viewBox="0 0 20 24"><path d="M10 1 19 11h-5v12H6V11H1z"/></svg>'.repeat(3)}</span><span class="sl-ink sl-url">makerfaire.in/makewithmakey</span>`
-    const stamp = open ? '' : `<span class="sl-stamp">sealed<small>${w.day}</small></span>`
+    const stamp = open ? '' : `<span class="sl-stamp">sealed<small>${w.at ? w.day : 'soon'}</small></span>`
     const label = (part, dup) =>
-      `<div class="sl-label ${part}"${dup ? ' aria-hidden="true"' : ''}><b><small>WEEK</small>${two(w.id)}</b><span class="sl-l-title">${esc(w.short)}</span><span class="sl-l-date">${open ? w.note || 'open till 20 Jan' : 'opens ' + w.day}</span></div>`
+      `<div class="sl-label ${part}"${dup ? ' aria-hidden="true"' : ''}><b><small>WEEK</small>${two(w.id)}</b><span class="sl-l-title">${esc(w.short)}</span><span class="sl-l-date">${open ? w.note || 'open till ' + istDay(finalMinute(sprint)).replace(/^\S+ /, '') : w.at ? 'opens ' + w.day : 'sealed'}</span></div>`
     return `<div class="sl ${open ? 'is-open' : 'is-sealed'}" style="--rot:${w.rot}deg;--lr:${w.lr}deg">
     <img class="sl-img"${later} src="${img}" alt="" draggable="false">${card}
     ${open ? `<div class="sl-lw">${label('a')}${label('b', true)}${label('c', true)}</div>` : label('')}
@@ -488,7 +491,7 @@ export function startLanding() {
       sleeve(w, true) +
       (open
         ? ''
-        : `<figcaption class="dr-note">${esc(w.title)} · sealed until ${w.day}, 12:00 am IST. The brief appears here then.</figcaption>`)
+        : `<figcaption class="dr-note">Week ${w.id} is sealed. Its name and brief appear here when it opens.</figcaption>`)
     drShelf.querySelectorAll('.dr-mini').forEach((m) => {
       const on = Number(m.dataset.id) === selected
       m.classList.toggle('is-picked', on)
@@ -499,8 +502,8 @@ export function startLanding() {
     // every week, always in order: a sleeve never changes place or state in the row
     drShelf.innerHTML = DROPS.map(
       (d) => `<li><button type="button" class="dr-mini" data-id="${d.id}"
-      aria-label="Show week ${d.id}, ${esc(d.title)}, ${isOpen(d) ? 'open' : 'sealed until ' + d.day}" style="--mr:${d.rot}deg"><span class="dr-mark" aria-hidden="true"><svg viewBox="0 0 1106 890"><polygon points="${OUTLINE[isOpen(d) ? 'open' : 'closed']}"/></svg></span>${sleeve(d, false)}
-      <span class="dr-cap"><span class="wk">W${d.id} · ${isOpen(d) ? 'open' : d.day}</span><span class="nm">${esc(d.short)}</span></span></button></li>`,
+      aria-label="Show week ${d.id}, ${esc(d.title)}, ${isOpen(d) ? 'open' : 'sealed'}" style="--mr:${d.rot}deg"><span class="dr-mark" aria-hidden="true"><svg viewBox="0 0 1106 890"><polygon points="${OUTLINE[isOpen(d) ? 'open' : 'closed']}"/></svg></span>${sleeve(d, false)}
+      <span class="dr-cap"><span class="wk">W${d.id} · ${isOpen(d) ? 'open' : 'sealed'}</span><span class="nm">${esc(d.short)}</span></span></button></li>`,
     ).join('')
     renderFocus()
   }
@@ -580,13 +583,13 @@ export function startLanding() {
   const heroNow = document.getElementById('hrNow')
   const heroLine = () => {
     const w = latestOpen()
-    if (nowAt() >= FINAL_DEADLINE) {
+    if (nowAt() >= sprint.deadline) {
       heroNow.href = '#faire'
       heroNow.innerHTML = '<b>The sprint has closed.</b><u>See the builds in Kochi, 5–6 Feb</u>'
       return
     }
     heroNow.href = briefUrl(w)
-    heroNow.innerHTML = `<b>21 Dec – 20 Jan</b>Week ${w.id} is open now:<br><u>${esc(w.title)}</u>`
+    heroNow.innerHTML = `<b>${sprintSpan(sprint)}</b>Week ${w.id} is open now:<br><u>${esc(w.title)}</u>`
     document.getElementById('ixWeek').textContent = `Week ${w.id} is open`
   }
   heroLine()
@@ -698,6 +701,7 @@ export function startLanding() {
   })
 
   let newest = latestOpen().id
+  let again
   function tickDrops() {
     const lo = latestOpen()
     // a new week started while the page was open
@@ -706,7 +710,6 @@ export function startLanding() {
       newest = lo.id
       heroLine()
       renderDrops()
-      loadBriefs()
     }
     const cta = document.getElementById('drCta')
     cta.href = briefUrl(lo)
@@ -714,23 +717,51 @@ export function startLanding() {
     const next = DROPS.find((d) => !isOpen(d))
     const el = document.getElementById('drNext')
     if (!next) {
-      el.innerHTML = 'All five briefs are out · last call <b>Wed 20 Jan, 23:59 IST</b>'
+      el.innerHTML = 'All five briefs are out · last call <b>' + finalLabel(sprint) + '</b>'
       return
     }
-    const mins = Math.max(0, Math.floor((next.at - nowAt()) / 60000))
-    el.innerHTML = `Week ${next.id} opens <b>${next.day}</b> · in ${Math.floor(mins / 1440)}d ${two(Math.floor((mins % 1440) / 60))}h ${two(mins % 60)}m`
+    el.innerHTML = `Week ${next.id} · <b>to be revealed</b>`
   }
-  const loadBriefs = () =>
-    fetch('/api/mwm/challenges')
-      .then((r) => r.json())
+  const loadBriefs = () => {
+    let wait = 60000 // a failed try: again in a minute
+    clearTimeout(again)
+    return fetch('/api/mwm/challenges')
+      .then((r) => {
+        // While a week is sealed the server says "in a minute", every time: never when.
+        if (!r.ok) throw new Error(String(r.status))
+        const next = Number(r.headers.get('X-Mwm-Refresh-In'))
+        wait = next > 0 ? Math.min(Math.max(next, 5000), 2 ** 31 - 1) : 0
+        return r.json()
+      })
       .then((briefs) => {
+        let revealed = false
         briefs.forEach((b) => {
           const w = DROPS.find((d) => d.id === b.id)
-          if (w) w.sum = b.summary?.split('. ').at(-1)
-        }) // its last sentence: "Build …"
-        renderFocus()
+          if (!w) return
+          w.sum = b.summary?.split('. ').at(-1) // its last sentence: "Build …"
+          if (!b.dropsAt || w.at) return
+          revealed = true
+          w.at = new Date(b.dropsAt)
+          w.day = istDay(w.at)
+          w.title = b.label
+          w.short = b.short ?? b.label
+        })
+        if (revealed) {
+          renderDrops()
+          tickDrops()
+          reload()
+        } else renderFocus()
       })
       .catch(() => {}) // the card still links to the brief
+      .finally(() => {
+        clearTimeout(again)
+        if (wait) again = setTimeout(loadBriefs, wait)
+      })
+  }
+  // A phone that slept through a reveal catches up when it is looked at again.
+  addEventListener('visibilitychange', () => {
+    if (!document.hidden && DROPS.some((w) => !isOpen(w))) loadBriefs()
+  })
   renderDrops()
   tickDrops()
   setInterval(tickDrops, 30000)

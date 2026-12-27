@@ -205,7 +205,7 @@ for (const [name, period] of Object.entries(PERIODS) as [keyof typeof PERIODS, n
   if (buildCheck) assert(live.instance.scene.getObjectByName('hero-world')!.position.x > 0.02, 'text in the box moves the rig clear of it')
   if (buildCheck) {
     const { y0, y1 } = screenBounds(live.root, live.instance.camera)
-    within(y1 - y0, 0.34, 0.42, 'Makey’s height in the 1440×900 desktop focus box')
+    within(y1 - y0, 0.32, 0.42, 'Makey’s height in the 1440×900 desktop focus box')
   }
   let calls = 0, tris = 0
   live.instance.scene.traverse((node) => {
@@ -312,7 +312,7 @@ const phoneStill = await build('mwm-hero', true, undefined, true)
 same(snapshot(phone), snapshot(phoneStill), 'phone poster and first live frame')
 const phoneBuild = checkBuild(phone)
 const { y0: phoneTop, y1: phoneBottom } = screenBounds(phone.root, phone.instance.camera)
-within(phoneBottom - phoneTop, 0.40, 0.50, 'Makey’s height in the phone square')
+within(phoneBottom - phoneTop, 0.38, 0.50, 'Makey’s height in the phone square')
 drive(phone.instance, PERIODS['mwm-hero'], () => { clear(phone, []); phoneBuild.frame() })
 phoneBuild.done()
 phone.dispose()

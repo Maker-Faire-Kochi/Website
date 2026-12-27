@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { WEEKS, type WeekId } from '~~/shared/mwm/schedule'
+import { WEEK_IDS, type WeekId } from '~~/shared/mwm/schedule'
 import { EVENT } from '~/composables/useCountdown'
 
 const props = defineProps<{
@@ -90,7 +90,7 @@ function paint() {
   ctx.fillText('WEEKLY STAMPS', 64, 581)
 
   ctx.textAlign = 'center'
-  for (const { id } of WEEKS) {
+  for (const id of WEEK_IDS) {
     const x = 156 + id * 192
     const stamped = props.stampedWeeks.includes(id)
     ctx.save()

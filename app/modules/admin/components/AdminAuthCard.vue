@@ -6,7 +6,7 @@ import AdminOutcome from './AdminOutcome.vue'
 
 /** The lock-screen card shared by /admin/login and /admin/sign-up. */
 const props = defineProps<{ title: string, sub: string, issue?: 'locked' | 'unavailable', signedOut?: boolean, loading?: boolean }>()
-const { ready, signedIn, isOwner, requested, email, enroll, signOut } = useAdminAuth()
+const { ready, signedIn, isOwner, requested, denied, email, enroll, signOut } = useAdminAuth()
 const needsAccess = computed(() => ready.value && signedIn.value && !isOwner.value)
 const enrolling = ref(false)
 const error = ref('')
@@ -14,7 +14,7 @@ const titleElement = ref<HTMLElement | null>(null)
 const heading = computed(() => {
   if (props.issue === 'locked') return 'Admin is locked'
   if (props.issue === 'unavailable') return 'Sign-in unavailable'
-  if (needsAccess.value) return requested.value ? 'Request pending' : 'Organizer access'
+  if (needsAccess.value) return denied.value ? 'No organizer access' : requested.value ? 'Request pending' : 'Organizer access'
   return props.title
 })
 
@@ -64,7 +64,8 @@ async function requestAccess() {
       <template v-else-if="needsAccess">
         <div class="account-state" role="status">
           <p class="account">{{ email ? `Signed in as ${email}` : 'Signed in with no verified email' }}</p>
-          <p v-if="requested">Your access is waiting for the site owner’s approval. Sign in again after they approve it.</p>
+          <p v-if="denied">You don’t have organizer access. Contact the site owner if you think this is a mistake.</p>
+          <p v-else-if="requested">Your access is waiting for the site owner’s approval. Sign in again after they approve it.</p>
           <p v-else>Request access to use the organizer dashboard. The site owner reviews each request.</p>
         </div>
         <AdminOutcome :message="error" error />

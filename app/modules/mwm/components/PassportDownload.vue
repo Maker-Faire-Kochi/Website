@@ -5,7 +5,7 @@
  * `GET /api/mwm/photo`, so the canvas is never tainted; without it Makey's silhouette stands in.
  */
 import { EVENT } from '~/composables/useCountdown'
-import { REWARDS, WEEKS, type WeekId } from '~~/shared/mwm/schedule'
+import { REWARDS, WEEK_IDS, type WeekId } from '~~/shared/mwm/schedule'
 import type { PassportStamp } from '~~/shared/mwm/types'
 import { drawPassport, loadPassportFonts, PASSPORT_FORMATS, type PassportArt, type PassportFormat } from '../composables/drawPassport'
 
@@ -38,11 +38,12 @@ const canShareFiles = ref(false)
 const preparing = computed(() => !ready.value && !error.value)
 const size = computed(() => PASSPORT_FORMATS[format.value])
 
+const weeks = useMwmWeeks()
 const art = computed<PassportArt>(() => ({
   name: props.name, handle: props.handle, passportNumber: props.passportNumber, issued: props.issued,
   designation: props.designation, district: props.district, milestone: props.milestone, finisher: props.finisher,
   stamps: props.stamps.map(({ week, stamped_at }) => ({ week, stamped_at })), photo: photo.value,
-  year: EVENT.rangeStart.iso.slice(0, 4),
+  weeks: weeks.value, year: EVENT.rangeStart.iso.slice(0, 4),
 }))
 
 // The text alternative for the (aria-hidden) preview.
@@ -52,7 +53,7 @@ const description = computed(() => {
   return [
     `Preview of your maker passport as an open book, ${format.value === 'story' ? 'pages stacked for a story' : 'side by side'}.`,
     `Identity page: ${photo.value ? 'your photo' : 'a Makey placeholder instead of a photo'}, ${props.name}, @${props.handle}, passport number ${props.passportNumber}.`,
-    weeks.length ? `Stamps for ${weeks.join(', ')} of ${WEEKS.length}.` : 'No stamps yet.',
+    weeks.length ? `Stamps for ${weeks.join(', ')} of ${WEEK_IDS.length}.` : 'No stamps yet.',
     earned.length ? `Rewards earned: ${earned.join(', ')}.` : 'No rewards earned yet.',
   ].join(' ')
 })

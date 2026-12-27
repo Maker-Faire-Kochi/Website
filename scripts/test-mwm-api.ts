@@ -1,7 +1,7 @@
 import { throws } from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { mock } from 'node:test'
@@ -12,7 +12,8 @@ import type { D1Database, D1Statement } from '../server/utils/d1'
 import { KERALA_DISTRICTS } from '../shared/mwm/places'
 import type { ownPassport, publicPassport } from '../shared/mwm/publish'
 import type { rewardsFor } from '../shared/mwm/rewards'
-import { FINAL_DEADLINE, HARDWARE_CHECKLIST, REGISTRATION_OPENS, REVIEW_HOURS, WEEKS, weekIsOpen, type WeekId } from '../shared/mwm/schedule'
+import { DEFAULT_SPRINT, HARDWARE_CHECKLIST, istInstant, istLocal, REGISTRATION_OPENS, REVIEW_HOURS, SEALED, toSprint, weekIsOpen, type SprintInfo, type Week, type WeekId } from '../shared/mwm/schedule'
+import type { AdminSchedule } from '../shared/mwm/challenge'
 import type { EntryCreateInput, EntryMemberRow, EntryRow, HardwareCheck, MwmAdminData, MwmChallenge, MwmInvitation, OwnParticipant, ParticipantInput } from '../shared/mwm/types'
 import { HANDLE_RE } from '../shared/mwm/validate'
 
@@ -44,7 +45,26 @@ const admin = [
   ['/api/admin/mwm/data'], ['/api/admin/mwm/export?kind=entries'], ['/api/admin/mwm/video?id=test'],
   ['/api/admin/mwm/decide', {}], ['/api/admin/mwm/finding/test/supersede', {}],
   ['/api/admin/mwm/photo?participant=test'], ['/api/admin/mwm/photo/remove', {}],
+  ['/api/admin/mwm/challenges'], ['/api/admin/mwm/challenges', {}], ['/api/admin/mwm/challenges/deadline', {}],
 ] as const satisfies Route[]
+/** This repository is public: Weeks 2-4 here are made up, times included. Never put the real ones in a test. */
+const DEADLINE = DEFAULT_SPRINT.deadline
+const FIXTURES = [
+  { id: 2, title: 'Test week two', short: 'Fixture two', reveal: '2026-12-24T09:20', build: { date: '2026-12-29', event: 'Event of week two', what: 'Details of week two' } },
+  { id: 3, title: 'Test week three', short: 'Fixture three', reveal: '2027-01-07T18:30', build: { date: '2027-01-10', event: 'Event of week three', what: 'Details of week three' } },
+  { id: 4, title: 'Test week four', short: 'Fixture four', reveal: '2027-01-18T07:45', build: { date: '2027-01-19', event: 'Event of week four', what: 'Details of week four' } },
+] as const
+const WEEKS = [...DEFAULT_SPRINT.weeks.slice(0, 2), ...toSprint({
+  deadline: DEADLINE.toISOString(), weeks: FIXTURES.map(({ reveal, ...week }) => ({ ...week, opens: istInstant(reveal).toISOString() })),
+}).weeks] as (Week & { opens: Date })[]
+const brief = (week: number) => `SECRET-WEEK-${week}`
+/** Everything that would give a sealed week away, in each spelling a response could use. */
+function marks({ id, title, short, slug, build, opens }: Week & { opens: Date }) {
+  const days = (day: Date) => (['short', 'long'] as const).flatMap(month => ['en-GB', 'en-US'].map(locale =>
+    new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Kolkata', day: 'numeric', month }).format(day)))
+  return [title, short, slug, brief(id), build!.event, build!.what, build!.date, ...days(istInstant(`${build!.date}T00:00`)),
+    opens.toISOString().slice(0, 16), istLocal(opens), istLocal(opens).slice(0, 10), ...days(opens), String(+opens), String(+opens / 1000)]
+}
 const clerkIds: string[] = []
 let base: string
 let cleanD1 = false
@@ -345,6 +365,45 @@ async function checkReviewRoutes() {
       requireThat(row && row.photo_key === null && row.photo_updated_at === null, 'existing rows gained a photo')
       throws(() => sqlite.exec("UPDATE mwm_participants SET photo_key = 'proof/w1/x.webp' WHERE id = 'existing'"), /CHECK constraint failed/)
     })
+    migrate('0011_mwm_challenges')
+    await check('Migration 0011 seeds only what was announced: Weeks 2-4 have no name, date, brief or build day', () => {
+      const rows = sqlite.prepare('SELECT * FROM mwm_challenges ORDER BY week').all()
+      requireThat(isDeepStrictEqual(rows.map(row => [row.week, row.title, row.short, row.opens_at, row.build_date, row.build_event, row.build_what]),
+        DEFAULT_SPRINT.weeks.map(({ id, title, short, opens, build }) =>
+          [id, title, short, opens?.toISOString() ?? null, build?.date ?? null, build?.event ?? '', build?.what ?? ''])), 'seed differs from the schedule')
+      requireThat(rows.slice(0, 2).every(row => row.summary && row.starting_points && row.why_here), 'a released brief is missing')
+      requireThat(rows.slice(2).every(row => row.title === SEALED && row.opens_at === null && !row.summary && row.must_have === '[]'
+        && row.stretch === '[]' && !row.starting_points && !row.why_here), 'an unreleased week is in the migration')
+      requireThat(sqlite.prepare('SELECT final_deadline FROM mwm_sprint').get()?.final_deadline === DEADLINE.toISOString(), 'wrong deadline')
+      for (const opens of ['2027-01-08', '2027-01-08T10:00:00Z']) {
+        throws(() => sqlite.exec(`UPDATE mwm_challenges SET opens_at = '${opens}' WHERE week = 3`), /CHECK constraint failed/)
+      }
+    })
+    const privateSeed = `${root}server/database/private/mwm_briefs.sql`
+    if (existsSync(privateSeed)) await check('The private seed fills Weeks 2-4 in order, once, and never over an admin edit', () => {
+      const rows = () => sqlite.prepare('SELECT * FROM mwm_challenges ORDER BY week').all()
+      const seed = readFileSync(privateSeed, 'utf8')
+      sqlite.exec("BEGIN; UPDATE mwm_challenges SET title = 'Edited', revision = 1 WHERE week = 3")
+      try {
+        sqlite.exec(seed)
+        requireThat(rows()[3]!.title === 'Edited' && rows()[3]!.opens_at === null, 'the seed overwrote an edit')
+        sqlite.exec("UPDATE mwm_challenges SET revision = 0 WHERE week = 3")
+        sqlite.exec(seed)
+        const filled = rows()
+        requireThat(filled.slice(2).every(row => row.title !== SEALED && row.summary && row.build_date && row.revision === 1), 'a week is not filled')
+        requireThat(filled.every((row, i) => !i || String(row.opens_at) > String(filled[i - 1]!.opens_at))
+          && String(filled[4]!.opens_at) < DEADLINE.toISOString(), 'reveal times are out of order')
+        sqlite.exec(seed)
+        requireThat(isDeepStrictEqual(rows(), filled), 'a second run changed something')
+      } finally { sqlite.exec('ROLLBACK') }
+    })
+    else console.log('SKIP: no private seed here')
+    for (const { id, title, short, opens, build } of WEEKS.slice(2)) {
+      const text = brief(id)
+      sqlite.prepare(`UPDATE mwm_challenges SET title = ?, short = ?, opens_at = ?, summary = ?, must_have = ?, stretch = ?,
+        starting_points = ?, why_here = ?, build_date = ?, build_event = ?, build_what = ? WHERE week = ?`)
+        .run(title, short, opens.toISOString(), text, JSON.stringify([text]), JSON.stringify([text]), text, text, build!.date, build!.event, build!.what, id)
+    }
     const siteUrl = 'http://review.test'
     Object.assign(globalThis, h3, {
       useRuntimeConfig: () => ({
@@ -355,12 +414,18 @@ async function checkReviewRoutes() {
     },
     await import('../server/utils/adminOwner'), await import('../server/utils/clerkAuth'),
     await import('../server/utils/d1'), await import('../server/utils/mwmAccount'), await import('../server/utils/mwmEntry'),
-    await import('../server/utils/readJsonBody'), await import('../server/utils/rateLimit'), await import('../server/utils/edgeLimit'))
+    await import('../server/utils/readJsonBody'), await import('../server/utils/rateLimit'), await import('../server/utils/edgeLimit'),
+    await import('../server/utils/mwmSprint'))
+    const { forgetMwmSprint } = await import('../server/utils/mwmSprint')
     const organizers = '/api/admin/organizers'
     const decide = '/api/admin/mwm/decide'
     const map = '/api/mwm/map'
     const csp = '/api/csp-report'
     const challenges = '/api/mwm/challenges'
+    const publicSprint = '/api/mwm/sprint'
+    const freshSprint = `${publicSprint}?fresh=1`
+    const adminChallenges = '/api/admin/mwm/challenges'
+    const adminDeadline = '/api/admin/mwm/challenges/deadline'
     const adminData = '/api/admin/mwm/data'
     const adminExport = '/api/admin/mwm/export?kind=entries'
     const adminVideo = '/api/admin/mwm/video'
@@ -380,13 +445,23 @@ async function checkReviewRoutes() {
       .post('/api/mwm/invite/:entryId', (await import('../server/api/mwm/invite/[entryId].post')).default)
       .get(challenges, (await import('../server/api/mwm/challenges.get')).default)
       .get(`${challenges}/:week`, (await import('../server/api/mwm/challenges/[week].get')).default)
+      .get(publicSprint, (await import('../server/api/mwm/sprint.get')).default)
+      .get('/llms.txt', (await import('../server/routes/llms.txt.get')).default)
+      .get('/llms-full.txt', (await import('../server/routes/llms-full.txt.get')).default)
+      .get(adminChallenges, (await import('../server/api/admin/mwm/challenges/index.get')).default)
+      .post(adminChallenges, (await import('../server/api/admin/mwm/challenges/index.post')).default)
+      .post(adminDeadline, (await import('../server/api/admin/mwm/challenges/deadline.post')).default)
       .get(me[0], (await import('../server/api/mwm/me.get')).default)
       .post(consent, (await import('../server/api/mwm/consent.post')).default)
       .get(map, (await import('../server/api/mwm/map.get')).default)
       .get('/api/mwm/passport/:handle', (await import('../server/api/mwm/passport/[handle].get')).default)
       .post(csp, (await import('../server/api/csp-report.post')).default)
+    // The clock jumps back and forth here, which the in-isolate fallback window cannot follow.
+    const MWM_LIMITER = { limit: async () => ({ success: true }) }
+    let publicAllowed = true
+    const MWM_PUBLIC_LIMITER = { limit: async () => ({ success: publicAllowed }) }
     const app = h3.createApp()
-    app.use(h3.defineEventHandler((event) => { event.context.cloudflare = { env: { DB: db } } }))
+    app.use(h3.defineEventHandler((event) => { event.context.cloudflare = { env: { DB: db, MWM_LIMITER, MWM_PUBLIC_LIMITER } } }))
     app.use(router)
     const handler = h3.toWebHandler(app)
     function rawRequest([path, body]: Route, id = '', headers?: HeadersInit) {
@@ -423,7 +498,7 @@ async function checkReviewRoutes() {
       mock.timers.setTime(+REGISTRATION_OPENS)
       await request([register, { ...registration('Lead'), organisation: '' }], 'lead', 400, 'Validation failed')
       const registered = await request<Registration>([register, registration('Lead')])
-      mock.timers.setTime(+FINAL_DEADLINE)
+      mock.timers.setTime(+DEADLINE)
       await request([register, registration('Late')], 'late', 400, 'Registration is closed')
       const repeat = await request<Registration>([register, registration('Repeat')])
       const profile = await request<Me>(me)
@@ -433,7 +508,7 @@ async function checkReviewRoutes() {
       return registered.participant
     })
     const minor = await check('A minor can grant and withdraw map consent with a private passport', async () => {
-      mock.timers.setTime(+FINAL_DEADLINE - 500)
+      mock.timers.setTime(+DEADLINE - 500)
       const { participant } = await request<Registration>([register, {
         ...registration('Minor'), under18: true, guardian_consent: true, map_count_consent: true,
       }], 'minor')
@@ -441,7 +516,7 @@ async function checkReviewRoutes() {
       requireThat(participant.public_listing_consent === 0 && participant.map_count_consent === 1 && await count() === 2,
         'map-only consent should count alongside the adult’s listing consent')
       await request(passport(participant.handle), '', 404, 'Not found')
-      mock.timers.setTime(+FINAL_DEADLINE)
+      mock.timers.setTime(+DEADLINE)
       await request([consent, { ...consents(true), map_count_consent: false }], 'minor', 400, 'Public listing is unavailable to under-18s')
       await request([consent, { ...consents(false), map_count_consent: 1 }], 'minor', 400, 'Invalid map count consent')
       await request([consent, consents(false, true)], 'minor')
@@ -455,7 +530,7 @@ async function checkReviewRoutes() {
     })
     await check('Roster edits still work on a legacy entry; content edits require new fields', async () => {
       requireThat(minor, 'fixture registration failed')
-      mock.timers.setTime(+FINAL_DEADLINE - 500)
+      mock.timers.setTime(+DEADLINE - 500)
       const path = entry('legacy')
       await request([path, { revision: 0, invite_handles: [minor.handle] }], 'existing')
       await request([path, { revision: 1, revoke_handles: [minor.handle] }], 'existing')
@@ -529,9 +604,9 @@ async function checkReviewRoutes() {
     })
     await check('An entry that crosses midnight before its final write is rejected', async () => {
       requireThat(lead && minor, 'fixture registration failed')
-      mock.timers.setTime(+FINAL_DEADLINE - 500)
+      mock.timers.setTime(+DEADLINE - 500)
       beforePrepare = (sql) => {
-        if (sql.includes('WHERE p.handle IN')) mock.timers.setTime(+FINAL_DEADLINE)
+        if (sql.includes('WHERE p.handle IN')) mock.timers.setTime(+DEADLINE)
       }
       try {
         await request([create, submission(4, [lead.handle])], 'minor', 400, 'The final deadline has passed')
@@ -553,13 +628,13 @@ async function checkReviewRoutes() {
         mock.timers.setTime(+week.opens - 250)
         const before = await rawRequest([challenges])
         const previews = await before.json() as MwmChallenge[]
-        requireThat(before.headers.get('X-Mwm-Refresh-In') === '250'
-          && before.headers.get('Cache-Control') === 'public, max-age=0'
-          && !('mustHave' in previews[week.id]!), 'challenge data could remain cached across release or leak early')
-        const detail = await rawRequest([`${challenges}/${week.slug}`])
-        requireThat(detail.headers.get('X-Mwm-Refresh-In') === '250'
-          && detail.headers.get('Cache-Control') === 'public, max-age=0'
-          && !('mustHave' in await detail.json()), 'detail route could remain cached across release or leak early')
+        requireThat(before.headers.get('X-Mwm-Refresh-In') === '60000'
+          && before.headers.get('Cache-Control') === 'public, max-age=30'
+          && !('mustHave' in previews[week.id]!), 'challenge data counted down to the release or leaked early')
+        const detail = await rawRequest([`${challenges}/${week.id}`])
+        requireThat(detail.headers.get('X-Mwm-Refresh-In') === '60000'
+          && detail.headers.get('Cache-Control') === 'public, max-age=30'
+          && !('mustHave' in await detail.json()), 'detail route counted down to the release or leaked early')
         await request([create, submission(week.id)], 'phase-maker', 400, 'Validation failed')
         mock.timers.setTime(+week.opens)
         const after = await rawRequest([challenges])
@@ -567,11 +642,11 @@ async function checkReviewRoutes() {
           && after.headers.get('X-Mwm-Submission-Phase') === 'open'
           && after.headers.get('X-Mwm-Open-Weeks') === WEEKS.slice(0, week.id + 1).map(item => item.id).join(','),
         'open selection missed an earlier challenge or included a sealed one')
-        const brief = await request<MwmChallenge>([`${challenges}/${week.slug}`], '')
-        requireThat('mustHave' in brief, 'released brief did not reach the detail route')
+        const released = await request<MwmChallenge>([`${challenges}/${week.slug}`], '')
+        requireThat('mustHave' in released, 'released brief did not reach the detail route')
         builds.push(await request<Revision>([create, submission(week.id)], 'phase-maker'))
       }
-      mock.timers.setTime(+FINAL_DEADLINE)
+      mock.timers.setTime(+DEADLINE)
       const closed = await rawRequest([challenges])
       requireThat(closed.headers.get('X-Mwm-Registration-Phase') === 'closed'
         && closed.headers.get('X-Mwm-Submission-Phase') === 'closed'
@@ -608,7 +683,7 @@ async function checkReviewRoutes() {
         && Date.parse(latest.review_due_at!) - Date.parse(String(log.created_at)) === REVIEW_HOURS * 3_600_000,
       'resubmission did not return to review with a new due time')
 
-      mock.timers.setTime(+FINAL_DEADLINE)
+      mock.timers.setTime(+DEADLINE)
       await request([invite(first.id), { action: 'accept' }], 'phase-teammate', 400, 'The final deadline has passed')
       await request([invite(first.id), { action: 'decline' }], 'phase-teammate')
       github = 'public'
@@ -650,6 +725,296 @@ async function checkReviewRoutes() {
       const csv = await exported.text()
       requireThat(exported.ok && csv.includes('"\'=Local proof demo"') && !csv.includes(pending.key),
         'CSV exported a formula or private proof key')
+    })
+    const MINUTE = 60_000
+    const at = (time: number | Date) => { mock.timers.setTime(+time); forgetMwmSprint() }
+    const ist = (local: string) => +istInstant(local)
+    const schedule = () => request<AdminSchedule>([adminChallenges], 'owner')
+    const save = async (week: number, change: object, status = 200, message?: string) => {
+      const current = (await schedule()).challenges[week]!
+      return request([adminChallenges, { ...current, ...change }], 'owner', status, message)
+    }
+    const setDeadline = async (deadline: unknown, status = 200, message?: string) =>
+      request([adminDeadline, { deadline, revision: (await schedule()).sprint.revision }], 'owner', status, message)
+    /** Status, headers and body: a leak anywhere in the response counts. */
+    const whole = async (route: Route, id = '') => {
+      const response = await rawRequest(route, id)
+      return { status: response.status, headers: response.headers,
+        text: [response.status, response.statusText, JSON.stringify([...response.headers]), await response.text()].join('\n') }
+    }
+    const open = [challenges, publicSprint, freshSprint, '/llms.txt', '/llms-full.txt'].map(path => [path] as Route)
+    const assertSealed = (text: string, week: (typeof WEEKS)[number], where: string) => {
+      const found = marks(week).filter(mark => text.toLowerCase().includes(mark.toLowerCase()))
+      requireThat(!found.length, `${where} gave away week ${week.id}: ${found.join(', ')}`)
+    }
+    await check('Until the millisecond a week opens, no response holds its name, brief, date or build day', async () => {
+      at(WEEKS[1]!.opens)
+      const { participant: member } = await request<Registration>([register, registration('Seal member')], 'seal-member')
+      await request([register, registration('Seal lead')], 'seal-lead')
+      for (const week of WEEKS.slice(2)) {
+        at(week.opens)
+        const team = await request<Revision>([create, submission(week.id, [member.handle])], 'seal-lead')
+        for (const before of [+week.opens - 3 * 60 * MINUTE, +week.opens - 1]) {
+          at(before)
+          const attempts: [Route, string, number][] = [
+            ...open.map((route): [Route, string, number] => [route, '', 200]),
+            [[`${challenges}/${week.id}`], '', 200], [[`${challenges}/${week.slug}`], '', 404], [me, 'seal-member', 200],
+            [[create, submission(week.id)], 'seal-member', 400],
+            [[uploadUrl, { week: week.id, contentType: 'video/mp4', size: 1024 }], 'seal-member', 400],
+            [[invite(team.id), { action: 'accept' }], 'seal-member', 400],
+          ]
+          for (const [route, id, status] of attempts) {
+            const response = await whole(route, id)
+            requireThat(response.status === status, `${route[0]} before week ${week.id}: HTTP ${response.status}`)
+            // A later week must stay hidden as well.
+            for (const sealed of WEEKS.slice(week.id)) assertSealed(response.text, sealed, route[0])
+          }
+          const [guess, nonsense] = [await whole([`${challenges}/${week.slug}`]), await whole([`${challenges}/no-such-week`])]
+          requireThat(guess.text === nonsense.text, 'a right guess of a sealed name answers differently from a wrong one')
+          const preview = await request([`${challenges}/${week.id}`], '')
+          requireThat(isDeepStrictEqual(preview, { id: week.id, label: SEALED, dropsAt: null }), 'a sealed week shows more than "To be revealed"')
+        }
+        at(week.opens)
+        const list = await request<MwmChallenge[]>([challenges], '')
+        const detail = await request<MwmChallenge>([`${challenges}/${week.slug}`], '')
+        for (const shown of [list[week.id]!, detail]) {
+          requireThat(shown.label === week.title && shown.dropsAt === week.opens.toISOString() && JSON.stringify(shown).includes(brief(week.id)),
+            `week ${week.id} was held back at its reveal`)
+        }
+        const { weeks } = await request<SprintInfo>([publicSprint], '')
+        requireThat(isDeepStrictEqual(weeks[week.id], { id: week.id, title: week.title, short: week.short, opens: week.opens.toISOString(), build: week.build }),
+          `the schedule held back week ${week.id}`)
+        requireThat((await whole(['/llms.txt'])).text.includes(week.title) && (await whole(['/llms-full.txt'])).text.includes(week.build!.event),
+          `llms.txt held back week ${week.id}`)
+        await request([uploadUrl, { week: week.id, contentType: 'video/mp4', size: 1024 }], 'seal-member')
+        await request([invite(team.id), { action: 'accept' }], 'seal-member')
+        for (const later of WEEKS.slice(week.id + 1)) for (const route of open) assertSealed((await whole(route)).text, later, route[0])
+      }
+    })
+    await check('Refresh and cache headers are the same at every moment while a week is sealed', async () => {
+      const flat = async (paths: string[], when: string, refresh = '60000', maxAge = 30) => {
+        for (const path of paths) {
+          const { headers } = await whole([path])
+          requireThat(headers.get('X-Mwm-Refresh-In') === refresh && headers.get('Cache-Control') === `public, max-age=${maxAge}`,
+            `${path} ${when}: ${headers.get('X-Mwm-Refresh-In')}, ${headers.get('Cache-Control')}`)
+        }
+      }
+      for (const week of WEEKS.slice(2)) {
+        for (const before of [180 * MINUTE, 8 * MINUTE, MINUTE / 2, 1]) {
+          at(+week.opens - before)
+          await flat([challenges, `${challenges}/${week.id}`], `${before} ms before week ${week.id}`)
+        }
+      }
+      // The other boundaries are public, so they may shorten the wait.
+      at(+REGISTRATION_OPENS - 10_000)
+      await flat([challenges], 'before registration', '10000', 10)
+      sqlite.exec('UPDATE mwm_challenges SET opens_at = NULL WHERE week = 4')
+      try {
+        at(+WEEKS[4]!.opens - 1)
+        await flat([challenges, `${challenges}/4`], 'with an unscheduled week')
+        at(+DEADLINE - 10_000)
+        await flat([challenges, `${challenges}/4`], 'before the deadline', '10000', 10)
+      } finally {
+        sqlite.prepare('UPDATE mwm_challenges SET opens_at = ? WHERE week = 4').run(WEEKS[4]!.opens.toISOString())
+      }
+    })
+    await check('A warm cache may show a reveal up to 30 s late, never early, and ?fresh=1 shows it on time', async () => {
+      const week = WEEKS[3]!
+      const cached = [publicSprint, '/llms.txt', '/llms-full.txt'].map(path => [path] as Route)
+      const shown = async (path: string) => (await request<SprintInfo>([path], '')).weeks[3]!.title === week.title
+      const reveal = +week.opens + 15_000
+      // Set the clock alone, without at(): these reads must use the copy that is already cached.
+      const tick = (time: number) => mock.timers.setTime(time)
+      try {
+        at(+week.opens - 10_000)
+        for (const route of cached) assertSealed((await whole(route)).text, week, route[0])
+        // An organizer on another isolate postpones the week, so this isolate keeps its cached copy.
+        sqlite.prepare('UPDATE mwm_challenges SET opens_at = ? WHERE week = 3').run(new Date(reveal).toISOString())
+        for (const time of [+week.opens, reveal - 1]) {
+          tick(time)
+          for (const route of [...cached, [freshSprint], [challenges]] as Route[]) assertSealed((await whole(route)).text, week, `${route[0]} at the old time`)
+        }
+        const fresh = await whole([freshSprint])
+        requireThat(fresh.headers.get('Cache-Control') === 'no-store', 'a fresh schedule can be cached')
+        tick(reveal)
+        requireThat(await shown(freshSprint), '?fresh=1 missed the exact instant')
+        assertSealed((await whole([freshSprint])).text, WEEKS[4]!, freshSprint)
+        tick(+week.opens - 10_000 + 30_000)
+        for (const route of cached) requireThat((await whole(route)).text.includes(week.title), `${route[0]} was more than 30 s old`)
+        publicAllowed = false
+        await request([freshSprint], '', 429)
+        requireThat(await shown(publicSprint), 'the cached schedule needs the limiter')
+      } finally {
+        publicAllowed = true
+        sqlite.prepare('UPDATE mwm_challenges SET opens_at = ? WHERE week = 3').run(week.opens.toISOString())
+        forgetMwmSprint()
+      }
+    })
+    const editing = ist('2026-12-25T12:00')
+    await check('Only organizers can read or edit the schedule, and only from this site', async () => {
+      at(editing)
+      const before = await schedule()
+      for (const route of [[adminChallenges], [adminChallenges, before.challenges[3]!], [adminDeadline, before.sprint]] as Route[]) {
+        for (const [id, status, message] of [['', 401, 'Sign in required'], ['phase-maker', 403, 'Organizer access required']] as const) {
+          const response = await whole(route, id)
+          requireThat(response.status === status && response.text.includes(message), `${route[0]} as ${id || 'guest'}: HTTP ${response.status}`)
+          for (const week of WEEKS.slice(3)) assertSealed(response.text, week, route[0])
+        }
+        // A read changes nothing, so it needs no Origin check; without CORS headers another site cannot see the answer.
+        if (route[1]) await request(route, 'owner', 403, 'Origin not allowed', { Origin: 'https://invalid.example' })
+        else requireThat(!(await rawRequest(route, 'owner', { Origin: 'https://invalid.example' })).headers.has('Access-Control-Allow-Origin'), 'another site can read the schedule')
+      }
+      const read = await whole([adminChallenges], 'owner')
+      requireThat(read.headers.get('Cache-Control') === 'private, no-store', 'sealed weeks could be cached')
+      requireThat(isDeepStrictEqual(await schedule(), before), 'a refused edit was saved')
+      requireThat(before.sprint.deadline === '2027-01-20' && before.challenges[3]!.reveal === FIXTURES[1].reveal
+        && before.challenges[3]!.title === WEEKS[3]!.title && before.challenges[3]!.buildDate === WEEKS[3]!.build!.date, 'the editor got the wrong schedule')
+    })
+    await check('An edit records its author, and a stale revision cannot overwrite it', async () => {
+      const stale = 'The schedule changed. Refresh and try again.'
+      const before = await schedule()
+      const week = before.challenges[2]!
+      await save(2, { title: ' New title ', stretch: ['One', ' ', 'Two'] })
+      const after = (await schedule()).challenges[2]!
+      requireThat(after.title === 'New title' && after.stretch.join() === 'One,Two' && after.revision === week.revision + 1
+        && after.updated_by === ownerEmail && after.updated_at === new Date(editing).toISOString(), 'edit was not recorded')
+      await request([adminChallenges, { ...week, title: 'Stale' }], 'owner', 409, stale)
+      requireThat((await schedule()).challenges[2]!.title === 'New title', 'a stale edit overwrote a newer one')
+      requireThat((await request<SprintInfo>([publicSprint], '')).weeks[2]!.title === 'New title', 'the public title did not follow the edit at once')
+      await save(2, { title: '' }, 400, 'Title is required')
+      await save(2, { mustHave: [] }, 400, 'Must have needs at least one line')
+      await save(2, { title: week.title, stretch: week.stretch })
+      await setDeadline('2027-01-22')
+      const moved = (await schedule()).sprint
+      requireThat(moved.deadline === '2027-01-22' && moved.revision === before.sprint.revision + 1 && moved.updated_by === ownerEmail, 'deadline edit was not recorded')
+      await request([adminDeadline, before.sprint], 'owner', 409, stale)
+      requireThat((await schedule()).sprint.deadline === '2027-01-22', 'a stale deadline overwrote a newer one')
+      await setDeadline(before.sprint.deadline)
+      await save(3, { title: 'Sealed rename' })
+      for (const route of open) requireThat(!(await whole(route)).text.includes('Sealed rename'), `${route[0]} showed the new name of a sealed week`)
+      await save(3, { title: WEEKS[3]!.title })
+    })
+    await check('Reveal times stay ordered, in the future and before the deadline; an opened week keeps its time', async () => {
+      at(editing + MINUTE)
+      const fixed = 'This week has already opened, so its reveal time is fixed'
+      for (const reveal of ['2027-01-05T10:00', '']) await save(2, { reveal }, 400, fixed)
+      await save(2, { buildWhat: 'Changed after opening' })
+      await save(2, { buildWhat: WEEKS[2]!.build!.what })
+      for (const reveal of [istLocal(new Date()), '2026-12-22T10:00']) {
+        const { statusMessage } = await save(3, { reveal }, 400) as { statusMessage: string }
+        requireThat(statusMessage.startsWith('The reveal time must be in the future'), 'a reveal could be set in the past')
+      }
+      for (const reveal of [FIXTURES[2].reveal, '2027-01-19T10:00']) await save(3, { reveal }, 400, 'Weeks must open in order')
+      await save(4, { reveal: '2027-01-21T00:00' }, 400, 'The reveal time must be before the final deadline')
+      at(editing + 3 * MINUTE)
+      for (const reveal of ['2027-02-30T10:00', '2027-01-08', '08/01/2027 10:00', null]) await save(3, { reveal }, 400, 'Choose a valid reveal date and time')
+      await setDeadline('2027-01-17', 400, 'The final deadline must be after every reveal time')
+      await save(4, { reveal: '2027-01-18T00:00' })
+      await setDeadline('2027-01-17', 400, 'The final deadline must be after every reveal time') // exactly on the reveal
+      await setDeadline('2027-02-30', 400, 'Choose a valid final deadline')
+      await save(4, { reveal: FIXTURES[2].reveal })
+      requireThat((await schedule()).challenges.every(({ opens }, i) => opens === WEEKS[i]!.opens.toISOString()), 'a refused time was saved')
+    })
+    await check('A save that loses a race with another organizer changes nothing', async () => {
+      at(editing + 5 * MINUTE)
+      const race = async (statement: string, other: string, attempt: () => Promise<unknown>) => {
+        const row = () => JSON.stringify([sqlite.prepare('SELECT * FROM mwm_challenges ORDER BY week').all(), sqlite.prepare('SELECT * FROM mwm_sprint').all()])
+        const before = row()
+        let expected = ''
+        beforePrepare = (sql) => {
+          if (!sql.startsWith(statement) || expected) return
+          sqlite.exec(other)
+          expected = row()
+        }
+        try {
+          await attempt()
+          requireThat(expected && row() === expected, 'the losing save was written')
+        } finally {
+          beforePrepare = () => {}
+          for (const { id, opens } of WEEKS) sqlite.prepare('UPDATE mwm_challenges SET opens_at = NULL WHERE week = ? AND opens_at != ?').run(id, opens.toISOString())
+          for (const { id, opens } of WEEKS) sqlite.prepare('UPDATE mwm_challenges SET opens_at = ? WHERE week = ?').run(opens.toISOString(), id)
+          sqlite.prepare('UPDATE mwm_sprint SET final_deadline = ?').run(DEADLINE.toISOString())
+        }
+        requireThat(row() === before, 'fixture was not restored')
+      }
+      const message = 'The schedule changed. Refresh and try again.'
+      const later = () => save(3, { reveal: '2027-01-12T10:00' }, 409, message)
+      await race('UPDATE mwm_challenges', "UPDATE mwm_challenges SET opens_at = '2027-01-12T01:00:00.000Z' WHERE week = 4", later)
+      await race('UPDATE mwm_challenges', "UPDATE mwm_sprint SET final_deadline = '2027-01-07T18:30:00.000Z'", later)
+      await race('UPDATE mwm_challenges', "UPDATE mwm_challenges SET opens_at = '2026-12-25T01:00:00.000Z' WHERE week = 3", later)
+      await race('UPDATE mwm_sprint', "UPDATE mwm_challenges SET opens_at = '2027-01-19T20:00:00.000Z' WHERE week = 4", () => setDeadline('2027-01-19', 409, message))
+    })
+    await check('A moved, postponed or unscheduled reveal decides at once what is open', async () => {
+      at(editing + 7 * MINUTE)
+      await request([register, registration('Moved')], 'moved-maker')
+      const sealed = async (week: number) => {
+        await request([create, submission(week as WeekId)], 'moved-maker', 400, 'Validation failed')
+        for (const route of open) assertSealed((await whole(route)).text, WEEKS[week]!, route[0])
+      }
+      await save(3, { reveal: '2027-01-05T21:05' })
+      at(ist('2027-01-05T21:05') - 1)
+      await sealed(3)
+      at(ist('2027-01-05T21:05'))
+      requireThat(JSON.stringify(await request([challenges], '')).includes(brief(3)), 'the moved week did not open')
+      await request([create, submission(3)], 'moved-maker')
+
+      await save(4, { reveal: '' })
+      const cleared = (await schedule()).challenges[4]!
+      requireThat(cleared.reveal === '' && cleared.opens === null && cleared.title === WEEKS[4]!.title, 'unscheduling lost the draft')
+      at(+WEEKS[4]!.opens + MINUTE)
+      await sealed(4)
+      await save(4, { reveal: '2027-01-19T18:30' })
+      at(ist('2027-01-19T18:30') - 1)
+      await sealed(4)
+      at(ist('2027-01-19T18:30'))
+      await request([create, submission(4)], 'moved-maker')
+    })
+    await check('Moving the deadline closes and reopens submissions, uploads and registration at once', async () => {
+      const upload: Route = [uploadUrl, { week: 4, contentType: 'video/mp4', size: 1024 }]
+      at(ist('2027-01-20T09:00'))
+      await setDeadline('2027-01-18', 400)
+      await setDeadline('2027-01-21')
+      at(+DEADLINE) // the old deadline
+      const { participant } = await request<Registration>([register, registration('Extended')], 'extended-maker')
+      requireThat(participant.id, 'registration did not follow the new deadline')
+      await request(upload, 'extended-maker')
+      await request([create, submission(4)], 'extended-maker')
+      const { deadline } = await request<SprintInfo>([publicSprint], '')
+      requireThat(+new Date(deadline) === +DEADLINE + 24 * 60 * MINUTE && (await whole(['/llms.txt'])).text.includes('21 January 2027'), 'the public deadline did not move')
+
+      at(+DEADLINE - MINUTE)
+      await setDeadline('2027-01-20')
+      at(DEADLINE)
+      await request([register, registration('Too late')], 'late-maker', 400, 'Registration is closed')
+      await request(upload, 'extended-maker', 400, 'Choose an open challenge week')
+      await request([create, submission(3)], 'extended-maker', 400, 'The final deadline has passed')
+      requireThat((await rawRequest([challenges])).headers.get('X-Mwm-Open-Weeks') === '', 'weeks are still open after the deadline')
+      await setDeadline('2027-01-20', 400, 'The final deadline must be in the future')
+      await setDeadline('2027-01-23')
+      await request([create, submission(3)], 'extended-maker')
+      await setDeadline('2027-01-21')
+    })
+    await check('Without the tables nothing opens, and pages fall back to what was announced', async () => {
+      at(+WEEKS[4]!.opens + MINUTE)
+      for (const table of ['mwm_challenges', 'mwm_sprint']) {
+        sqlite.exec(`ALTER TABLE ${table} RENAME TO ${table}_gone`)
+        forgetMwmSprint()
+        const logged = mock.method(console, 'error', () => {})
+        try {
+          for (const [route, id] of [[[challenges], ''], [[`${challenges}/4`], ''], [[create, submission(4)], 'seal-member'], [[register, registration('No table')], 'no-table']] as [Route, string][]) {
+            const { status, text } = await whole(route, id)
+            requireThat([500, 503].includes(status), `${route[0]} without ${table}: HTTP ${status}`)
+            for (const week of WEEKS.slice(2)) assertSealed(text, week, route[0])
+          }
+          const shown = await request<SprintInfo>([publicSprint], '')
+          requireThat(isDeepStrictEqual(shown, { deadline: DEADLINE.toISOString(),
+            weeks: DEFAULT_SPRINT.weeks.map(({ id, title, short, opens, build }) => ({ id, title, short, opens: opens?.toISOString() ?? null, build })) }), 'fallback schedule is wrong')
+        } finally {
+          logged.mock.restore()
+          sqlite.exec(`ALTER TABLE ${table}_gone RENAME TO ${table}`)
+          forgetMwmSprint()
+        }
+      }
     })
     await check('Only the authenticated bootstrap owner is protected from revocation', async () => {
       sqlite.prepare('INSERT INTO admin_users (clerk_user_id, email, organizer) VALUES (?, ?, 1)').run('former', ownerEmail)
@@ -831,7 +1196,8 @@ async function main() {
     }
   })
   const now = new Date()
-  const open = WEEKS.filter((week) => weekIsOpen(week, now))
+  const { weeks, deadline } = toSprint((await api<SprintInfo>(['/api/mwm/sprint'])).data)
+  const open = weeks.filter((week) => weekIsOpen(week, now, deadline))
   const week = open.at(-1)?.id
   requireThat(week !== undefined, 'no challenge week is open on the current schedule')
   await check('Upload rollout flag and attachment expiry', async () => {
@@ -976,7 +1342,7 @@ async function checkFindings(session: string, participantId: string, week: WeekI
   if (firstOpen !== week) {
     second = await makeEntry(session, firstOpen)
   } else {
-    const closed = WEEKS.find((item) => item.id !== week && !weekIsOpen(item, new Date()))
+    const closed = DEFAULT_SPRINT.weeks.find((item) => item.id !== week)
     requireThat(closed, 'no alternate challenge week exists')
     second = { id: randomUUID(), revision: 0 }
     d1(`INSERT INTO mwm_entries (id, lead_id, week, team_name, project_title, summary, repo_url, bom_cost_inr,

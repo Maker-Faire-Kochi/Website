@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BUILD_DAYS, DOC_CHECKLIST, HOST_KIT } from '~~/shared/mwm/schedule'
+import { DOC_CHECKLIST, HOST_KIT, istDay, istMidnight, SEALED } from '~~/shared/mwm/schedule'
 import { CONTACT_EMAIL } from '~/composables/useCountdown'
 import MwmSprintNav from '~/modules/mwm/components/MwmSprintNav.vue'
 import { useMwmConfig } from '~/modules/mwm/composables/useMwmConfig'
@@ -11,6 +11,7 @@ useBreadcrumbs([{ name: 'Make with Makey', path: '/makewithmakey' }, { name: 'Ho
 const { templateUrl } = useMwmConfig()
 const sheet = useTemplateRef<HTMLElement>('sheet')
 useReveal(sheet)
+const weeks = useMwmWeeks()
 </script>
 
 <template>
@@ -43,9 +44,15 @@ useReveal(sheet)
           <section class="sheet-ruled" data-reveal>
             <div class="hbox"><h2 class="display-2">Build-day schedule</h2></div>
             <dl class="host-list">
-              <div v-for="day in BUILD_DAYS" :key="day.iso">
-                <dt><time :datetime="day.iso">{{ day.date }}</time> · {{ day.event }}</dt>
-                <dd>{{ day.what }}</dd>
+              <div v-for="{ id, build } in weeks" :key="id">
+                <template v-if="build">
+                  <dt><time :datetime="build.date">{{ istDay(istMidnight(build.date)) }}</time> · {{ build.event }}</dt>
+                  <dd>{{ build.what }}</dd>
+                </template>
+                <template v-else>
+                  <dt>Week {{ id }}</dt>
+                  <dd>{{ SEALED }}</dd>
+                </template>
               </div>
             </dl>
           </section>

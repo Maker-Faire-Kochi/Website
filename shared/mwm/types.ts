@@ -9,7 +9,7 @@ export interface MwmBrief {
   whyHere: string
 }
 
-export type MwmChallengePreview = { id: WeekId, label: string, dropsAt: string }
+export type MwmChallengePreview = { id: WeekId, label: string, /** null until it opens */ dropsAt: string | null, short?: string }
 export type MwmChallenge = MwmChallengePreview | (MwmChallengePreview & MwmBrief)
 
 export interface MwmInvitation {

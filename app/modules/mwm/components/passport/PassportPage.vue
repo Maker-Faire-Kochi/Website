@@ -133,7 +133,7 @@ if (!props.clone) watchEffect(() => { if (props.page === 'visas') ctx.visasEl.va
             :to="w.stamp && b.published && !clone ? `/makewithmakey/entry/${w.stamp.entry_id}` : undefined"
             :aria-label="w.stamp && b.published && !clone ? `Week ${w.id}: ${w.title}, published build` : undefined"
             :style="slotStyle(w.id, w.stamp?.entry_id, !w.stamp)">
-            <StampMark v-if="w.stamp" :week="w.id" :seed-id="w.stamp.entry_id"
+            <StampMark v-if="w.stamp" :week="w.id" :title="w.title" :seed-id="w.stamp.entry_id"
               :date="w.stamp.stamped_at ? stampDate(new Date(w.stamp.stamped_at)) : ''"
               :pressing="!clone && ctx.pressing.value.has(w.stamp.entry_id)"
               :style="{ '--ppm-delay': ctx.pressDelay.value.get(w.stamp.entry_id) }"

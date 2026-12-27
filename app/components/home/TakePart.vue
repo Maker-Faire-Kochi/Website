@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { EVENT } from '~~/shared/faire'
-import { SPRINT_DATES } from '~~/shared/mwm/schedule'
+import { sprintDates } from '~~/shared/mwm/schedule'
 
 /**
  * Three ways in, on blue, after the visitor has seen what the faire holds;
  * then the direct call to makers. The one red key on the field is the action.
  */
+const sprint = useMwmSprint()
 const invitations = [
   {
     title: 'Exhibit',
@@ -49,7 +50,7 @@ const invitations = [
           </p>
           <p class="copy call-text">
             Join <a href="/makewithmakey" class="sprint-link">Make with Makey</a>, the free online
-            build sprint running {{ SPRINT_DATES }}.
+            build sprint running {{ sprintDates(sprint) }}.
           </p>
         </div>
         <a :href="EVENT.registerUrl" class="key key-red call-key">Register</a>

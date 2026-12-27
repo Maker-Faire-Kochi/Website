@@ -14,43 +14,95 @@ const istDayFormatter = new Intl.DateTimeFormat('en-GB', {
 
 export const istDay = (date: Date) => istDayFormatter.format(date).replace(',', '')
 export const REGISTRATION_OPENS = ist('2026-11-20T00:00:00')
-// The entire published 23:59 minute is included.
-export const FINAL_DEADLINE = ist('2027-01-21T00:00:00')
-export const FINAL_MINUTE = new Date(FINAL_DEADLINE.getTime() - 60_000)
-export const FINAL_LABEL = istDay(FINAL_MINUTE) + ', 23:59 IST'
-const FINAL_DATE_LONG = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-}).format(FINAL_MINUTE)
 
 export type WeekId = 0 | 1 | 2 | 3 | 4
+export const WEEK_IDS: readonly WeekId[] = [0, 1, 2, 3, 4]
 
-export interface Week {
+/** The Maker Corners build day that goes with a week. `date` is an IST day, "2026-12-26". */
+export interface BuildDay { date: string, event: string, what: string }
+
+/** A week as JSON. `opens` is an ISO instant; null when it is not scheduled, or when the public may not know it yet. */
+export interface WeekInfo {
   id: WeekId
-  slug: string
   title: string
   short: string
-  opens: Date
+  opens: string | null
+  build: BuildDay | null
+}
+export interface Week extends Omit<WeekInfo, 'opens'> {
+  slug: string
+  opens: Date | null
   opensLabel: string
 }
+export interface SprintInfo { weeks: readonly WeekInfo[], deadline: string }
+export interface Sprint { weeks: readonly Week[], deadline: Date }
 
-export const WEEKS: readonly Week[] = ([
-  { id: 0, slug: 'hello-maker', title: 'Hello Maker', short: 'Warm-up', date: '2026-12-14' },
-  { id: 1, slug: 'capture-the-conversation', title: 'Capture the conversation', short: 'Conversations', date: '2026-12-21' },
-  { id: 2, slug: 'To be revealed', title: 'To be revealed', short: 'To be revealed', date: '2099-01-01' },
-  { id: 3, slug: 'To be revealed', title: 'To be revealed', short: 'To be revealed', date: '2099-01-01' },
-  { id: 4, slug: 'To be revealed', title: 'To be revealed', short: 'To be revealed', date: '2099-01-01' },
-] as const).map(({ date, ...week }) => {
-  const opens = ist(date + 'T00:00:00')
-  return { ...week, opens, opensLabel: istDay(opens) }
+/** All anyone outside the organizing team sees of a week before it opens: no name, no date, no build day. */
+export const SEALED = 'To be revealed'
+
+const slugify = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+export function toWeek({ id, title, short, opens, build }: WeekInfo): Week {
+  const date = opens ? new Date(opens) : null
+  return { id, slug: slugify(title), title, short, build, opens: date, opensLabel: date ? istDay(date) : SEALED }
+}
+export const toSprint = ({ weeks, deadline }: SprintInfo): Sprint => ({ weeks: weeks.map(toWeek), deadline: new Date(deadline) })
+
+export const isRevealed = (week: Week, now: Date) => week.opens !== null && now >= week.opens
+/** The public view of the schedule at `now`. Everything that leaves the server goes through this. */
+export const publicSprint = ({ weeks, deadline }: Sprint, now: Date): SprintInfo => ({
+  deadline: deadline.toISOString(),
+  weeks: weeks.map((week) => isRevealed(week, now)
+    ? { id: week.id, title: week.title, short: week.short, opens: week.opens!.toISOString(), build: week.build }
+    : { id: week.id, title: SEALED, short: SEALED, opens: null, build: null }),
 })
 
-const sprintDate = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric',
+/**
+ * The live schedule is in D1 (`mwm_challenges`, `mwm_sprint`), edited at /admin/challenges. Pages read it with
+ * `useMwmSprint()`, the server with `readMwmSprint()`. This copy is what a page shows if D1 cannot be read.
+ * THIS REPOSITORY IS PUBLIC: only what has already been announced goes here. Never an unopened week.
+ */
+const sealed = (id: WeekId): WeekInfo => ({ id, title: SEALED, short: SEALED, opens: null, build: null })
+export const DEFAULT_SPRINT: Sprint = toSprint({
+  deadline: ist('2027-01-21T00:00:00').toISOString(),
+  weeks: [
+    { id: 0, title: 'Hello Maker', short: 'Warm-up', opens: ist('2026-12-14T00:00:00').toISOString(),
+      build: { date: '2026-12-14', event: 'Kick-off and Week 0', what: 'Hello Maker warm-up, ESP32 and sensor basics, 3D printing, open-source contributions, project documentation and an introduction to makerspaces' } },
+    { id: 1, title: 'Capture the conversation', short: 'Conversations', opens: ist('2026-12-21T00:00:00').toISOString(),
+      build: { date: '2026-12-26', event: 'Capture the conversation', what: 'Week 1 build day, with mentors on hand' } },
+    sealed(2), sealed(3), sealed(4),
+  ],
 })
-export const SPRINT_DATES = sprintDate.format(WEEKS[1]!.opens) + ' to ' + sprintDate.format(FINAL_MINUTE)
 
-export const HACKTOBERFEST = [
-  { row: 'When', theirs: 'October 2026', ours: SPRINT_DATES },
+/** The deadline is an instant (midnight); the last whole minute before it is what people are told. */
+export const finalMinute = ({ deadline }: Sprint) => new Date(deadline.getTime() - 60_000)
+export const finalLabel = (sprint: Sprint) => istDay(finalMinute(sprint)) + ', 23:59 IST'
+
+/** "2026-12-21": the IST day of an instant, as `<input type="date">` wants it. */
+export const istDate = (at: Date) => new Date(at.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10)
+/** "2026-12-21T18:30": the IST wall clock of an instant, for `<input type="datetime-local">`. */
+export const istLocal = (at: Date) => new Date(at.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 16)
+export const istInstant = (local: string) => ist(`${local}:00`)
+export const istMidnight = (date: string) => ist(`${date}T00:00:00`)
+/** Submissions run through this whole day. */
+export const deadlineInstant = (date: string) => new Date(istMidnight(date).getTime() + 86_400_000)
+export const deadlineDate = (deadline: Date) => istDate(new Date(deadline.getTime() - 1))
+
+const format = (at: Date | null, options: Intl.DateTimeFormatOptions) =>
+  at ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', ...options }).format(at) : SEALED
+/** "21 December 2026 to 20 January 2027" */
+export function sprintDates(sprint: Sprint) {
+  const long = { day: 'numeric', month: 'long', year: 'numeric' } as const
+  return `${format(sprint.weeks[1]!.opens, long)} to ${format(finalMinute(sprint), long)}`
+}
+/** "21 Dec – 20 Jan", or with the years. */
+export function sprintSpan(sprint: Sprint, withYear = false) {
+  const short: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', ...(withYear && { year: 'numeric' }) }
+  return `${format(sprint.weeks[1]!.opens, short)} – ${format(finalMinute(sprint), short)}`
+}
+
+export const hacktoberfest = (sprint: Sprint) => [
+  { row: 'When', theirs: 'October 2026', ours: sprintDates(sprint) },
   { row: 'How to take part', theirs: 'In-person Fests and online open-source AI activities', ours: 'Four weekly challenges online, with build days in Kochi and Calicut' },
   { row: 'What earns rewards', theirs: 'Collect virtual stickers by taking part in activities', ours: 'Each accepted challenge build moves you up the ladder: sticker, button badge, PCB badge, T-shirt' },
   { row: 'Physical rewards', theirs: 'Qualifying online participants get swag by mail', ours: 'Claim earned rewards in person at Maker Faire Kochi' },
@@ -71,7 +123,7 @@ export const SOFTWARE_CHECKLIST = [
   { id: 'bom', section: 'Bill of materials', needs: 'Every part with quantity, cost in ₹ and where to buy it; the total cost' },
   { id: 'build_steps', section: 'Build steps', needs: 'Numbered steps with photos, detailed enough to reproduce' },
   { id: 'code_and_files', section: 'Code and files', needs: 'Source code and applicable design files under an open licence' },
-  { id: 'proof_it_works', section: 'Proof it works', needs: 'Evidence that meets the challenge brief, such as a transcript shared with consent or installation photos and To be revealed readings collected over 72 hours. Keep reviewer-only proof videos private.' },
+  { id: 'proof_it_works', section: 'Proof it works', needs: 'Evidence that meets the challenge brief, such as a transcript shared with consent or photos of it in use and the readings it collected. Keep reviewer-only proof videos private.' },
   { id: 'what_we_learned', section: 'What we learned', needs: "What broke, what you'd change, what's next" },
   { id: 'credits_and_ai', section: 'Credits and AI use', needs: 'Libraries, tutorials and people you built on; which AI tools you used and for what' },
 ] as const
@@ -157,28 +209,20 @@ export const RUBRIC = [
 
 export const REMIX_BONUS = 10
 
-export const BUILD_DAYS = ([
-  { iso: '2026-12-14', event: 'Kick-off and Week 0', what: 'Hello Maker warm-up, ESP32 and sensor basics, 3D printing, open-source contributions, project documentation and an introduction to makerspaces' },
-  { iso: '2026-12-26', event: 'Capture the conversation', what: 'Week 1 build day, with mentors on hand' },
-  { iso: '2099-01-01', event: 'To be revealed', what: 'Week 2 build day' },
-  { iso: '2099-01-01', event: 'To be revealed', what: 'Week 3 build day' },
-  { iso: '2099-01-01', event: 'To be revealed', what: 'Week 4 build day' },
-] as const).map(day => ({ ...day, date: istDay(ist(day.iso + 'T00:00:00')) }))
-
-export const WEEKLY_RHYTHM = [
+export const weeklyRhythm = (sprint: Sprint) => [
   { day: 'Monday', text: 'Challenge drop, with a live session explaining the brief.' },
   { day: 'Saturday', text: 'Maker Corners build days in Kochi and Calicut.' },
-  { day: FINAL_LABEL, text: 'Final submissions close, followed by a recap of accepted builds and the leaderboard.' },
+  { day: finalLabel(sprint), text: 'Final submissions close, followed by a recap of accepted builds and the leaderboard.' },
 ] as const
 
-export const RULES = [
+export const rules = (sprint: Sprint) => [
   'Anyone can enter, from anywhere. Enter solo or as a duo. Each person can be on one team per challenge.',
   'Submit one build per team per challenge. Build it during the sprint and document any reuse of your earlier code or parts.',
   'AI tools are allowed. Name the tools and explain how you used them in your write-up.',
   'For Weeks 1–4, submit a public GitHub repository, a working demo video link, a live demo link where applicable, your team details and total BOM cost. Choose whether we may feature your build at Maker Faire Kochi.',
   'Keep private proof videos out of your public repository. Under-18s need permission from a parent or guardian to enter and claim rewards.',
   'Copied or spam entries are marked not accepted. Two such entries disqualify the participant.',
-  'All challenges stay open after release until ' + FINAL_DATE_LONG + ' at 23:59 IST.',
+  'All challenges stay open after release until ' + format(finalMinute(sprint), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' at 23:59 IST.',
   'A reviewer checks your build against the brief and documentation checklist and responds within ' + REVIEW_HOURS + ' hours. If it needs changes, revise and resubmit before the final deadline.',
 ] as const
 
@@ -247,28 +291,28 @@ export const PROOF_VIDEO = {
 } as const
 
 /** A week is open for submissions from its drop until the final deadline. */
-export function weekIsOpen(week: Week, now: Date): boolean {
-  return now >= week.opens && now < FINAL_DEADLINE
+export function weekIsOpen(week: Week, now: Date, deadline: Date): boolean {
+  return isRevealed(week, now) && now < deadline
 }
 
-export function registrationIsOpen(now: Date): boolean {
-  return now >= REGISTRATION_OPENS && now < FINAL_DEADLINE
+export function registrationIsOpen(now: Date, deadline: Date): boolean {
+  return now >= REGISTRATION_OPENS && now < deadline
 }
 
 export type WindowPhase = 'upcoming' | 'open' | 'closed'
 
-export function sprintWindows(now: Date) {
-  const phase = (opens: Date): WindowPhase =>
-    now < opens ? 'upcoming' : now < FINAL_DEADLINE ? 'open' : 'closed'
+export function sprintWindows(now: Date, { weeks, deadline }: Sprint) {
+  const phase = (opens: Date | null): WindowPhase =>
+    !opens || now < opens ? 'upcoming' : now < deadline ? 'open' : 'closed'
   return {
     registration: phase(REGISTRATION_OPENS),
-    submissions: phase(WEEKS[0]!.opens),
+    submissions: phase(weeks[0]!.opens),
   }
 }
 
 /** Compatibility flag for stored entries and older API clients. */
-export function isOnTime(week: Week, at: Date): boolean {
-  return week.id !== 0 && weekIsOpen(week, at)
+export function isOnTime(week: Week, at: Date, deadline: Date): boolean {
+  return week.id !== 0 && weekIsOpen(week, at, deadline)
 }
 
 export type Phase =
@@ -277,10 +321,9 @@ export type Phase =
   | { kind: 'judging' }
 
 /** Where the sprint is at `now`. The latest dropped challenge is "the week". */
-export function currentPhase(now: Date): Phase {
-  if (now < WEEKS[0]!.opens) return { kind: 'before', next: WEEKS[0]! }
-  if (now >= FINAL_DEADLINE) return { kind: 'judging' }
-  const i = WEEKS.findLastIndex((w) => now >= w.opens)
-  const week = WEEKS[i]!
-  return { kind: 'week', week, next: WEEKS[i + 1] ?? null }
+export function currentPhase(now: Date, { weeks, deadline }: Sprint): Phase {
+  const i = weeks.findLastIndex(week => isRevealed(week, now))
+  if (i < 0) return { kind: 'before', next: weeks[0]! }
+  if (now >= deadline) return { kind: 'judging' }
+  return { kind: 'week', week: weeks[i]!, next: weeks[i + 1] ?? null }
 }

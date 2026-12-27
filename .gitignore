@@ -30,3 +30,6 @@ supabase/.temp
 !.env.example
 
 .wrangler/
+
+# Unreleased challenge briefs (this repository is public)
+server/database/private/

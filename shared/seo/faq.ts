@@ -4,7 +4,7 @@
  * `npm run test:seo` checks every question appears in its component.
  */
 import { EVENT, SITE_ORIGIN } from '../faire'
-import { FINAL_LABEL } from '../mwm/schedule'
+import { finalLabel, type Sprint } from '../mwm/schedule'
 import type { Faq } from './jsonld'
 
 export const FAIRE_FAQ: readonly Faq[] = [
@@ -23,7 +23,7 @@ export const FAIRE_FAQ: readonly Faq[] = [
   },
 ]
 
-export const SPRINT_FAQ: readonly Faq[] = [
+export const sprintFaq = (sprint: Sprint): readonly Faq[] => [
   { q: 'Is it free, and can I join alone?', a: 'Yes to both. Build on your own or with one registered teammate.' },
   {
     q: 'I’ve never built anything. Can I join?',
@@ -31,7 +31,7 @@ export const SPRINT_FAQ: readonly Faq[] = [
   },
   {
     q: 'Do I have to finish all four weeks?',
-    a: `No. Start with any open brief. Each accepted build from Weeks 1 to 4 earns the next goody, and all of them stay open until ${FINAL_LABEL}.`,
+    a: `No. Start with any open brief. Each accepted build from Weeks 1 to 4 earns the next goody, and all of them stay open until ${finalLabel(sprint)}.`,
   },
   {
     q: 'Do I need to live in Kochi?',
