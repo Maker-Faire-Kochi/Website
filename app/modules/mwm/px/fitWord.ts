@@ -4,11 +4,12 @@ import type { ObjectDirective } from 'vue'
 export function fitWord(el: HTMLElement) {
   const box = el.parentElement
   if (!box || !el.getClientRects().length) return
-  el.style.removeProperty('--p'); el.style.overflowWrap = el.style.hyphens = ''
+  el.style.removeProperty('--p'); el.style.overflowWrap = el.style.hyphens = el.style.letterSpacing = ''
   const room = () => box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight) - parseFloat(getComputedStyle(box).borderRightWidth)
   let p = Math.round(parseFloat(getComputedStyle(el).fontSize) / 18.6667)
   const wide = () => el.getBoundingClientRect().left + el.scrollWidth > room() + 1 || el.scrollWidth > el.clientWidth + 1
   while (p > 2 && wide()) el.style.setProperty('--p', --p + 'px')
+  if (wide()) el.style.letterSpacing = '-1px'
   if (wide()) { el.style.hyphens = 'auto'; el.style.overflowWrap = 'anywhere' } // the smallest size is still too wide: break the word
 }
 const watching = new WeakMap<HTMLElement, ResizeObserver>()

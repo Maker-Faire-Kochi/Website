@@ -42,6 +42,10 @@ await Promise.all([[1440, 900], [390, 844]].map(async ([w, h]) => {
       const sum = norm(b.summary.split('. ').at(-1)).replace(/ /g, ''); if (!text.includes(sum)) bad.push(`open week ${b.id}'s one-line brief is not shown`)
     }
     if (document.querySelector('.walk.flat')) bad.push('the walk fell back to its plain column: something does not fit its board')
+    for (const h of document.querySelectorAll('#challenges h3, [data-stop=challenges] h3')) for (const t of [h, ...h.querySelectorAll('*')].flatMap(e => [...e.childNodes]).filter(n => n.nodeType === 3)) for (const m of t.data.matchAll(/\S+/g)) {
+      const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length)
+      if (m[0] !== 'Communications' && new Set([...r.getClientRects()].filter(c => c.width).map(c => Math.round(c.top))).size > 1) bad.push(`"${m[0]}" is split over two lines`)
+    }
     for (const h of document.querySelectorAll('#challenges h3, [data-stop=challenges] h3')) if (h.offsetWidth && h.scrollWidth > h.clientWidth + 1) bad.push(`"${h.textContent.trim()}" is wider than its box`)
     if (briefs.some(b => !b.dropsAt) && !text.includes('toberevealed')) bad.push('nothing says what is "to be revealed"')
     for (const id of ['hero', 'rewards', 'challenges', 'how', 'where', 'passport', 'faire', 'faq']) if (!document.getElementById(id)) bad.push('no anchor #' + id)

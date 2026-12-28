@@ -381,8 +381,13 @@
 }
 :where(.look-walk) .wk-weeks .wk-lead, :where(.look-walk) .wk-weeks .wk-lead * { white-space: normal; }
 @media (min-width: 1100px) {
-  :where(.look-walk) .wk-weeks .pile.full .crate { padding: var(--u); }
-  :where(.look-walk) .wk-weeks .pile.full .slip { padding: 9px 7px; }
+  :where(.look-walk) .wk-weeks .pile .crate, :where(.look-walk) .wk-weeks .pile .crate.sealed { padding: var(--u); }
+  :where(.look-walk) .wk-weeks .pile .slip { padding: 9px 7px; }
   :where(.look-walk) .walk .is-now.later .px-art { display: none; }
   :where(.look-walk) .is-now.later h3 { grid-column: 1 / -1; }
+}
+@media (min-width: 1100px) and (max-width: 1240px) {
+  :where(.look-walk) .wk-weeks .crate.is-now { flex: 1.9 1 0; }
+  :where(.look-walk) .wk-weeks .crate:not(.is-now, .sealed) { flex: 1.45 1 0; }
+  :where(.look-walk) .wk-weeks .pile .slip { padding: 8px 4px; }
 }
