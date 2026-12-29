@@ -12,7 +12,6 @@ const props = defineProps<{ scene: Scene }>()
 const el = ref<HTMLCanvasElement>()
 const { state } = useMotion()
 let grid: Grid | null = null, u = 4, ready = false, seen = false, raf = 0, last = -1, t0 = 0
-const pointer = { x: -1, y: -1, down: false }
 
 function size() {
   const c = el.value, box = c?.parentElement
@@ -30,21 +29,18 @@ function paint(force = false) {
   const n = Math.floor(t * 12.5)
   if (!force && n === last) return
   last = n
-  const r = el.value!.parentElement!.getBoundingClientRect()
   grid.g.imageSmoothingEnabled = false
-  props.scene.draw({ g: grid, w: grid.w, h: grid.h, t: n / 12.5, n, still, u, through: Math.max(0, Math.min(1, -r.top / Math.max(1, r.height - innerHeight))), pointer })
+  props.scene.draw({ g: grid, w: grid.w, h: grid.h, t: n / 12.5, n, still, u })
 }
 const tick = () => { raf = requestAnimationFrame(tick); paint() }
 const run = () => { cancelAnimationFrame(raf); if (seen && ready && state.value === 'running') tick(); else paint(true) }
-const move = (e: PointerEvent) => { const r = el.value!.getBoundingClientRect(); pointer.x = Math.floor((e.clientX - r.left) / u); pointer.y = Math.floor((e.clientY - r.top) / u) }
 
 onMounted(async () => {
   const ro = new ResizeObserver(size)
   ro.observe(el.value!.parentElement!)
   const io = new IntersectionObserver(([e]) => { seen = !!e?.isIntersecting; run() }, { rootMargin: '10% 0px' })
   io.observe(el.value!)
-  addEventListener('pointermove', move, { passive: true })
-  onUnmounted(() => { ro.disconnect(); io.disconnect(); removeEventListener('pointermove', move); cancelAnimationFrame(raf) })
+  onUnmounted(() => { ro.disconnect(); io.disconnect(); cancelAnimationFrame(raf) })
   await Promise.all([loadKit(), document.fonts.load('20px "Jersey 10"').catch(() => {}), props.scene.load?.()])
   ready = true; t0 = performance.now()
   size(); run()

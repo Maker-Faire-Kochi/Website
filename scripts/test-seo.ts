@@ -57,6 +57,8 @@ const visit = readFileSync(new URL('../app/components/home/VisitFaq.vue', import
 const landing = readFileSync(new URL('../app/modules/mwm/landing/MwmLanding.vue', import.meta.url), 'utf8')
 assert(FAIRE_FAQ.every(({ q }) => visit.includes(q)), 'every Faire FAQ question is shown in VisitFaq.vue')
 assert(sprintFaq(DEFAULT_SPRINT).every(({ q }) => landing.includes(q)), 'every Sprint FAQ question is shown in MwmLanding.vue')
+const walk = readFileSync(new URL('../app/modules/mwm/px/content.ts', import.meta.url), 'utf8')
+assert(sprintFaq(DEFAULT_SPRINT).every(({ q }) => walk.includes(q)), 'every Sprint FAQ question is shown on the 8-bit landing (px/content.ts)')
 const crumbs = roundTrip(breadcrumbList([{ name: 'Make with Makey', path: '/makewithmakey' }]))
 assert(crumbs.itemListElement.length === 2 && crumbs.itemListElement[0].item === SITE_ORIGIN + '/' && crumbs.itemListElement[1].position === 2, 'BreadcrumbList starts at Home, positions from 1')
 

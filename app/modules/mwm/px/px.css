@@ -1,4 +1,4 @@
-/* The 8-bit dimension's own tokens and the few parts all four layouts share. Everything hangs under .px8, so nothing leaks
+/* The 8-bit dimension's own tokens and the parts the page and its opening share. Everything hangs under .px8, so nothing leaks
    into the other sprint pages. Fonts: Jersey 10 (headlines) and the real IBM Plex Mono (everything small), both OFL. */
 @font-face { font-family: 'Jersey 10'; font-weight: 400; font-display: block; src: url(~/assets/fonts/mwm8/jersey-10.woff2) format('woff2'); }
 @font-face { font-family: 'Plex 8'; font-weight: 500; font-display: swap; src: url(~/assets/fonts/mwm8/plex-mono-500.woff2) format('woff2'); }

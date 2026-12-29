@@ -1,5 +1,5 @@
 /** Drawings the kit doesn't have, made on its grid from its own parts: the sticker, the passport, the stamps. */
-import { ctxOf, mk, motion, NAVY, outline, piece, RED, trim, WHITE, word, YEL } from './kit'
+import { motion, NAVY, outline, piece, RED, trim, WHITE, word, YEL } from './kit'
 import { Grid } from './grid'
 
 const GOLD = '#fdb731'
@@ -33,14 +33,12 @@ function sealed() {
   paste(g, word('?', NAVY), 9, 18); g.board(29, 20, 11, 9, { fill: WHITE }); g.rect(31, 23, 7, 1, NAVY); g.rect(31, 25, 5, 1, NAVY)
   return g.cv
 }
-const crop = (c: HTMLCanvasElement, x: number, y: number, w: number, h: number) => { const o = mk(w, h); ctxOf(o).drawImage(c, -x, -y); return o }
 /** The die-cut sticker: Makey cheering, with a white edge. */
 const sticker = async () => outline(trim((await motion('Hooray', 'Front-right'))[18]!), WHITE, 2)
-const makeyHead = async () => trim(crop(trim((await motion('Thumbs-up', 'Front-right'))[0]!), 0, 0, 60, 24))
 function star() { const g = Grid.make(9, 9); g.put('Star', 0, 0); return g.cv }
 
 export const ART = {
-  sticker, passport, sealed, makeyHead, star,
+  sticker, passport, sealed, star,
   'stamp-0': () => stamp(0, true), 'stamp-1': () => stamp(1, true), 'stamp-2': () => stamp(2, true), 'stamp-3': () => stamp(3, true), 'stamp-4': () => stamp(4, true),
   'place-0': () => stamp(0, false), 'place-1': () => stamp(1, false), 'place-2': () => stamp(2, false), 'place-3': () => stamp(3, false), 'place-4': () => stamp(4, false),
   pico: () => piece('Pico-breadboard'),

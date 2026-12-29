@@ -1,5 +1,5 @@
 /**
- * Every word of the Make with Makey landing, once. The four 8-bit layouts all read it, so none can lose a fact.
+ * Every word of the Make with Makey landing, once. The 8-bit page (../looks/) reads it.
  * The words are the ones already published on the print landing (../landing/MwmLanding.vue). **bold** and [link](href)
  * are read by PxRich.vue. The FAQ questions must match shared/seo/faq.ts (npm run test:seo).
  * THIS REPOSITORY IS PUBLIC: never name an unopened week here. Weeks come from useWeeks().

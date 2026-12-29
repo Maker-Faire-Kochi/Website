@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import MwmEightBit from '~/modules/mwm/looks/MwmEightBit.vue'
-import { isLook } from '~/modules/mwm/looks/looks'
 import { SPRINT_PATH } from '~~/shared/site-pages'
 import { sprintDates } from '~~/shared/mwm/schedule'
 import { communityPartners, FAIRE_ID, faqPage, organization, SPRINT_ID, sprintEvent, sprintHowTo, webPage, website } from '~~/shared/seo/jsonld'
@@ -9,10 +8,8 @@ import { sprintFaq } from '~~/shared/seo/faq'
 definePageMeta({ layout: false })
 useHead({ meta: [{ name: 'referrer', content: 'strict-origin' }] })
 
-// While the four 8-bit layouts wait for a choice: ?look=walk|map|console|os, and ?look=print is the page as it was.
-const asked = useRoute().query.look
-const print = asked === 'print'
-const look = isLook(asked) ? asked : 'walk'
+// ?look=print is the page as it was before the 8-bit one, kept to compare the two.
+const print = useRoute().query.look === 'print'
 const MwmLanding = defineAsyncComponent(() => import('~/modules/mwm/landing/MwmLanding.vue'))
 
 const sprint = useMwmSprint()
@@ -46,5 +43,5 @@ onMounted(() => {
 
 <template>
   <MwmLanding v-if="print" />
-  <MwmEightBit v-else :look="look" />
+  <MwmEightBit v-else />
 </template>

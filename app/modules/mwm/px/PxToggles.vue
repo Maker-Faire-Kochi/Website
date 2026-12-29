@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Sound (off until pressed) and Pause (WCAG 2.2.2: stops every world on the page). Each layout styles the two buttons itself. */
+/** Sound (off until pressed) and Pause (WCAG 2.2.2: stops every world on the page). The page styles the two buttons itself. */
 import { usePxSound } from './sound'
 
 defineProps<{ buttonClass?: string }>()

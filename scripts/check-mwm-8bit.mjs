@@ -1,5 +1,5 @@
-// Does an 8-bit layout of /makewithmakey say everything? Needs the dev server.
-//   node scripts/check-mwm-8bit.mjs <look> [--open=4] [--base=http://127.0.0.1:3017]
+// Does the 8-bit /makewithmakey say everything? Needs the dev server.
+//   node scripts/check-mwm-8bit.mjs [--open=4] [--base=http://127.0.0.1:3017]
 // --open=4 rehearses the page with weeks 0 to 4 open, under made-up names.
 // Checks, at 1440 and 390 px: every string and link of px/content.ts is in the page as text; the five weeks, with the open
 // ones linked and nothing said about sealed ones; the shared anchors; one h1, headings in order; no sideways scroll from
@@ -8,8 +8,7 @@ import { chromium } from 'playwright-core'
 import { mwmFeed } from './mwm-feed.mjs'
 import { chromePath } from './chrome-path.mjs'
 
-const [look, ...rest] = process.argv.slice(2), base = rest.find(a => a.startsWith('--base='))?.slice(7) || 'http://127.0.0.1:3017'
-if (!look) { console.error('usage: node scripts/check-mwm-8bit.mjs <look>'); process.exit(2) }
+const rest = process.argv.slice(2), base = rest.find(a => a.startsWith('--base='))?.slice(7) || 'http://127.0.0.1:3017'
 const { briefs, serve } = await mwmFeed(rest.find(a => a.startsWith('--open='))?.slice(7)), bad = []
 const browser = await chromium.launch({ executablePath: chromePath() })
 await Promise.all([[1440, 900], [390, 844]].map(async ([w, h]) => {
@@ -17,7 +16,7 @@ await Promise.all([[1440, 900], [390, 844]].map(async ([w, h]) => {
   page.on('pageerror', e => bad.push(`${w}: page error: ${e.message}`))
   page.on('console', m => /Hydration/.test(m.text()) && bad.push(`${w}: ${m.text().slice(0, 200)}`))
   await serve(page)
-  await page.goto(`${base}/makewithmakey?look=${look}&intro=0`, { waitUntil: 'load' })
+  await page.goto(`${base}/makewithmakey?intro=0`, { waitUntil: 'load' })
   await page.waitForFunction(() => window.__content, null, { timeout: 20000 }); await page.waitForTimeout(1200)
   const found = await page.evaluate(({ briefs }) => {
     const bad = [], root = document.querySelector('.px8'), norm = s => s.replace(/[\u00a0\s]+/g, ' ').replace(/\u2011/g, '-').trim().toLowerCase()
@@ -61,5 +60,5 @@ await Promise.all([[1440, 900], [390, 844]].map(async ([w, h]) => {
   if (w === 1440) for (const v of [320, 390, 768, 1024, 1440, 1920]) { await page.setViewportSize({ width: v, height: v < 700 ? 700 : 900 }); await page.waitForTimeout(200); const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); if (o > 0) bad.push(`${v} px wide: scrolls sideways by ${o}px`) }
 }))
 await browser.close()
-console.log(bad.length ? `${look}: ${bad.length} problems\n` + bad.join('\n') : `${look}: says everything, no problems`)
+console.log(bad.length ? `${bad.length} problems\n` + bad.join('\n') : 'says everything, no problems')
 process.exit(bad.length ? 1 : 0)

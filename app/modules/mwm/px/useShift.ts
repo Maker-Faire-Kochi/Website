@@ -1,4 +1,4 @@
-/** Is the opening still covering the page? A layout keeps its hero Makey out while it is: the opening brings him in. */
+/** Is the opening still covering the page? The walk keeps its hero Makey out while it is: the opening brings him in. */
 export const shifting = () => import.meta.client && document.documentElement.classList.contains('px-shift')
 const plays = ref(0)
 export const useShiftPlays = () => plays
