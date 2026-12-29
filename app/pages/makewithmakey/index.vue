@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import MwmLanding from '~/modules/mwm/landing/MwmLanding.vue'
+import MwmEightBit from '~/modules/mwm/looks/MwmEightBit.vue'
 import { SPRINT_PATH } from '~~/shared/site-pages'
 import { sprintDates } from '~~/shared/mwm/schedule'
 import { communityPartners, FAIRE_ID, faqPage, organization, SPRINT_ID, sprintEvent, sprintHowTo, webPage, website } from '~~/shared/seo/jsonld'
@@ -7,6 +7,10 @@ import { sprintFaq } from '~~/shared/seo/faq'
 
 definePageMeta({ layout: false })
 useHead({ meta: [{ name: 'referrer', content: 'strict-origin' }] })
+
+// ?look=print is the page as it was before the 8-bit one, kept to compare the two.
+const print = useRoute().query.look === 'print'
+const MwmLanding = defineAsyncComponent(() => import('~/modules/mwm/landing/MwmLanding.vue'))
 
 const sprint = useMwmSprint()
 const title = 'Make with Makey — Online Build Sprint | Maker Faire Kochi'
@@ -38,5 +42,6 @@ onMounted(() => {
 </script>
 
 <template>
-  <MwmLanding />
+  <MwmLanding v-if="print" />
+  <MwmEightBit v-else />
 </template>

@@ -271,6 +271,19 @@ in `app/composables/useCountdown.ts`.
   - Errors must not name a sealed week's date, and a week's slug only resolves once it has opened.
   - An opened week's reveal time cannot be changed. Edits are guarded by `revision` (409 when stale).
   - **Apply `0011` before deploying the code that reads it**, or every gate answers 503.
+- **The landing is one long walk in the 8-bit dimension** (`app/modules/mwm/looks/`, chosen 2026-12-29 from four layouts):
+  scrolling walks Makey along one landscape, dawn to night (`walk/`: `plan.ts` the stops, `world.ts` the scenery). A screen too
+  short for the boards, or no script, gets a plain column (`.flat`). `?look=print` shows the page before it (`landing/`, below).
+  The parts are in `app/modules/mwm/px/`: every published word is in `px/content.ts`, the weeks come from `px/useWeeks.ts`, and the opening in
+  which Evil Makey shifts the page is `px/PxIntro.vue` (`?intro=1` plays it, `?intro=0` leaves it out; it runs once per
+  session and not with reduced motion). Pixels are drawn one per cell and enlarged by a whole number; nothing glides or blurs.
+  Its CSS stays under `.look-walk`.
+  - `npm run sync:challenges` copies the weeks the live site has opened into the LOCAL D1. Without it, `npm run dev` shows
+    `DEFAULT_SPRINT`.
+  - `node scripts/check-mwm-8bit.mjs [--open=4]` checks that the page says everything, with the live weeks or with a
+    rehearsal of later ones. `node scripts/shot-mwm.mjs <folder>` takes pictures.
+  - The art is baked from the campaign repo's kit by `scripts/bake-mwm-8bit.mjs`. The kit names every week, sealed ones too:
+    never bake a challenge title.
 - **Clerk accounts, shared instance with admin.** Google + email code. `app/composables/useClerkLazy.ts`
   loads Clerk on demand. `app/modules/mwm/composables/useMwmAccount.ts` starts from a neutral SSR shell
   and reads `/api/mwm/me` after mount. `__client_uat` is only a load hint. Sign in, register once with a
@@ -413,8 +426,8 @@ in `app/composables/useCountdown.ts`.
   `server/middleware/csp.ts`. Check production-build `[csp-report]` logs from `/api/csp-report` and
   exercise sign-in, R2 and normal site pages before switching the header to `Content-Security-Policy`
   there. A document keeps its CSP through client navigation.
-- **The landing (2026-12-25): one screen per section.** `app/pages/makewithmakey/index.vue` renders
-  `app/modules/mwm/landing/MwmLanding.vue` with `layout: false`: Hero, `#rewards`, `#challenges`, `#how`, `#where`,
+- **The print landing (2026-12-25), now only at `?look=print`: one screen per section.** `app/pages/makewithmakey/index.vue`
+  renders `app/modules/mwm/landing/MwmLanding.vue` with `layout: false`: Hero, `#rewards`, `#challenges`, `#how`, `#where`,
   `#passport`, `#faire`, `#faq`, footer, plus its own top bar and full-screen index. The old landing's anchors map in
   `MOVED` (index.vue). Files in `landing/`: static markup, `landing.css`, `fonts.css` (self-hosted Google files),
   `landing.js` (plain DOM code, runs once), `booklet.ts` → `booklet.worker.ts` → `drawBooklet.ts` (the 3D passport).
