@@ -84,6 +84,7 @@ It also has a community events list and a map of Kerala (`/makewithmakey/events`
   uploaded, plus the official logos as PNG and PDF
 - `/admin`: organizers-only dashboard for responses, sprint reviews and event requests
 - `/register` and `/join`: redirect to the registration page
+- `/cfp`: redirects to the [call for proposals form](https://tally.so/r/xVp5av)
 
 ## Tech stack
 
