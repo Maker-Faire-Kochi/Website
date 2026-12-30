@@ -83,7 +83,7 @@ It also has a community events list and a map of Kerala (`/makewithmakey/events`
 - `/media-pack`: make an “I’m going” share card from your own photo, drawn in the browser and never
   uploaded, plus the official logos as PNG and PDF
 - `/admin`: organizers-only dashboard for responses, sprint reviews and event requests
-- `/register`: redirects to the registration page
+- `/register` and `/join`: redirect to the registration page
 
 ## Tech stack
 
