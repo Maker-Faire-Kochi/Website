@@ -69,8 +69,9 @@ export default defineNuxtConfig({
    * the browser before any dashboard HTML is painted (no SSR leak of shell).
    */
   routeRules: {
-    // makerfaire.in/register: the short link to the Faire's registration page (302, so it can move).
+    // makerfaire.in/register and /join: short links to the Faire's registration page (302, so it can move).
     '/register': { redirect: { to: EVENT.registerUrl, statusCode: 302 } },
+    '/join': { redirect: { to: EVENT.registerUrl, statusCode: 302 } },
     '/admin': { ssr: false, headers: { 'X-Robots-Tag': 'noindex' } },
     '/admin/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex' } },
     '/lab/**': { headers: { 'X-Robots-Tag': 'noindex' } },
