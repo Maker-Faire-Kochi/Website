@@ -72,6 +72,8 @@ export default defineNuxtConfig({
     // makerfaire.in/register and /join: short links to the Faire's registration page (302, so it can move).
     '/register': { redirect: { to: EVENT.registerUrl, statusCode: 302 } },
     '/join': { redirect: { to: EVENT.registerUrl, statusCode: 302 } },
+    // makerfaire.in/cfp: short link to the call for proposals form (302, so the form can change).
+    '/cfp': { redirect: { to: 'https://tally.so/r/xVp5av', statusCode: 302 } },
     '/admin': { ssr: false, headers: { 'X-Robots-Tag': 'noindex' } },
     '/admin/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex' } },
     '/lab/**': { headers: { 'X-Robots-Tag': 'noindex' } },
