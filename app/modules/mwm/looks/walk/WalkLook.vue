@@ -36,13 +36,13 @@ const others = computed(() => weeks.value.filter(w => w.id !== current.value))
 const beside = computed(() => current.value < 4 ? current.value + 1 : current.value - 1)
 const place = (id: string) => c.value.where.places.find(p => p.id === id)!
 
-const root = ref<HTMLElement>(), road = ref<HTMLElement>(), stage = ref<HTMLElement>(), track = ref<HTMLElement>(), menu = ref<HTMLDialogElement>()
+const root = ref<HTMLElement>(), road = ref<HTMLElement>(), stage = ref<HTMLElement>(), track = ref<HTMLElement>(), menu = ref<HTMLDialogElement>(), bar = ref<HTMLElement>()
 const under = ref<{ redraw: () => void }>(), over = ref<{ redraw: () => void }>()
 const spot = ref('')
 const flat = ref(false), land = ref({ x: 0, up: FEET_UP, k: 1 })
 const anchors = PLAN.map((p, i) => ({ id: p.id, style: `--d:${STARTS.d[i]};--m:${STARTS.m[i]}` }))
 
-let H = 1, W = 1, u = 5, top0 = 0, lastX = 0, idle: ReturnType<typeof setTimeout> | undefined, raf = 0, glide = 0, touching = false, away = 1
+let tall = false, H = 1, W = 1, u = 5, top0 = 0, lastX = 0, idle: ReturnType<typeof setTimeout> | undefined, raf = 0, glide = 0, touching = false, away = 1
 const N = () => TOTAL[cam.set]
 const target = (panel: number) => top0 + Math.round(panel * H)
 
@@ -58,7 +58,32 @@ function follow() {
   track.value.style.transform = `translate3d(${-x * u}px,0,0)`
   under.value?.redraw(); over.value?.redraw()
 }
-const onScroll = () => { raf ||= requestAnimationFrame(follow) }
+/** Where the visitor is: a stop, and how far to the next one. Kept so a new window width can put them back. */
+let mark = { i: 0, f: 0 }, width = 0
+const stops = () => [0, ...[...root.value!.querySelectorAll('.wk-anchor, #faq, .wk-end')].map(e => e.getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight]
+function note() {
+  const s = stops(), i = Math.max(0, s.findLastIndex(t => t <= scrollY + 1))
+  mark = { i, f: (scrollY - s[i]!) / Math.max(1, (s[i + 1] ?? s[i]!) - s[i]!) }
+}
+/** The bar floats over the walk's sky; over the column, the questions and the footer it needs a ground. */
+const solid = () => bar.value?.classList.toggle('solid', flat.value ? scrollY > 4 : road.value!.getBoundingClientRect().bottom < bar.value.offsetHeight)
+const onScroll = () => { if (innerWidth === width) note(); solid(); raf ||= requestAnimationFrame(follow) }
+/** A phone's address bar also fires resize: only a new width moves the visitor. */
+function onResize() {
+  const moved = innerWidth !== width, was = mark
+  // an address bar leaves one step of the walk as it was: the plain column has nothing to redo then
+  if (!moved && flat.value && parseFloat(getComputedStyle(road.value!, '::before').height) === H) return
+  measure()
+  if (!moved) return
+  nextTick(() => {
+    const s = stops()
+    let top = s[was.i]! + was.f * ((s[was.i + 1] ?? s[was.i]!) - s[was.i]!)
+    // the Faire is the last board: a second screen of it on one width must not land half on the questions on another
+    if (!flat.value && was.i === PLAN.length) top = Math.min(top, s[was.i + 1]! - stage.value!.clientHeight)
+    halt(); scrollTo({ top, behavior: 'instant' })
+    width = innerWidth; mark = was; solid(); follow()
+  })
+}
 
 /** He never stops between two boards: when the scrolling stops, he walks on (or back) to the next one. */
 function rest() {
@@ -84,7 +109,9 @@ function measure() {
   if (!root.value || !road.value || !stage.value || !track.value) return
   flat.value = false; root.value.classList.remove('flat')
   u = parseFloat(getComputedStyle(root.value).getPropertyValue('--u')) || 5
-  W = stage.value.clientWidth; H = stage.value.clientHeight
+  W = stage.value.clientWidth
+  const S = stage.value.clientHeight // what is visible; H is one step of the walk
+  H = parseFloat(getComputedStyle(road.value, '::before').height) || S
   cam.set = matchMedia('(min-width: 1100px)').matches ? 'd' : 'm'
   cam.pw = Math.ceil(W / u)
   root.value.style.setProperty('--pw', cam.pw * u + 'px'); track.value.style.transform = 'none'
@@ -93,7 +120,7 @@ function measure() {
   const t = track.value.getBoundingClientRect(), wide = cam.set === 'd'
   /** A box in cells: x along the track, rows from the top of the stage. */
   const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: (r.left - t.left) / u, r: (r.right - t.left) / u, t: (r.top - t.top) / u, b: (r.bottom - t.top) / u } }
-  const words = [...track.value.querySelectorAll('[data-words]')].map(box).filter(b => b.r > b.l), rows = H / u
+  const words = [...track.value.querySelectorAll('[data-words]')].map(box).filter(b => b.r > b.l), rows = S / u
   // the river's far bank lies right under the words of its two panels; on wide screens the buildings stand on it
   root.value.style.removeProperty('--shore')
   const shore = [...track.value.querySelectorAll('[data-shore]')].map(e => box(e).b)
@@ -116,7 +143,9 @@ function measure() {
   cam.stands = stands
   // nothing may stick out of its panel, or hang below the grass
   tight ||= [...track.value.querySelectorAll<HTMLElement>('[data-fit]')].some((e) => { const b = box(e), i = Math.floor((b.l + b.r) / 2 / cam.pw), n = Number(e.dataset.fit) || 1; return b.b > rows - BASE + 1.5 || b.l < i * cam.pw - 1 || b.r > (i + n) * cam.pw + 1 || e.scrollWidth > e.clientWidth + 2 * u })
-  if (H < 560 || tight) { flat.value = true; root.value.classList.add('flat'); track.value.style.transform = '' }
+  // judged with the address bar showing, so the page does not change shape as the bar comes and goes
+  if (Math.abs(S - H) < 2 || innerWidth !== width) tall = H < 560 || tight
+  if (tall) { flat.value = true; root.value.classList.add('flat'); track.value.style.transform = '' }
   const s0 = stands[0]
   cam.p = 0; if (s0) land.value = { x: s0.x * u, up: s0.up, k: s0.k }
   nextTick(() => { // anchors follow the sections in the plain column
@@ -143,19 +172,20 @@ function here() {
 let ro: ResizeObserver | undefined, gone = false
 onUnmounted(() => {
   gone = true; ro?.disconnect(); halt(); clearTimeout(idle); cancelAnimationFrame(raf)
-  removeEventListener('scroll', onScroll); removeEventListener('wheel', free); removeEventListener('keydown', free); removeEventListener('pointerdown', free); removeEventListener('touchstart', down); removeEventListener('touchend', up); removeEventListener('touchcancel', up); removeEventListener('resize', measure); removeEventListener('px-landed', follow)
+  removeEventListener('scroll', onScroll); removeEventListener('wheel', free); removeEventListener('keydown', free); removeEventListener('pointerdown', free); removeEventListener('touchstart', down); removeEventListener('touchend', up); removeEventListener('touchcancel', up); removeEventListener('resize', onResize); removeEventListener('px-landed', follow)
 })
 onMounted(async () => {
   await Promise.all(['500 16px "Plex 8"', '600 16px "Plex 8"', '20px "Jersey 10"'].map(f => document.fonts.load(f))).catch(() => {}) // measured with the real faces
   if (gone) return
   pin = location.hash.slice(1) // a deep link was resolved before the panels had their size
   measure()
+  width = innerWidth
   // the boards grow when their art and the week cards arrive: measure again, once per frame
   let due = 0
   ro = new ResizeObserver(() => { due ||= requestAnimationFrame(() => { due = 0; if (!gone) measure() }) })
   for (const b of root.value!.querySelectorAll('[data-fit]')) ro.observe(b)
   const o = { passive: true } as const
-  addEventListener('scroll', onScroll, o); addEventListener('wheel', free, o); addEventListener('keydown', free); addEventListener('pointerdown', free); addEventListener('touchstart', down, o); addEventListener('touchend', up, o); addEventListener('touchcancel', up, o); addEventListener('resize', measure)
+  addEventListener('scroll', onScroll, o); addEventListener('wheel', free, o); addEventListener('keydown', free); addEventListener('pointerdown', free); addEventListener('touchstart', down, o); addEventListener('touchend', up, o); addEventListener('touchcancel', up, o); addEventListener('resize', onResize)
   addEventListener('px-landed', follow)
 })
 watch(() => weeks.value.map(w => w.title + w.summary).join(), () => nextTick(measure))
@@ -163,7 +193,7 @@ watch(() => weeks.value.map(w => w.title + w.summary).join(), () => nextTick(mea
 
 <template>
   <div ref="root" class="walk" :class="{ flat }" :style="`--nd:${TOTAL.d};--nm:${TOTAL.m}`">
-    <header class="wk-bar">
+    <header ref="bar" class="wk-bar">
       <a href="#hero" class="wk-logo" aria-label="Maker Faire Kochi, to the start"><img :src="logo" alt="Maker Faire Kochi"></a>
       <div class="wk-tools">
         <PxToggles button-class="wk-soft wk-wide" />

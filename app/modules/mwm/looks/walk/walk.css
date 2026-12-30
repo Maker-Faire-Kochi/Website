@@ -47,9 +47,11 @@
 :where(.look-walk) .wk-menu .px-btn { justify-self: start; }
 
 /* the road */
-:where(.look-walk) .wk-road { position: relative; height: calc(var(--nm) * 100svh); }
+:where(.look-walk) .wk-road { position: relative; height: calc(var(--nm) * 100svh + 100lvh - 100svh); }
+/* One step of the walk is the screen with the address bar showing, and stays so. The stage follows what is visible, so no strip opens under the ground when the bar slides away. */
+:where(.look-walk) .wk-road::before { content: ''; position: absolute; width: 0; height: 100svh; visibility: hidden; }
 :where(.look-walk) .wk-anchor { position: absolute; left: 0; top: calc(var(--m) * 100svh); width: 1px; height: 1px; }
-:where(.look-walk) .wk-stage { position: sticky; top: 0; height: 100svh; overflow: clip; background: #a9daf5; }
+:where(.look-walk) .wk-stage { position: sticky; top: 0; height: 100svh; height: 100dvh; overflow: clip; background: #a9daf5; }
 :where(.look-walk) .wk-track { position: absolute; inset: 0 auto 0 0; display: flex; will-change: transform; }
 :where(.look-walk) .wk-track > section { display: flex; flex: none; }
 :where(.look-walk) .wk-over { z-index: 5; }
@@ -242,7 +244,7 @@
   :where(.look-walk) .wk-logo img { height: 36px; }
   :where(.look-walk) .wk-tools { gap: 8px; }
   :where(.look-walk) .walk .wk-key { padding: 0 12px; font-size: 14px; }
-  :where(.look-walk) .wk-road { height: calc(var(--nd) * 100svh); }
+  :where(.look-walk) .wk-road { height: calc(var(--nd) * 100svh + 100lvh - 100svh); }
   :where(.look-walk) .wk-anchor { top: calc(var(--d) * 100svh); }
   :where(.look-walk) .only-m { display: none; } :where(.look-walk) .only-d { display: block; }
   :where(.look-walk) .pan.join { display: flex; }
@@ -390,4 +392,43 @@
   :where(.look-walk) .wk-weeks .crate.is-now { flex: 1.9 1 0; }
   :where(.look-walk) .wk-weeks .crate:not(.is-now, .sealed) { flex: 1.45 1 0; }
   :where(.look-walk) .wk-weeks .pile .slip { padding: 8px 4px; }
+}
+
+/* over the column, the questions and the footer the bar needs its own ground, or the words run through it */
+:where(.look-walk) .wk-bar.solid { background: #a9daf5; border-bottom: var(--u) solid var(--navy); pointer-events: auto; }
+:where(.look-walk) .walk.flat .wk-anchor { scroll-margin-top: var(--bar); } /* a section opened from a link starts under the bar, not behind it */
+
+/* narrow phones: the logo keeps clear of the keys, the four prizes share the width, the dates stack */
+@media (max-width: 379px) {
+  :where(.look-walk) .walk .wk-bar { gap: 8px; }
+  :where(.look-walk) .walk .wk-logo img { height: 18px; }
+  :where(.look-walk) .walk .wk-tools { gap: 4px; }
+  :where(.look-walk) .walk .wk-tools .wk-key { padding: 0 6px; }
+  :where(.look-walk) .walk .stall ol { grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr)); padding: 0; }
+  :where(.look-walk) .walk .stall li { min-width: 0; }
+  :where(.look-walk) .walk .stall li p { font-size: 12px; letter-spacing: -.06em; }
+}
+@media (max-width: 359px) {
+  :where(.look-walk) .walk .wk-dates { grid-template-columns: minmax(0, 1fr); }
+  :where(.look-walk) .walk .wk-dates > div + div { border-left: 0; border-top: var(--u) solid var(--lav); margin-top: 6px; padding-top: 6px; }
+}
+
+/* "Your town?": the toolbox sits beside the button, never on it */
+@media (max-width: 1099px) {
+  :where(.look-walk) .walk .place.town { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: end; }
+  :where(.look-walk) .walk .place.town > * { grid-column: 1 / -1; }
+  :where(.look-walk) .walk .place.town > .px-btn { grid-column: 1; }
+  :where(.look-walk) .walk .place.town > .art { grid-column: 2; position: static; }
+}
+
+/* a phone on its side: the Register button belongs on the first screen */
+@media (min-width: 540px) and (max-height: 520px) {
+  :where(.look-walk) .walk { --h1: 4px; --cl: 2px; --fs: 14px; }
+  :where(.look-walk) .walk .wk-hero { padding-top: 58px !important; }
+  :where(.look-walk) .walk .wk-hero h1 br { display: none; }
+  :where(.look-walk) .walk .wk-hero h1 .y { margin-left: .3em; }
+  :where(.look-walk) .walk .wk-claim.px-head, :where(.look-walk) .walk .wk-hero .wk-lead { margin-top: 6px; }
+  :where(.look-walk) .walk .wk-act { grid-template-columns: auto auto; justify-content: start; align-items: center; margin-top: 8px; }
+  :where(.look-walk) .walk .wk-act .px-btn { padding-inline: 20px; }
+  :where(.look-walk) .walk .wk-now { margin-top: 8px; max-width: none; }
 }
